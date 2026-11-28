@@ -23,3 +23,5 @@ Also removed once epic #524 closed (workout-editor.tsx and settings.tsx were fre
 The "About the analysis basis" details block stays because it states how the numbers are calculated.
 
 Tests: one empty-state assertion on removed text is gone. Visual baselines are taken from the CI artifact.
+
+E2E: `ai-judge.spec.ts` no longer judges the removed body form hint; the 390px save-button test uses a 560px high screen so the shorter editor still scrolls.

@@ -74,9 +74,9 @@ for (const { width, height } of widths) {
 }
 
 // #105, #530: the workout editor is part of the page; its save button stays on the bottom edge of the screen
-// while the long form scrolls. Short forms still open as a sheet at the bottom of the screen.
+// while the long form scrolls (a short screen keeps it long enough to scroll now that the form has no explanations). Short forms still open as a sheet at the bottom of the screen.
 test.describe('390px mobile modal', () => {
-  test.use({ viewport: { width: 390, height: 844 } });
+  test.use({ viewport: { width: 390, height: 560 } });
   test('Journal editing fits the screen width and the save button stays at the bottom while scrolling', async ({
     page,
   }) => {
@@ -94,14 +94,15 @@ test.describe('390px mobile modal', () => {
       expect(
         r.y + r.height,
         `${position}: bottom of the page below the save button`,
-      ).toBeGreaterThan(844 - 80);
+      ).toBeGreaterThan(560 - 80);
       expect(
         r.y + r.height,
         `${position}: bottom of the page below the save button`,
-      ).toBeLessThanOrEqual(844);
+      ).toBeLessThanOrEqual(560);
     }
   });
   test('A short form opens as a sheet at the bottom of the screen', async ({ page }) => {
+    await page.setViewportSize({ width: 390, height: 844 });
     const dialog = await openModal(page, modals[1]);
     const box = (await dialog.boundingBox())!;
     expect(box.x).toBeCloseTo(0, 0);

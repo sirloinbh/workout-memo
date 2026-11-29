@@ -1,5 +1,4 @@
 import { useMutation, useQueryClient } from '@tanstack/react-query';
-import { Plus, Timer } from 'lucide-react';
 import { type FormEvent, useEffect, useState } from 'react';
 
 import {
@@ -36,6 +35,7 @@ import { useConfirmDelete } from './components/use-confirm-delete';
 import { seoulDate } from './date';
 import { plural } from './labels';
 import { requestJson } from './lib/api';
+import { AddIcon, TimeIcon } from './lib/icons';
 import { useApiQuery } from './lib/query';
 
 // #116: cardio goals on the My Goals page, next to the strength goals. The server judges them;
@@ -172,7 +172,7 @@ export function CardioGoals({ deadline }: { deadline: string }) {
           </h2>
         </div>
         <Button variant="outline" onClick={() => setEditor({ initial: null })}>
-          <Plus aria-hidden />
+          <AddIcon aria-hidden />
           Add cardio goal
         </Button>
       </div>
@@ -197,7 +197,7 @@ export function CardioGoals({ deadline }: { deadline: string }) {
           <SkeletonCard />
         </div>
       ) : goals.length === 0 ? (
-        !error && <EmptyState icon={<Timer />} title="No cardio goals" />
+        !error && <EmptyState icon={<TimeIcon />} title="No cardio goals" />
       ) : (
         <div data-slot="cardio-goal-grid" className="grid gap-5 md:grid-cols-2">
           {goals.map((g) => (

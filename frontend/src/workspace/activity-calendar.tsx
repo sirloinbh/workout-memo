@@ -1,10 +1,10 @@
 import { useQuery } from '@tanstack/react-query';
-import { ChevronLeft, ChevronRight } from 'lucide-react';
 import { useState } from 'react';
 
 import { Button } from '../components/ui/button';
 import { Card, CardDescription, CardHeader, CardTitle } from '../components/ui/card';
 import { monthNames } from '../date';
+import { NextIcon, PreviousIcon } from '../lib/icons';
 import { dailyVolumes, monthGrid, shadeLevel, shiftMonth, weekStreaks } from './activity';
 import { api } from './api';
 import { fmt, today, type Workout } from './model';
@@ -66,7 +66,7 @@ export function ActivityCalendar({ now = today() }: { now?: string }) {
             aria-label="Previous month"
             onClick={() => setMonth(shiftMonth(month, -1))}
           >
-            <ChevronLeft aria-hidden />
+            <PreviousIcon aria-hidden />
           </Button>
           <div className="text-center text-body font-semibold" aria-live="polite">
             {monthNames[m - 1]} {y}
@@ -81,7 +81,7 @@ export function ActivityCalendar({ now = today() }: { now?: string }) {
             disabled={month >= thisMonth}
             onClick={() => setMonth(shiftMonth(month, 1))}
           >
-            <ChevronRight aria-hidden />
+            <NextIcon aria-hidden />
           </Button>
         </div>
         <table className="w-full table-fixed border-separate border-spacing-1 text-center text-meta">

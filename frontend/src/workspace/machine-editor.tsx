@@ -128,7 +128,7 @@ export function MachineEditor({
                 <div
                   role="note"
                   aria-label="Official reference"
-                  className="mb-4 flex flex-col gap-1.5 rounded-md border bg-muted p-3 [overflow-wrap:anywhere]"
+                  className="mb-4 flex flex-col gap-2 rounded-md border bg-muted p-3 [overflow-wrap:anywhere]"
                 >
                   <strong className="text-body-sm font-medium">
                     Official reference: {officialLabel(selected)}

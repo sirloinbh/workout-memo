@@ -1,4 +1,3 @@
-import { ChevronDown } from 'lucide-react';
 import { type FormEvent, useState } from 'react';
 
 import {
@@ -26,6 +25,7 @@ import { Input } from '../components/ui/input';
 import { Label } from '../components/ui/label';
 import { NumberInput } from '../components/ui/number-input';
 import { Spinner } from '../components/ui/spinner';
+import { ExpandIcon } from '../lib/icons';
 import { cn } from '../lib/utils';
 import type { CardioPreset } from '../routine-cardio';
 import { type CardioBody, type CardioSession, saveCardioSession } from './api';
@@ -311,7 +311,7 @@ export function CardioForm({
                   <NumberInput
                     id={`cardio-${f.key}`}
                     label={f.label}
-                    className="flex-1 md:pointer-coarse:[&_input]:text-base"
+                    className="flex-1 md:pointer-coarse:[&_input]:text-body"
                     min={0}
                     max={f.max}
                     value={draft[f.key]}
@@ -330,7 +330,7 @@ export function CardioForm({
             <NumberInput
               id="cardio-distance"
               label={`Distance ${unit}`}
-              className="md:pointer-coarse:[&_input]:text-base"
+              className="md:pointer-coarse:[&_input]:text-body"
               step={unit === 'm' ? 25 : 0.5}
               min={0}
               max={unit === 'm' ? 1_000_000 : 1000}
@@ -380,7 +380,7 @@ export function CardioForm({
             onClick={() => setMore(!more)}
           >
             Show more fields
-            <ChevronDown aria-hidden className={cn('transition-transform', more && 'rotate-180')} />
+            <ExpandIcon aria-hidden className={cn('transition-transform', more && 'rotate-180')} />
           </Button>
           {more && (
             <div id="cardio-more" className="grid gap-x-3 sm:grid-cols-2">

@@ -1,5 +1,5 @@
 import { keepPreviousData, useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { Plus, Scale } from 'lucide-react';
+import { Scale } from 'lucide-react';
 import React, { useEffect, useState } from 'react';
 
 import { ChartDot } from './chart-dot';
@@ -20,6 +20,7 @@ import { useConfirmDelete } from './components/use-confirm-delete';
 import { seoulDate } from './date';
 import { InbodyImport } from './inbody-import';
 import { requestJson } from './lib/api';
+import { AddIcon } from './lib/icons';
 import { cn } from './lib/utils';
 
 export type BodyRecord = {
@@ -188,7 +189,7 @@ export function BodyMeasurements({
               Import InBody
             </Button>
             <Button disabled={saving} onClick={() => edit()}>
-              <Plus aria-hidden />
+              <AddIcon aria-hidden />
               Add body record
             </Button>
           </>
@@ -275,7 +276,7 @@ export function BodyMeasurements({
         </Card>
       )}
       {charted.length > 0 && (
-        <div className="mt-4 grid gap-3.5 md:grid-cols-3">
+        <div className="mt-4 grid gap-4 md:grid-cols-3">
           {charted.map((m) => (
             <Trend key={m.key} metric={m} rows={rows} from={from} to={to} />
           ))}
@@ -290,10 +291,7 @@ export function BodyMeasurements({
       <Card className="gap-0 py-0 shadow-none">
         <CardHeader className="px-4 pt-5 md:px-6 md:pt-6">
           <CardTitle asHeading="h2" className="flex items-center gap-2 text-body font-semibold">
-            Body records{' '}
-            <Badge variant="secondary" className="text-xs">
-              {rows.length}
-            </Badge>
+            Body records <Badge variant="secondary">{rows.length}</Badge>
           </CardTitle>
         </CardHeader>
         {/* #173: a reload keeps the list on screen; the status line is for screen readers. */}
@@ -318,12 +316,12 @@ export function BodyMeasurements({
             title="No body records in the selected period"
           />
         ) : (
-          <List aria-label="Body records" className="px-4 py-1 md:px-6 md:py-2.5">
+          <List aria-label="Body records" className="px-4 py-1 md:px-6 md:py-3">
             {[...rows].reverse().map((row) => {
               const date = row.date.slice(0, 10);
               const volume = volumeByDate.get(date);
               return (
-                <ListItem key={row.id} className="flex-wrap gap-2.5 py-4 md:flex-nowrap md:gap-4">
+                <ListItem key={row.id} className="flex-wrap gap-3 py-4 md:flex-nowrap md:gap-4">
                   <div className="min-w-0 flex-1 basis-full [overflow-wrap:anywhere] md:basis-auto">
                     <h3 className="text-body-sm font-semibold">{date}</h3>
                     <p className="mt-1 text-meta text-muted-foreground">
@@ -444,7 +442,7 @@ function Trend({
           </ChartDot>
         ))}
       </svg>
-      <div className="mt-1.5 flex justify-between gap-1.5 text-meta text-muted-foreground">
+      <div className="mt-2 flex justify-between gap-2 text-meta text-muted-foreground">
         <span>{from}</span>
         <span>
           {fmt(low)}–{fmt(high)} {metric.unit}

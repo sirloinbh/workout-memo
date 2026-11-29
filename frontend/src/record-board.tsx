@@ -15,7 +15,7 @@ export type BoardEntry = {
 type Board = { today: string; records: BoardEntry[] };
 
 const fmt = (n: number) => new Intl.NumberFormat('en-US', { maximumFractionDigits: 2 }).format(n);
-const cellClass = 'px-2 py-1.5 text-left align-top';
+const cellClass = 'px-2 py-2 text-left align-top';
 
 function Cell({ best, text }: { best: Best | null; text: (b: Best) => string }) {
   if (!best) return <td className={cellClass}>-</td>;
@@ -39,7 +39,7 @@ export function RecordBoard() {
       <CardHeader className="px-4 pt-5 md:px-6 md:pt-6">
         <CardTitle asHeading="h2" className="text-body font-semibold">
           Record board{' '}
-          <Badge variant="secondary" className="ml-1.5 align-middle">
+          <Badge variant="secondary" className="ml-2 align-middle">
             {records.length}
           </Badge>
         </CardTitle>

@@ -5,6 +5,7 @@ import { Button } from '../components/ui/button';
 import { Card, CardHeader, CardTitle } from '../components/ui/card';
 import { EmptyState } from '../components/ui/empty-state';
 import { SegmentedControl } from '../components/ui/segmented-control';
+import { ICON_SIZE } from '../lib/icons';
 import { type Machine, officialLabel } from './model';
 
 /** The machine library, filtered by brand. */
@@ -47,20 +48,20 @@ export function MachinesPage({
             title="Register your own machine"
           />
         ) : (
-          <List aria-label="Machine" className="px-4 py-1 md:px-6 md:py-2.5">
+          <List aria-label="Machine" className="px-4 py-1 md:px-6 md:py-3">
             {machines
               .filter((m) => !brand || m.brand_id === brand)
               .map((m) => (
                 <ListItem
                   data-slot="machine-row"
-                  className="flex-wrap gap-2.5 py-4 md:flex-nowrap md:gap-4"
+                  className="flex-wrap gap-3 py-4 md:flex-nowrap md:gap-4"
                   key={m.id}
                 >
                   <div
                     aria-hidden
                     className="flex size-12 shrink-0 items-center justify-center rounded-md bg-muted text-foreground"
                   >
-                    <Dumbbell size={22} />
+                    <Dumbbell className={ICON_SIZE.feature} />
                   </div>
                   <div className="min-w-0 flex-1 [overflow-wrap:anywhere] max-md:basis-[calc(100%-3.625rem)]">
                     <h3 className="text-body-sm font-semibold">{m.name}</h3>

@@ -33,7 +33,7 @@ export function PeriodControls({ range }: { range: PeriodRange }) {
   return (
     <>
       {/* #71: on narrow phones the date control wraps under the period tabs. */}
-      <div className="flex flex-wrap items-center justify-between gap-2.5">
+      <div className="flex flex-wrap items-center justify-between gap-3">
         <SegmentedControl
           label="Period"
           options={periodOptions}
@@ -85,7 +85,7 @@ export function PeriodControls({ range }: { range: PeriodRange }) {
             <CommonInput
               id="range-from"
               type="date"
-              className="w-36 md:pointer-coarse:text-base"
+              className="w-36 md:pointer-coarse:text-body"
               value={customOpen ? customDraft.from : from}
               onChange={(e) => {
                 setCustomOpen(true);
@@ -105,7 +105,7 @@ export function PeriodControls({ range }: { range: PeriodRange }) {
             <CommonInput
               id="range-to"
               type="date"
-              className="w-36 md:pointer-coarse:text-base"
+              className="w-36 md:pointer-coarse:text-body"
               value={customOpen ? customDraft.to : to}
               onChange={(e) => {
                 setCustomOpen(true);

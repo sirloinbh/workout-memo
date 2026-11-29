@@ -46,7 +46,7 @@ export function CardioRecords({ refreshKey = 0 }: { refreshKey?: number }) {
       <h4 className="text-body-sm font-semibold">{title}</h4>
       {record ? (
         <p className="text-meta text-muted-foreground">
-          <strong className="mr-1.5 text-body-sm font-semibold text-foreground tabular-nums">
+          <strong className="mr-2 text-body-sm font-semibold text-foreground tabular-nums">
             {formatDuration(record.duration_sec)}
           </strong>
           {[
@@ -109,7 +109,7 @@ export function CardioRecords({ refreshKey = 0 }: { refreshKey?: number }) {
                   Longest {cardioKindLabels[r.kind].toLowerCase()} distance
                 </h4>
                 <p className="text-meta text-muted-foreground">
-                  <strong className="mr-1.5 text-body-sm font-semibold text-foreground tabular-nums">
+                  <strong className="mr-2 text-body-sm font-semibold text-foreground tabular-nums">
                     {formatDistance(r.kind, r.distance_km)}
                   </strong>
                   {formatDuration(r.duration_sec)} · {r.date.slice(0, 10)}

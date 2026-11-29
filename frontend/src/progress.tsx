@@ -23,11 +23,11 @@ import {
 import { StallSuggestions } from './routine-stalls';
 
 // `.legacy p` sets 12px muted text, so paragraphs in this card name their own size.
-const text = 'text-sm text-muted-foreground';
-const heading = 'mt-5 mb-1.5 text-sm font-semibold';
-const list = 'my-1.5 space-y-1.5 pl-4 text-sm';
+const text = 'text-body-sm text-muted-foreground';
+const heading = 'mt-5 mb-2 text-body-sm font-semibold';
+const list = 'my-2 space-y-2 pl-4 text-body-sm';
 const cell =
-  '[&>td]:border-t [&>td]:px-1.5 [&>td]:py-2 [&>td]:text-left [&>td]:align-top [&>th]:border-t [&>th]:px-1.5 [&>th]:py-2 [&>th]:text-left [&>th]:align-top';
+  '[&>td]:border-t [&>td]:px-2 [&>td]:py-2 [&>td]:text-left [&>td]:align-top [&>th]:border-t [&>th]:px-2 [&>th]:py-2 [&>th]:text-left [&>th]:align-top';
 
 export function RoutineProgress({
   progress,
@@ -67,11 +67,11 @@ export function RoutineProgress({
           Routine goals
         </CardTitle>
       </CardHeader>
-      <CardContent className="px-4 pt-2 pb-5 text-sm md:px-6 md:pb-6">
+      <CardContent className="px-4 pt-2 pb-5 text-body-sm md:px-6 md:pb-6">
         {error && (
           <p
             role="alert"
-            className="mb-3 rounded-md border border-destructive/30 bg-destructive/10 p-3.5 text-sm text-destructive"
+            className="mb-3 rounded-md border border-destructive/30 bg-destructive/10 p-4 text-body-sm text-destructive"
           >
             {error}{' '}
             <Button
@@ -154,7 +154,7 @@ export function RoutineProgress({
                 </ul>
                 {today.target.cardio && (
                   <>
-                    <h4 className="mt-3 text-sm font-semibold">Cardio after strength</h4>
+                    <h4 className="mt-3 text-body-sm font-semibold">Cardio after strength</h4>
                     <ul data-slot="target-cardio" className={list}>
                       {today.target.cardio.map((c, i) => (
                         <li key={i} className="flex flex-wrap items-center gap-x-2 gap-y-1">
@@ -173,7 +173,7 @@ export function RoutineProgress({
                     </ul>
                   </>
                 )}
-                <div className="mt-2.5 flex flex-wrap gap-2">
+                <div className="mt-3 flex flex-wrap gap-2">
                   <Button
                     type="button"
                     variant="secondary"
@@ -196,9 +196,9 @@ export function RoutineProgress({
               <div
                 role="group"
                 aria-label="Confirm before rest"
-                className="mt-3.5 space-y-2 rounded-md bg-muted p-3.5 text-sm"
+                className="mt-4 space-y-2 rounded-md bg-muted p-4 text-body-sm"
               >
-                <p className="text-sm">
+                <p className="text-body-sm">
                   If you set today as a rest day, the goals below move back one workout day each.
                   The 12-week end date stays the same and saved journals do not change. You can only
                   cancel a rest on the same day.
@@ -210,7 +210,7 @@ export function RoutineProgress({
                     </li>
                   ))}
                 </ol>
-                <p className="text-sm">
+                <p className="text-body-sm">
                   Last goal to be excluded:{' '}
                   {preview.excluded.map((t) => `${targetLabel(t)} (goal #${t.order})`).join(', ') ||
                     'None'}
@@ -244,7 +244,7 @@ export function RoutineProgress({
               <p className={text}>No workout days are planned this week.</p>
             )}
             <details className="mt-4">
-              <summary className="cursor-pointer text-sm font-medium">12-week goals</summary>
+              <summary className="cursor-pointer text-body-sm font-medium">12-week goals</summary>
               {/* Narrow screens scroll the table sideways instead of widening the page. The
                   box takes focus so keyboard users can scroll it too (axe scrollable-region-focusable). */}
               <div
@@ -254,7 +254,7 @@ export function RoutineProgress({
                 tabIndex={0}
                 className="mt-2 overflow-x-auto rounded-sm outline-none focus-visible:ring-[3px] focus-visible:ring-ring"
               >
-                <table className="w-full border-collapse text-xs">
+                <table className="w-full border-collapse text-meta">
                   <thead>
                     <tr className={cell}>
                       <th>Week</th>
@@ -268,7 +268,7 @@ export function RoutineProgress({
                         <th className="whitespace-nowrap">Week {w.week}</th>
                         <td>{changeLabel(w.change, w.is_deload ?? w.week % 4 === 0)}</td>
                         <td>
-                          <ul className="space-y-0.5 pl-4">
+                          <ul className="space-y-1 pl-4">
                             {w.entries.map((e) => (
                               <li
                                 key={e.target.order}

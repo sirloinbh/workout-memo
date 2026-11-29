@@ -1,4 +1,3 @@
-import { Plus, X } from 'lucide-react';
 import React, { useEffect, useRef } from 'react';
 
 import { type Feedback, feedbackLevels } from '../../../shared/contract';
@@ -12,6 +11,7 @@ import { Notice } from '../components/ui/notice';
 import { NumberValueInput } from '../components/ui/number-input';
 import { Spinner } from '../components/ui/spinner';
 import { SimilarNameHint } from '../exercise-names';
+import { AddIcon, CloseIcon, ICON_SIZE } from '../lib/icons';
 import { cn } from '../lib/utils';
 import { type Progress, setReference } from '../progress-data';
 import {
@@ -99,12 +99,12 @@ export function WorkoutEditor({
           id="workout-editor-title"
           ref={heading}
           tabIndex={-1}
-          className="text-lg font-semibold outline-none"
+          className="text-title font-semibold outline-none"
         >
           {title}
         </h2>
         <Button type="button" variant="ghost" size="icon" aria-label="Close" onClick={close}>
-          <X size={16} />
+          <CloseIcon className={ICON_SIZE.inline} />
         </Button>
       </div>
       <form
@@ -157,7 +157,7 @@ export function WorkoutEditor({
               {/* #506: earlier titles are offered; a new title can still be typed. */}
               <Combobox
                 id="journal-title"
-                className="md:pointer-coarse:text-base"
+                className="md:pointer-coarse:text-body"
                 required
                 maxLength={120}
                 value={editor.title ?? ''}
@@ -213,7 +213,7 @@ export function WorkoutEditor({
                       {/* #124: suggestions from earlier journals, goals, routines and machines. */}
                       <Combobox
                         id={`set-${first}-exercise`}
-                        className="md:pointer-coarse:text-base"
+                        className="md:pointer-coarse:text-body"
                         required
                         value={head.exercise}
                         options={exerciseNames}
@@ -232,7 +232,7 @@ export function WorkoutEditor({
                   <label className={setField}>
                     <span className={setFieldName}>Machine</span>
                     <select
-                      className="h-9 px-2 py-0 text-body-sm pointer-coarse:text-base"
+                      className="h-9 px-2 py-0 text-body-sm pointer-coarse:text-body"
                       value={head.machine_id ?? ''}
                       onChange={(e) => {
                         const m = machines.find((m) => m.id === Number(e.target.value));
@@ -288,7 +288,7 @@ export function WorkoutEditor({
                         >
                           Set {i + 1}
                         </span>
-                        <div className="flex flex-wrap items-center gap-0.5">
+                        <div className="flex flex-wrap items-center gap-1">
                           <Button
                             type="button"
                             variant="ghost"
@@ -303,7 +303,7 @@ export function WorkoutEditor({
                               });
                             }}
                           >
-                            <X size={15} />
+                            <CloseIcon className={ICON_SIZE.inline} />
                           </Button>
                         </div>
                       </div>
@@ -320,7 +320,7 @@ export function WorkoutEditor({
                           <NumberValueInput
                             id={`set-${i}-weight`}
                             label="Total weight kg"
-                            className="min-w-0 max-[480px]:flex-1 md:pointer-coarse:[&_input]:text-base"
+                            className="min-w-0 max-[480px]:flex-1 md:pointer-coarse:[&_input]:text-body"
                             step={weightStep}
                             // A whole-number step would pick the digits-only keypad; 0.25 kg still needs a point.
                             inputMode="decimal"
@@ -347,7 +347,7 @@ export function WorkoutEditor({
                           <NumberValueInput
                             id={`set-${i}-reps`}
                             label="Reps"
-                            className="min-w-0 max-[480px]:flex-1 md:pointer-coarse:[&_input]:text-base"
+                            className="min-w-0 max-[480px]:flex-1 md:pointer-coarse:[&_input]:text-body"
                             min={1}
                             max={1000}
                             required
@@ -376,7 +376,7 @@ export function WorkoutEditor({
                         type="button"
                         size="lg"
                         variant={done(s) ? 'default' : 'outline'}
-                        className="h-auto min-h-12 w-full py-2 text-base whitespace-normal md:col-span-2"
+                        className="h-auto min-h-12 w-full py-2 text-body whitespace-normal md:col-span-2"
                         aria-pressed={done(s)}
                         aria-label={`Set ${i + 1} done`}
                         onClick={() => markSet(i, !done(s))}
@@ -403,7 +403,7 @@ export function WorkoutEditor({
                     setEditor({ ...editor, sets });
                   }}
                 >
-                  <Plus size={16} />
+                  <AddIcon className={ICON_SIZE.inline} />
                   Add set
                 </button>
               </div>
@@ -432,7 +432,7 @@ export function WorkoutEditor({
               })
             }
           >
-            <Plus size={16} />
+            <AddIcon className={ICON_SIZE.inline} />
             Add another exercise
           </button>
           {/* #532: the one memo for the day, next to the save action. */}

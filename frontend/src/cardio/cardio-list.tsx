@@ -29,7 +29,7 @@ export function CardioList({
   onDelete: (session: CardioSession, button: HTMLButtonElement) => void;
 }) {
   return (
-    <List aria-label="Cardio records" className="px-4 py-1 md:px-6 md:py-2.5">
+    <List aria-label="Cardio records" className="px-4 py-1 md:px-6 md:py-3">
       {sessions.map((s) => {
         const date = s.date.slice(0, 10);
         const kind = cardioKindLabels[s.kind];
@@ -41,7 +41,7 @@ export function CardioList({
           formatSpeed(speedOf(s.duration_sec, s.distance_km, s.speed_kmh)),
         ].filter(Boolean);
         return (
-          <ListItem key={s.id} className="flex-wrap gap-2.5 py-4 md:flex-nowrap md:gap-4">
+          <ListItem key={s.id} className="flex-wrap gap-3 py-4 md:flex-nowrap md:gap-4">
             <div className="min-w-0 flex-1 basis-full [overflow-wrap:anywhere] md:basis-auto">
               <h3 className="flex flex-wrap items-center gap-2 text-body-sm font-semibold">
                 {date} {kind}

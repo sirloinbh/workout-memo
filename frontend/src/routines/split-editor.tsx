@@ -1,11 +1,10 @@
-import { Plus } from 'lucide-react';
-
 import { Button } from '../components/ui/button';
 import { Combobox } from '../components/ui/combobox';
 import { Input } from '../components/ui/input';
 import { Label } from '../components/ui/label';
 import { SimilarNameHint } from '../exercise-names';
 import { bodyPartLabel } from '../labels';
+import { AddIcon } from '../lib/icons';
 import { cn } from '../lib/utils';
 import { CardioEditor } from './cardio-editor';
 import { type Exercise, exercise, type Machine, parts, type Plan, type Split } from './model';
@@ -185,7 +184,7 @@ export function SplitEditor({
         className="mt-3"
         onClick={() => onChange({ ...split, exercises: [...split.exercises, exercise()] })}
       >
-        <Plus aria-hidden />
+        <AddIcon aria-hidden />
         Add exercise
       </Button>
       <CardioEditor split={split} index={index} onChange={onChange} />

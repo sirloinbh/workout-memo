@@ -1,5 +1,3 @@
-import { Plus } from 'lucide-react';
-
 import {
   type CardioKind,
   cardioKinds,
@@ -10,6 +8,7 @@ import { cardioKindLabels } from '../cardio/format';
 import { Button } from '../components/ui/button';
 import { Input } from '../components/ui/input';
 import { Label } from '../components/ui/label';
+import { AddIcon } from '../lib/icons';
 import { cn } from '../lib/utils';
 import { intensityLabels } from '../routine-cardio';
 import { type Cardio, type Split } from './model';
@@ -208,7 +207,7 @@ export function CardioEditor({
           })
         }
       >
-        <Plus aria-hidden />
+        <AddIcon aria-hidden />
         Add cardio
       </Button>
     </>

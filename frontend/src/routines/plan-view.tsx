@@ -29,7 +29,7 @@ export function PlanView({
         >
           {selected.name}
         </CardTitle>
-        <p className="mt-1.5 text-body-sm text-muted-foreground">
+        <p className="mt-2 text-body-sm text-muted-foreground">
           {selected.split_count === 1 ? 'No split' : `${selected.split_count}-day split`} · Start
           date {selected.start_date} ·{' '}
           {selected.schedule_mode === 'cycle' && selected.cycle

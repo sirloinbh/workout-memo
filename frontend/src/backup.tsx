@@ -43,6 +43,8 @@ const labels: [string, string][] = [
   ['exercise_body_parts', 'Exercise body parts'],
   ['exercise_weight_steps', 'Weight steps'],
   ['routine_rests', 'Routine rest days'],
+  // #1283: the Level menu's goal, plan and results, counted in rows.
+  ['level', 'Level plan and results'],
   ['machines', 'Machines'],
   ['brands', 'Brands'],
 ];

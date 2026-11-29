@@ -1,6 +1,7 @@
 import type { PoolClient } from 'pg';
 
 import type { Backup, BodyRow, CardioBackupRow, CardioGoalBackupRow } from './backup-schema.js';
+import { restoreLevel } from './standard/level.js';
 import { insertSets } from './store/workouts.js';
 
 const tables = [
@@ -17,11 +18,13 @@ const tables = [
   'exercise_weight_steps',
   'routine_rests',
 ] as const;
+// #1283: the Level section counts as one row of the summary (its rows across the 7 Level tables).
+type SummaryTable = (typeof tables)[number] | 'level';
 type Counts = { added: number; skipped: number; conflicts: number; deleted: number };
 export type RestoreSummary = {
   mode: 'merge' | 'replace';
   dry_run: boolean;
-  tables: Record<(typeof tables)[number], Counts>;
+  tables: Record<SummaryTable, Counts>;
   conflicts: string[];
   // Replace only: retry keys removed so an old key cannot replay a deleted workout id.
   retry_keys_cleared: number;
@@ -80,7 +83,7 @@ export async function restore(client: PoolClient, backup: Backup, mode: 'merge' 
     mode,
     dry_run: true,
     tables: Object.fromEntries(
-      tables.map((t) => [t, { added: 0, skipped: 0, conflicts: 0, deleted: 0 }]),
+      [...tables, 'level'].map((t) => [t, { added: 0, skipped: 0, conflicts: 0, deleted: 0 }]),
     ) as RestoreSummary['tables'],
     conflicts: [],
     retry_keys_cleared: 0,
@@ -382,6 +385,19 @@ export async function restore(client: PoolClient, backup: Backup, mode: 'merge' 
       r.weight_step,
     ]);
     t.exercise_weight_steps.added++;
+  }
+  // #1283: one goal per app, so merge restores the Level section only into an empty Level menu.
+  const level = backup.data.level;
+  if (level) {
+    const rows = Object.values(level.tables).reduce((n, list) => n + list.length, 0);
+    const r = await restoreLevel(client, level, mode);
+    if (r.restored) t.level = { added: rows, skipped: 0, conflicts: 0, deleted: r.deleted };
+    else {
+      t.level = { added: 0, skipped: 0, conflicts: rows, deleted: 0 };
+      summary.conflicts.push(
+        'Level: the existing Level plan was kept. Use Replace all to restore the plan in the backup.',
+      );
+    }
   }
   return summary;
 }

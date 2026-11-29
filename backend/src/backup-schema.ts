@@ -10,6 +10,7 @@ import {
   limitLength,
   routineSchema,
 } from './domain.js';
+import { levelBackup } from './standard/level.js';
 
 // Two deliberately separate artifacts (#33):
 // - analysis CSV: one row per set for spreadsheets; lossy (formula guard) and never restorable.
@@ -153,6 +154,9 @@ const backupSchema = z.object({
         .array(z.object({ routine_id: id, rest_date: date }))
         .max(50000)
         .optional(),
+      // #1283: the Level menu (goal, plan, results) from the central module; any version may carry it, and a file
+      // without it leaves the Level data unchanged.
+      level: levelBackup.optional(),
     })
     .superRefine((data, ctx) => {
       const issue = (message: string) => ctx.addIssue({ code: 'custom', message });

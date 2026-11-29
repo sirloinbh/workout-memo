@@ -678,6 +678,7 @@ test('idempotency keys are not part of the backup', { skip }, async () => {
       'exercise_body_parts',
       'exercise_weight_steps',
       'goals',
+      'level',
       'machines',
       'routine_rests',
       'routines',
@@ -1124,6 +1125,95 @@ test(
         (await target.pool.query('SELECT count(*)::int n FROM exercise_weight_steps')).rows[0].n,
         1,
       );
+    }, 2);
+  },
+);
+
+// #1283: the Level menu comes back with the backup. Every number here is made up.
+async function seedLevel(api: Api) {
+  const setup = {
+    lv0Start: '2020-01-01',
+    lv1Start: '2021-01-01',
+    metrics: [
+      {
+        key: 'lift',
+        label: 'Lift total',
+        kind: 'curve',
+        unit: 'kg',
+        roundingUnit: 5,
+        curve: 'linear',
+        baseline: 100,
+        final: 210,
+      },
+    ],
+  };
+  assert.equal((await api('/level/setup', 'PUT', setup)).status, 200);
+  assert.equal((await api('/level/plan', 'POST')).status, 200);
+  const view = (await api('/level')).data as unknown as { metrics: { id: number }[] };
+  const result = { metricId: view.metrics[0].id, level: 1, value: 112.5, measuredOn: '2021-02-01' };
+  assert.equal((await api('/level/results', 'POST', result)).status, 201);
+}
+const levelView = async (api: Api) => {
+  const { today: _today, ...view } = (await api('/level')).data as unknown as Record<
+    string,
+    unknown
+  >;
+  return view;
+};
+
+test(
+  'the Level plan round-trips in the backup, merge keeps an existing plan, and an older file leaves it alone',
+  { skip },
+  async () => {
+    await isolated(async (source, target) => {
+      await seedLevel(source.api);
+      const backup = (await source.api('/backup')).data;
+      assert.equal(backup.data.level?.tables.level_results.length, 1);
+
+      // Merge into an empty Level menu restores it.
+      const merged = await target.api('/backup/restore', 'POST', { backup });
+      assert.equal(merged.status, 200);
+      assert.equal(merged.data.tables.level.added > 0, true);
+      assert.deepEqual(await levelView(target.api), await levelView(source.api));
+
+      // Merge again: the existing plan is kept and reported as a conflict.
+      await target.api('/level/results', 'POST', {
+        metricId: (backup.data.level?.tables.goal_metrics[0] as { id: number }).id,
+        level: 1,
+        value: 120,
+        measuredOn: '2021-03-01',
+      });
+      const kept = await levelView(target.api);
+      const again = await target.api('/backup/restore', 'POST', { backup });
+      assert.equal(again.data.tables.level.added, 0);
+      assert.ok(again.data.conflicts.some((c) => c.startsWith('Level:')));
+      assert.deepEqual(await levelView(target.api), kept);
+
+      // A file from before #1283 has no Level section: even Replace all leaves the Level menu unchanged.
+      const { level: _level, ...older } = backup.data;
+      const replacedOlder = await target.api('/backup/restore', 'POST', {
+        mode: 'replace',
+        backup: { ...backup, data: older },
+        confirm: 'Replace all',
+      });
+      assert.equal(replacedOlder.status, 200);
+      assert.deepEqual(await levelView(target.api), kept);
+
+      // Replace all with the section restores the backup's plan.
+      const replaced = await target.api('/backup/restore', 'POST', {
+        mode: 'replace',
+        backup,
+        confirm: 'Replace all',
+      });
+      assert.equal(replaced.status, 200);
+      assert.equal(replaced.data.tables.level.deleted > 0, true);
+      assert.deepEqual(await levelView(target.api), await levelView(source.api));
+
+      // A broken section is refused before anything changes.
+      const broken = { ...backup, data: { ...backup.data, level: { version: 9, tables: {} } } };
+      const refused = await target.api('/backup/restore', 'POST', { backup: broken });
+      assert.equal(refused.status, 400);
+      assert.match(refused.data.error, /level/);
     }, 2);
   },
 );

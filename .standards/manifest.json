@@ -1,5 +1,5 @@
 {
-  "centralSha": "582190d38837717257f8f86b93db171a16a4c874",
+  "centralSha": "63dc77639c9155c6bdf2f914be3612014364db4f",
   "profile": "app",
   "project": "workout-memo",
   "files": {
@@ -180,7 +180,7 @@
     },
     ".prettierignore": {
       "mode": "section",
-      "sha256": "436fd446a6539f67ae17f33cca4167cc81c079ed49e71a0ca69b3defa1f956f0",
+      "sha256": "f82102411b8598eb7971dcd7037f5c4c591c497cdf39b6ee0b9749cd494c1670",
       "source": "templates/app/.prettierignore.tmpl"
     },
     ".standards/blocked-packages.json": {
@@ -304,6 +304,16 @@
       "sha256": "92bfa44e4dee30e4ca4b73010085cb5fea2a799c62898abd2c2598f421681fa8",
       "source": "templates/app/backend/src/standard/http.ts"
     },
+    "backend/src/standard/level-tables.sql": {
+      "mode": "full",
+      "sha256": "dd9769af8ce1c447bee3303aed1f5c8d229baf3b3342d510cc5c11b2cd0de9eb",
+      "source": "templates/app/backend/src/standard/level-tables.sql"
+    },
+    "backend/src/standard/level.ts": {
+      "mode": "full",
+      "sha256": "593d88a8ae38b0f1e15d8aa733690a788311b70939289b567c3979115445c3e1",
+      "source": "templates/app/backend/src/standard/level.ts"
+    },
     "backend/src/standard/migrate.ts": {
       "mode": "full",
       "sha256": "ee93de624e7e6fdee4d4d08579f262e2189870f877a17c4523491d9c223f2598",
@@ -338,6 +348,11 @@
       "mode": "full",
       "sha256": "b88ce1260d7cadea93a03d64460e383e5d6a999ace73f519409109cb88abe2e6",
       "source": "templates/app/backend/test/standard-api.test.ts"
+    },
+    "backend/test/standard-level.test.ts": {
+      "mode": "full",
+      "sha256": "7d75992d516c41fbeb68c8d61b20270968c3049b5806197326e375e5aac8c8f2",
+      "source": "templates/app/backend/test/standard-level.test.ts"
     },
     "backend/test/standard-migrations.test.ts": {
       "mode": "full",
@@ -1243,6 +1258,26 @@
       "sha256": "84b1bf1e355c9f0ff9f8ca18bccdc4e31b064cd9f52f98f2c4658be21178ab33",
       "source": "design-system/delivery/ui/frontend/src/components/ui/textarea.tsx"
     },
+    "frontend/src/level/level-model.ts": {
+      "mode": "full",
+      "sha256": "c8856b3e5373eb3acb930d14e798321678cdf2166efe127d2b5f8a69ce1ba0f0",
+      "source": "templates/query/frontend/src/level/level-model.ts"
+    },
+    "frontend/src/level/level-page.test.tsx": {
+      "mode": "full",
+      "sha256": "87b64955e426cdf437624e982eba3b0ad6c492f0876268e2806516dd705a2e3f",
+      "source": "templates/query/frontend/src/level/level-page.test.tsx"
+    },
+    "frontend/src/level/level-page.tsx": {
+      "mode": "full",
+      "sha256": "f0c3f1c7399c5360adab87984584da0ae439f3932cef8e46f5d42ee896d25f02",
+      "source": "templates/query/frontend/src/level/level-page.tsx"
+    },
+    "frontend/src/level/level-setup.tsx": {
+      "mode": "full",
+      "sha256": "3bf3c6b5c58ab56bb43f25ed1a933a5068bf57256ad1ada63af62080809498fa",
+      "source": "templates/query/frontend/src/level/level-setup.tsx"
+    },
     "frontend/src/lib/ai-chat.test.ts": {
       "mode": "full",
       "sha256": "87feec086ff208c8e66a0f5db59694805e1416e05d64385e7560db05468842b3",
@@ -1455,7 +1490,7 @@
     },
     "knip.json": {
       "mode": "full",
-      "sha256": "eef6ada1ed019d6c9655075bff3b24e1309a06e99735b2244d343fe2b65e1a42",
+      "sha256": "4b02f26cbd0610abdd41ac05e7c18181a5b1e72408a740629f51ff56324c95b1",
       "source": "templates/app/knip.json"
     },
     "lighthouserc.json": {

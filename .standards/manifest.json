@@ -1,5 +1,5 @@
 {
-  "centralSha": "d320255dafdb1afa7b458adf9800c0c633c032e4",
+  "centralSha": "f50c6adaa88b432216177ea0059b868b3e700e3a",
   "profile": "app",
   "project": "workout-memo",
   "files": {
@@ -311,7 +311,7 @@
     },
     "backend/src/standard/level.ts": {
       "mode": "full",
-      "sha256": "593d88a8ae38b0f1e15d8aa733690a788311b70939289b567c3979115445c3e1",
+      "sha256": "50aa8f4baa3ac3fbd998297ba4a136a953921f0a7902090160662e4dd377e81a",
       "source": "templates/app/backend/src/standard/level.ts"
     },
     "backend/src/standard/migrate.ts": {
@@ -351,7 +351,7 @@
     },
     "backend/test/standard-level.test.ts": {
       "mode": "full",
-      "sha256": "7d75992d516c41fbeb68c8d61b20270968c3049b5806197326e375e5aac8c8f2",
+      "sha256": "255a6d058e86e5090fc4ef7d0c875bbc88d0473f9d05a5797334ed63f3646d96",
       "source": "templates/app/backend/test/standard-level.test.ts"
     },
     "backend/test/standard-migrations.test.ts": {
@@ -1305,7 +1305,7 @@
     },
     "frontend/src/lib/apps.ts": {
       "mode": "full",
-      "sha256": "ae38c23d52694a8019cd0f2617c9d70f01c821ee8fc3bd284f24617e45b2090d",
+      "sha256": "d5856525bd5f0450259bcb941cfa9fe57ec09d5eaa3b36a22ba4eaffbe05b1a6",
       "source": "design-system/delivery/ui/frontend/src/lib/apps.ts.tmpl"
     },
     "frontend/src/lib/auth-config.ts": {

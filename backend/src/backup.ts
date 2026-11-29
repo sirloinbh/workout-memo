@@ -8,6 +8,7 @@ import type { Backup } from './backup-schema.js';
 import { backupFormat, BackupInvalid, backupVersion, parseBackup } from './backup-schema.js';
 import { date } from './domain.js';
 import { auditContext, writeAudit } from './standard/audit.js';
+import { exportLevel } from './standard/level.js';
 import { cardioPaceSql, cardioSpeedSql } from './store/cardio.js';
 import { inTransaction } from './transaction.js';
 
@@ -185,6 +186,7 @@ export function registerBackupRoutes(app: express.Express, pool: Pool) {
             'SELECT routine_id, rest_date FROM routine_rests ORDER BY routine_id, rest_date',
           )
         ).rows,
+        level: await exportLevel(client),
       },
     }));
     res.attachment(`workout-memo-backup-${seoulToday()}.json`).json(backup);
@@ -210,7 +212,7 @@ export function registerBackupRoutes(app: express.Express, pool: Pool) {
         request.confirm !== replaceConfirmation
       ) {
         res.status(400).json({
-          error: `Replace all deletes every existing record (workouts, machines, goals, routines, cardio, body records, and settings the backup carries). Type the confirmation phrase "${replaceConfirmation}" exactly.`,
+          error: `Replace all deletes every existing record (workouts, machines, goals, routines, cardio, body records, and the settings and Level plan the backup carries). Type the confirmation phrase "${replaceConfirmation}" exactly.`,
         });
         return;
       }

@@ -25,6 +25,7 @@ import {
 } from './domain.js';
 import { analysisQuery } from './routes/analysis.js';
 import { cardioImportDocument, cardioQuery } from './routes/cardio.js';
+import { contentSearchQuery } from './routes/search.js';
 import { goalSuggestionQuery } from './routes/weight-steps.js';
 import { buildOpenApi, type Operation } from './standard/openapi.js';
 
@@ -45,6 +46,12 @@ export const operations: Record<string, Operation> = {
   'GET /api/me': {
     summary: 'The signed-in user. { "user": { id, email, name, image } }',
     status: [200, 401, 503],
+  },
+  'GET /api/search': {
+    summary:
+      'Search workouts, machines, goals and cardio sessions for every word of `q` (1-100 characters, ignoring case); at most 20 records, newest first; answers { results } of { title, href, kind, snippet }',
+    query: contentSearchQuery,
+    status: [200, 400],
   },
   'GET /api/brands': {
     summary: 'Brand list (by id)',

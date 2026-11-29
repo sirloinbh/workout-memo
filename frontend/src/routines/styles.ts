@@ -10,4 +10,4 @@ export const nativeSelect = selectField;
 export const hint = formHint;
 export const box = 'my-5 min-w-0 rounded-xl border p-4';
 export const legend = 'px-1 text-body-sm font-semibold text-foreground';
-export const list = 'mt-2 space-y-1.5 pl-1 text-body-sm';
+export const list = 'mt-2 space-y-2 pl-1 text-body-sm';

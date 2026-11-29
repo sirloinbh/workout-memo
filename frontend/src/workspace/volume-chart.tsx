@@ -73,7 +73,7 @@ export function VolumeChart({
             <i key={i} className="border-t border-dashed" />
           ))}
         </div>
-        <div className="absolute inset-0 flex justify-around gap-px @sm:gap-1 @lg:gap-2.5">
+        <div className="absolute inset-0 flex justify-around gap-px @sm:gap-1 @lg:gap-3">
           {/* min-w-0 and absolutely placed labels keep 31 bars inside a narrow plot (#101). */}
           {values.map((v, i) => (
             <div className="flex max-w-10 min-w-0 flex-1 flex-col items-center" key={i}>

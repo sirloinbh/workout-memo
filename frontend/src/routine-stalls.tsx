@@ -17,10 +17,10 @@ export function StallSuggestions({ stalls }: { stalls: Stall[] }) {
   return (
     <section
       aria-label="Stall suggestions"
-      className="mt-3 rounded-md border border-border bg-card p-3.5 text-sm"
+      className="mt-3 rounded-md border border-border bg-card p-4 text-body-sm"
     >
       <h3 className="font-semibold">Stalled exercises</h3>
-      <ul className="mt-1.5 space-y-2">
+      <ul className="mt-2 space-y-2">
         {stalls.map((s) => (
           <li key={s.exercise}>
             <strong className="font-semibold">{s.exercise}</strong> missed its target {s.misses}{' '}

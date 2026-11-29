@@ -39,8 +39,8 @@ export function DashboardPage({
             <CardTitle asHeading="h2" className="text-body font-semibold">
               Training volume
             </CardTitle>
-            <CardAction className="flex items-center gap-1.5 text-meta whitespace-nowrap">
-              <i aria-hidden className="size-1.5 rounded-xs bg-primary" />
+            <CardAction className="flex items-center gap-2 text-meta whitespace-nowrap">
+              <i aria-hidden className="size-2 rounded-xs bg-primary" />
               Volume (kg)
             </CardAction>
           </CardHeader>

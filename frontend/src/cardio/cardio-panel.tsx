@@ -1,4 +1,4 @@
-import { Activity, FileUp, Plus } from 'lucide-react';
+import { Activity } from 'lucide-react';
 import { useCallback, useEffect, useRef, useState } from 'react';
 
 import { AlertBanner } from '../components/ui/alert-banner';
@@ -11,6 +11,7 @@ import { SkeletonList } from '../components/ui/skeleton';
 import { useConfirmDelete } from '../components/use-confirm-delete';
 import { seoulDate } from '../date';
 import { RequestError } from '../lib/api';
+import { AddIcon, UploadIcon } from '../lib/icons';
 import type { CardioPreset } from '../routine-cardio';
 import { type CardioSession, deleteCardioSession, listCardioSessions } from './api';
 import { CardioForm, type LinkableWorkout } from './cardio-form';
@@ -187,11 +188,7 @@ export function CardioPanel({
           <CardTitle asHeading="h2" className="flex items-center gap-2 text-body font-semibold">
             Cardio records{' '}
             {/* #173: no count until the records arrive, so the first load does not claim 0. */}
-            {!loading && (
-              <Badge variant="secondary" className="text-xs">
-                {sessions.length}
-              </Badge>
-            )}
+            {!loading && <Badge variant="secondary">{sessions.length}</Badge>}
           </CardTitle>
           <CardDescription className="text-caption">
             {from} ~ {to}
@@ -211,7 +208,7 @@ export function CardioPanel({
                 setImporting(true);
               }}
             >
-              <FileUp aria-hidden />
+              <UploadIcon aria-hidden />
               Import file
             </Button>
             <Button
@@ -223,7 +220,7 @@ export function CardioPanel({
                 setEditing(null);
               }}
             >
-              <Plus aria-hidden />
+              <AddIcon aria-hidden />
               Add cardio record
             </Button>
           </CardAction>

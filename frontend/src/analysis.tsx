@@ -1,5 +1,4 @@
 import { keepPreviousData, useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { ChevronLeft } from 'lucide-react';
 import React, { useEffect, useRef, useState } from 'react';
 
 import { bodyParts, legacyBodyParts } from '../../shared/contract';
@@ -16,6 +15,7 @@ import { Spinner } from './components/ui/spinner';
 import { seoulDate } from './date';
 import { bodyPartLabel, plural } from './labels';
 import { requestJson } from './lib/api';
+import { PreviousIcon } from './lib/icons';
 import { cn } from './lib/utils';
 import { RecordBoard } from './record-board';
 
@@ -177,7 +177,7 @@ export function Analysis() {
         Exercise Analysis · PRs and weekly volume by body part
       </h2>
       {/* #224's period controls; like the dashboard, the date wraps under the tabs on phones. */}
-      <div className="flex flex-wrap items-center justify-between gap-2.5">
+      <div className="flex flex-wrap items-center justify-between gap-3">
         <SegmentedControl
           label="Analysis period"
           options={[1, 4, 12].map((n) => ({
@@ -232,7 +232,7 @@ export function Analysis() {
             <CardHeader className={cardHeader}>
               <CardTitle asHeading="h2" className="text-body font-semibold">
                 PRs by exercise{' '}
-                <Badge variant="secondary" className="ml-1.5 align-middle">
+                <Badge variant="secondary" className="ml-2 align-middle">
                   {data.exercises.length}
                 </Badge>
               </CardTitle>
@@ -263,7 +263,7 @@ export function Analysis() {
                           // a picked one is announced as current.
                           aria-current={x.key === selected ? 'true' : undefined}
                           data-shown={x.key === shown.key || undefined}
-                          className="flex w-full flex-col items-start gap-0.5 rounded-md px-3 py-2 text-left outline-none hover:bg-accent focus-visible:ring-[3px] focus-visible:ring-ring/50 md:data-shown:bg-accent pointer-coarse:min-h-11"
+                          className="flex w-full flex-col items-start gap-1 rounded-md px-3 py-2 text-left outline-none hover:bg-accent focus-visible:ring-[3px] focus-visible:ring-ring/50 md:data-shown:bg-accent pointer-coarse:min-h-11"
                           onClick={() => pick(x.key)}
                         >
                           <span className="text-body-sm font-medium [overflow-wrap:anywhere]">
@@ -282,7 +282,7 @@ export function Analysis() {
                       className="mt-2 -ml-2 md:hidden"
                       onClick={() => pick(null)}
                     >
-                      <ChevronLeft aria-hidden />
+                      <PreviousIcon aria-hidden />
                       Exercise list
                     </Button>
                     <article data-slot="exercise-pr" className="py-2" key={shown.key}>
@@ -481,7 +481,7 @@ function Trend({ exercise }: { exercise: Exercise }) {
   return (
     <div
       data-slot="trend"
-      className="mt-3 flex min-h-[100px] items-end gap-1.5 overflow-x-auto"
+      className="mt-3 flex min-h-[100px] items-end gap-2 overflow-x-auto"
       role="img"
       aria-label={`${exercise.exercise} period trend: ${exercise.trend
         .map(
@@ -493,7 +493,7 @@ function Trend({ exercise }: { exercise: Exercise }) {
       {exercise.trend.map((t) => (
         <div className="flex flex-col items-center text-meta text-muted-foreground" key={t.date}>
           <div
-            className="w-3.5 rounded-t-sm bg-primary"
+            className="w-4 rounded-t-sm bg-primary"
             style={{ height: Math.max(t.max_weight ? 3 : 0, ((t.max_weight ?? 0) / max) * 80) }}
             title={`${t.date}: ${fmt(t.max_weight ?? 0)}kg`}
           />

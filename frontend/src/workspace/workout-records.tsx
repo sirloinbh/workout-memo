@@ -1,4 +1,4 @@
-import { ArrowRight, NotebookPen, Plus, Trash2 } from 'lucide-react';
+import { ArrowRight } from 'lucide-react';
 
 import { List, ListItem } from '../components/list';
 import { Badge } from '../components/ui/badge';
@@ -9,6 +9,7 @@ import { SkeletonList } from '../components/ui/skeleton';
 import { useConfirmDelete } from '../components/use-confirm-delete';
 import { monthNames } from '../date';
 import { plural } from '../labels';
+import { AddIcon, DayLogIcon, DeleteIcon, ICON_SIZE } from '../lib/icons';
 import { api, type WriteAction } from './api';
 import {
   cleanDate,
@@ -55,10 +56,7 @@ export function WorkoutRecords({
     <Card className="gap-0 py-0 shadow-none">
       <CardHeader className="px-4 pt-5 md:px-6 md:pt-6">
         <CardTitle asHeading="h2" className="flex items-center gap-2 text-body font-semibold">
-          Workout records{' '}
-          <Badge variant="secondary" className="text-xs">
-            {workouts.length}
-          </Badge>
+          Workout records <Badge variant="secondary">{workouts.length}</Badge>
         </CardTitle>
         {onAll && (
           <CardAction>
@@ -80,7 +78,7 @@ export function WorkoutRecords({
         <EmptyState
           className="m-4 md:m-6"
           headingLevel="h3"
-          icon={<NotebookPen />}
+          icon={<DayLogIcon />}
           title="Log your first record"
           action={
             <Button
@@ -90,20 +88,20 @@ export function WorkoutRecords({
               title="Log workout"
               onClick={newWorkout}
             >
-              <Plus aria-hidden />
+              <AddIcon aria-hidden />
             </Button>
           }
         />
       ) : (
-        <List aria-label="Workout records" className="px-4 py-1 md:px-6 md:py-2.5">
+        <List aria-label="Workout records" className="px-4 py-1 md:px-6 md:py-3">
           {workouts.map((w) => (
             <ListItem
               data-slot="workout-row"
-              className="flex-wrap gap-2.5 py-4 md:flex-nowrap md:gap-4"
+              className="flex-wrap gap-3 py-4 md:flex-nowrap md:gap-4"
               key={w.id}
             >
               <div className="flex size-12 shrink-0 flex-col items-center justify-center rounded-md bg-muted">
-                <strong className="text-lg leading-none font-medium">
+                <strong className="text-title leading-none font-medium">
                   {Number(cleanDate(w.date).slice(8))}
                 </strong>
                 <small className="mt-1 text-meta leading-none text-foreground">
@@ -177,7 +175,7 @@ export function WorkoutRecords({
                 disabled={saving}
                 onClick={(e) => deleting.ask(w, e.currentTarget)}
               >
-                <Trash2 size={16} />
+                <DeleteIcon className={ICON_SIZE.inline} />
               </Button>
             </ListItem>
           ))}

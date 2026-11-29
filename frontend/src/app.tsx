@@ -1,14 +1,5 @@
 import { QueryClientProvider, useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import {
-  ClipboardList,
-  LayoutDashboard,
-  NotebookPen,
-  Plus,
-  Scale,
-  Settings as SettingsIcon,
-  Target,
-  Trophy,
-} from 'lucide-react';
+import { ListChecks, Scale, Target, Trophy } from 'lucide-react';
 import { Suspense, useCallback, useEffect, useState } from 'react';
 import { BrowserRouter, Navigate, Route, Routes, useLocation, useNavigate } from 'react-router';
 
@@ -24,6 +15,7 @@ import { SkeletonCard } from './components/ui/skeleton';
 import { Toaster } from './components/ui/sonner';
 import { dateTitle } from './date';
 import { candidateNames, type ExerciseName } from './exercise-name-match';
+import { AddIcon, DashboardIcon, DayLogIcon, SettingsIcon } from './lib/icons';
 import { createQueryClient, useApiQuery } from './lib/query';
 import { SyncBadge, SyncStatus } from './offline/sync-status';
 import { useOfflineSync } from './offline/use-offline-sync';
@@ -261,12 +253,12 @@ function Workspace() {
     setEditor(value);
   };
   const nav = [
-    ['journal', 'Day log', NotebookPen],
+    ['journal', 'Day log', DayLogIcon],
     ['goals', 'My Goals', Target],
     ['analysis', 'Exercise Analysis', Trophy],
-    ['routines', 'Routine Builder', ClipboardList],
+    ['routines', 'Routine Builder', ListChecks],
     ['body', 'Body records', Scale],
-    ['overview', 'Dashboard', LayoutDashboard],
+    ['overview', 'Dashboard', DashboardIcon],
     // #504: the settings page goes last. Backup & Export and the Machine Library are reached from it (#508).
     ['settings', 'Settings', SettingsIcon],
   ] as const;
@@ -391,7 +383,7 @@ function Workspace() {
                             : newWorkout
                       }
                     >
-                      <Plus aria-hidden />
+                      <AddIcon aria-hidden />
                     </Button>
                   )
                 }
@@ -421,7 +413,7 @@ function Workspace() {
                 aria-label="Local draft"
                 className="mb-6 gap-3 p-4 shadow-none md:flex-row md:items-center md:justify-between md:p-5"
               >
-                <p className="text-sm text-muted-foreground">
+                <p className="text-body-sm text-muted-foreground">
                   This browser has a local draft. It is kept separately from server records. Restore
                   or discard it before entering another record.
                 </p>

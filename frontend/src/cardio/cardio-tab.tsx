@@ -3,6 +3,7 @@ import { useState } from 'react';
 
 import { StatCard } from '../components/ui/stat-card';
 import { plural } from '../labels';
+import { ICON_SIZE } from '../lib/icons';
 import type { CardioPreset } from '../routine-cardio';
 import type { CardioSession } from './api';
 import type { LinkableWorkout } from './cardio-form';
@@ -82,7 +83,7 @@ export function CardioSummaryCard({ sessions }: { sessions: readonly CardioSessi
         label="Cardio"
         value={String(total.count)}
         unit={total.count === 1 ? ' session' : ' sessions'}
-        icon={<Footprints size={19} />}
+        icon={<Footprints className={ICON_SIZE.menu} />}
         foot={`${formatDuration(total.duration_sec)} · No distance`}
       />
     );
@@ -93,7 +94,7 @@ export function CardioSummaryCard({ sessions }: { sessions: readonly CardioSessi
       label="Cardio"
       value={distance}
       unit={unit}
-      icon={<Footprints size={19} />}
+      icon={<Footprints className={ICON_SIZE.menu} />}
       foot={`${plural(total.count, 'session')} · ${formatDuration(total.duration_sec)}`}
     />
   );

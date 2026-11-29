@@ -1,5 +1,4 @@
 import { useQueryClient } from '@tanstack/react-query';
-import { Plus } from 'lucide-react';
 import React, { useEffect, useRef, useState } from 'react';
 
 import { AlertBanner } from './components/ui/alert-banner';
@@ -10,6 +9,7 @@ import { Notice } from './components/ui/notice';
 import { SkeletonList } from './components/ui/skeleton';
 import { Spinner } from './components/ui/spinner';
 import { requestJson } from './lib/api';
+import { AddIcon } from './lib/icons';
 import { useApiQuery } from './lib/query';
 import { cn } from './lib/utils';
 import {
@@ -125,7 +125,7 @@ export function Routines({ exerciseNames = [] }: { exerciseNames?: readonly stri
           else startDraft();
         }}
       >
-        <Plus aria-hidden />
+        <AddIcon aria-hidden />
         Create new routine
       </Button>
       {/* #173: row placeholders while the saved routines first load (reloads after a save do not

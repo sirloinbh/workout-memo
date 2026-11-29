@@ -1,4 +1,4 @@
-import { BarChart3 } from 'lucide-react';
+import { ChartLine } from 'lucide-react';
 import { useState } from 'react';
 
 import type { CardioKind } from '../../../shared/contract';
@@ -106,7 +106,7 @@ export function CardioStats({
           <EmptyState
             className="m-4 md:m-6"
             headingLevel="h3"
-            icon={<BarChart3 />}
+            icon={<ChartLine />}
             title="No cardio records to summarize in the selected period"
           />
         ) : (
@@ -119,7 +119,7 @@ export function CardioStats({
                   ['Sessions', plural(total.count, 'session')],
                 ] as const
               ).map(([label, shown]) => (
-                <div key={label} className="min-w-0 rounded-md bg-muted px-3 py-2.5">
+                <div key={label} className="min-w-0 rounded-md bg-muted px-3 py-3">
                   <dt className="text-meta text-muted-foreground">{label}</dt>
                   <dd className="text-body font-semibold break-words tabular-nums">{shown}</dd>
                 </div>
@@ -363,7 +363,7 @@ function PaceTrend({ sessions }: { sessions: readonly CardioSession[] }) {
         ))}
       </svg>
       <div
-        className="mt-1.5 flex justify-between gap-1.5 text-meta text-muted-foreground"
+        className="mt-2 flex justify-between gap-2 text-meta text-muted-foreground"
         aria-hidden="true"
       >
         <span>{points[0].date}</span>

@@ -25,7 +25,7 @@ export function SyncBadge({ sync }: { sync: Pick<OfflineSync, 'waiting' | 'rejec
     <span
       data-slot="sync-badge"
       role="status"
-      className="rounded-md border border-border px-2 py-1 text-xs text-muted-foreground"
+      className="rounded-md border border-border px-2 py-1 text-meta text-muted-foreground"
     >
       {parts.join(' · ')}
     </span>
@@ -38,7 +38,7 @@ export function SyncStatus({ sync }: { sync: OfflineSync }) {
   return (
     <>
       {waiting.length > 0 && (
-        <ul aria-label="Logs waiting to sync" className="mb-5 grid gap-1 text-sm">
+        <ul aria-label="Logs waiting to sync" className="mb-5 grid gap-1 text-body-sm">
           {waiting.map((w) => (
             <li
               key={w.key}

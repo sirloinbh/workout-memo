@@ -1,4 +1,3 @@
-import { Download } from 'lucide-react';
 import React, { useState } from 'react';
 
 import { selectField, touchText } from './components/form-styles';
@@ -11,6 +10,7 @@ import { Notice } from './components/ui/notice';
 import { Spinner } from './components/ui/spinner';
 import { plural } from './labels';
 import { requestJson } from './lib/api';
+import { DownloadIcon } from './lib/icons';
 import { cn } from './lib/utils';
 
 // Analysis CSV and restore backup are separate artifacts (#33). The server validates and
@@ -136,7 +136,7 @@ export function Backup({ onRestored }: { onRestored: () => void }) {
         <CardFooter>
           <Button asChild>
             <a href="/api/export/workouts.csv" download>
-              <Download aria-hidden />
+              <DownloadIcon aria-hidden />
               Download CSV
             </a>
           </Button>
@@ -149,7 +149,7 @@ export function Backup({ onRestored }: { onRestored: () => void }) {
         <CardFooter>
           <Button asChild>
             <a href="/api/backup" download>
-              <Download aria-hidden />
+              <DownloadIcon aria-hidden />
               Download backup file
             </a>
           </Button>
@@ -225,7 +225,7 @@ export function Backup({ onRestored }: { onRestored: () => void }) {
                   ? 'Restore complete.'
                   : `Preview · ${mode === 'replace' ? 'Replace all' : 'Additions only'} (nothing changed yet)`}
               </h4>
-              <ul aria-label="Change summary" className="flex flex-col gap-1.5 text-body-sm">
+              <ul aria-label="Change summary" className="flex flex-col gap-2 text-body-sm">
                 {rowsFor(shown.tables).map(([key, label]) => {
                   const c = shown.tables[key];
                   if (!c) return null;

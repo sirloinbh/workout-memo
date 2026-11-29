@@ -15,7 +15,7 @@ Part of sirloinbh/project-standards#1221. Compared with design-system v1.1.0 `do
 - The set row's compact `<select>` in `workspace/workout-editor.tsx` keeps its own `h-9` (the editor is left to its own change), and the large goal icon `text-[32px]` in `goals-page.tsx` is a decorative glyph.
 - Chart and layout geometry that is not a type, spacing or radius step: `gap-px`, `min-w-0.5` (hairlines in the charts), `min-h-[100px]`, and `max-md:ml-14.5` in the machines list (it lines the name up under the icon box).
 - `sign-in.tsx` (managed) is fixed centrally (project-standards#1259) and `lib/apps.ts` (generated) imports the registry icon by name on purpose.
-- Screenshots: the Playwright specs do not compare images except `e2e-visual` in CI; its baselines are not changed by this card (see the PR).
+- Screenshots: the 44 `e2e-visual` baselines that changed (spacing, select height, icon size) are replaced with the CI candidates after checking them.
 
 ## Verification
 

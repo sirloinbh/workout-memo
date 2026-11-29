@@ -1,14 +1,14 @@
 // Managed file. Edit it in sirloinbh/project-standards templates/query/frontend/src/level/
 import { focusManager, QueryClientProvider } from '@tanstack/react-query';
-import { cleanup, render, screen, waitFor, within } from '@testing-library/react';
-import userEvent from '@testing-library/user-event';
+import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { afterEach, expect, test, vi } from 'vitest';
 
 import { createQueryClient } from '../lib/query';
 import { draftTargets, ladderRows, type LevelView, previewStatus } from './level-model';
 import { LevelPage } from './level-page';
 
-// The Level menu page (project-standards #1268). Every number here is made up.
+// The Level menu page (project-standards #1268). Every number here is made up. Only @testing-library/react is used,
+// because not every app lists @testing-library/user-event (#1274).
 const dates = (n: number) => ({ start: `${2026 + n}-01-01`, end: `${2027 + n}-01-01` });
 const lift = {
   id: 1,
@@ -91,9 +91,9 @@ test('a fixed plan shows the current level, the ladder, and saves a result for t
   expect(ladder.querySelector('[aria-current="step"]')?.id).toBe('lv2');
   expect(screen.getByText('No changes yet. This is the original plan (version 1).')).toBeTruthy();
 
-  await userEvent.type(screen.getByRole('textbox', { name: 'Lift total in kg' }), '118');
+  fireEvent.change(screen.getByRole('textbox', { name: 'Lift total in kg' }), { target: { value: '118' } });
   expect(screen.getByText('This result would be')).toBeTruthy();
-  await userEvent.click(screen.getByRole('button', { name: 'Save result' }));
+  fireEvent.click(screen.getByRole('button', { name: 'Save result' }));
   await waitFor(() => expect(fetch).toHaveBeenCalledWith('/api/level/results', expect.objectContaining({ method: 'POST' })));
   const body = JSON.parse(String(fetch.mock.calls.find(([url]) => url === '/api/level/results')?.[1]?.body));
   expect(body).toEqual({ metricId: 1, level: 2, value: 118, measuredOn: '2028-03-01' });
@@ -102,7 +102,7 @@ test('a fixed plan shows the current level, the ladder, and saves a result for t
 test('a re-plan needs a reason before it is sent', async () => {
   const fetch = vi.fn((_url: string) => Promise.resolve(json(fixed)));
   renderPage(fetch);
-  await userEvent.click(await screen.findByRole('button', { name: 'Re-plan Lift total from the latest result' }));
+  fireEvent.click(await screen.findByRole('button', { name: 'Re-plan Lift total from the latest result' }));
   expect(screen.getByRole('alert').textContent).toBe('Enter a reason for the re-plan.');
   expect(fetch.mock.calls.some(([url]) => url === '/api/level/replan')).toBe(false);
 });
@@ -113,7 +113,7 @@ test('before the plan is fixed the setup screen shows the computed targets and s
 
   expect(await screen.findByText('Lv0 setup')).toBeTruthy();
   expect(screen.getByText(/Lv0 100 kg · Lv1 110 kg/)).toBeTruthy();
-  await userEvent.click(screen.getByRole('button', { name: 'Save setup' }));
+  fireEvent.click(screen.getByRole('button', { name: 'Save setup' }));
   await waitFor(() => expect(fetch.mock.calls.some(([url]) => url === '/api/level/setup')).toBe(true));
   const body = JSON.parse(String(fetch.mock.calls.find(([url]) => url === '/api/level/setup')?.[1]?.body));
   expect(body.metrics[0]).toMatchObject({ key: 'lift', kind: 'curve', curve: 'linear', baseline: 100, final: 210, roundingUnit: 5 });

@@ -1,5 +1,5 @@
 {
-  "centralSha": "63dc77639c9155c6bdf2f914be3612014364db4f",
+  "centralSha": "d320255dafdb1afa7b458adf9800c0c633c032e4",
   "profile": "app",
   "project": "workout-memo",
   "files": {
@@ -1265,7 +1265,7 @@
     },
     "frontend/src/level/level-page.test.tsx": {
       "mode": "full",
-      "sha256": "87b64955e426cdf437624e982eba3b0ad6c492f0876268e2806516dd705a2e3f",
+      "sha256": "ebb274a81faa17e87ef3651db53ce96498a22a8d682c8dc314ebd29fe9755f4c",
       "source": "templates/query/frontend/src/level/level-page.test.tsx"
     },
     "frontend/src/level/level-page.tsx": {

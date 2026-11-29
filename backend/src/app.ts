@@ -15,6 +15,7 @@ import { registerGoalRoutes } from './routes/goals.js';
 import { registerMachineRoutes } from './routes/machines.js';
 import { registerPushRoutes } from './routes/push.js';
 import { registerRoutineRoutes } from './routes/routines.js';
+import { registerSearchRoutes } from './routes/search.js';
 import { appErrors } from './routes/shared.js';
 import { registerWeightStepRoutes } from './routes/weight-steps.js';
 import { registerWorkoutRoutes } from './routes/workouts.js';
@@ -61,6 +62,7 @@ export function createApp(
   registerCardioImportRoute(app, pool, today);
   app.use(express.json({ limit: '256kb' }));
   registerRoutineRoutes(app, pool, today);
+  registerSearchRoutes(app, pool);
   registerMachineRoutes(app, pool);
   registerWorkoutRoutes(app, pool);
   registerBodyMeasurementRoutes(app, pool);

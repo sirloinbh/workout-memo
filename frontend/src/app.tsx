@@ -41,6 +41,7 @@ import {
 } from './pages';
 import { routineDraft } from './progress-data';
 import { type CardioPreset } from './routine-cardio';
+import { searchContent } from './search-content';
 import { AccountActions, SignInGate } from './sign-in';
 import { api, type Changed, changed, type WriteAction } from './workspace/api';
 import { GoalForm } from './workspace/goal-form';
@@ -307,6 +308,7 @@ function Workspace() {
       <AppShell
         appName="FORM · My Workout Log"
         nav={navItems}
+        searchContent={searchContent}
         actions={
           <>
             <SyncBadge sync={offline} />

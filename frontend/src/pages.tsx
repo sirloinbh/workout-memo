@@ -16,6 +16,7 @@ export const JournalPage = lazyPage(() =>
 export const MachinesPage = lazyPage(() =>
   import('./workspace/machines-page').then((m) => m.MachinesPage),
 );
+export const LevelPage = lazyPage(() => import('./level/level-page').then((m) => m.LevelPage));
 
 const all = [
   Analysis,
@@ -26,6 +27,7 @@ const all = [
   GoalsPage,
   JournalPage,
   MachinesPage,
+  LevelPage,
 ];
 /** Loads every page chunk; failures are ignored here because the page itself reports them when opened. */
 export const preloadPages = () => Promise.allSettled(all.map((page) => page.preload()));

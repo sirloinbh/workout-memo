@@ -12,6 +12,8 @@ const pages = [
   '/machines',
   '/backup',
   '/settings',
+  // #561: the Level menu.
+  '/level',
 ];
 
 // #184: the app is dark only, whatever was saved before the mode menu went away.
@@ -43,7 +45,7 @@ for (const width of [320, 390])
     // Measure after the sheet has slid in.
     await sheet.evaluate((el) => Promise.all(el.getAnimations().map((a) => a.finished)));
     const links = sheet.getByRole('navigation', { name: 'Main menu' }).getByRole('link');
-    await expect(links).toHaveCount(7);
+    await expect(links).toHaveCount(8);
     for (const box of await links.evaluateAll((els) =>
       els.map((el) => el.getBoundingClientRect().toJSON() as DOMRect),
     )) {

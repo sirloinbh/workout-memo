@@ -38,6 +38,8 @@ export const pages = [
   { path: '/backup', name: 'backup' },
   // #508: every preference in one place; Backup & Export and the Machine Library link from it.
   { path: '/settings', name: 'settings' },
+  // #561: the Level menu (central module); without a fixed plan it shows the Lv0 setup.
+  { path: '/level', name: 'level' },
 ] as const;
 
 // Each editor opens from the page header's primary button. The workout editor opens on the page itself (#530,
@@ -400,6 +402,24 @@ function respond(url: URL): unknown {
   }
   if (path === '/cardio-sessions/records') return cardioRecords;
   if (path === '/cardio-sessions') return inRange(cardioRows, url);
+  // #561: the first visit of the Level menu: no metrics yet, so the page shows the Lv0 setup.
+  if (path === '/level')
+    return {
+      today,
+      fixed: false,
+      fixedOn: null,
+      lv0Start: '2026-11-29',
+      lv1Start: '2027-01-01',
+      currentLevel: 0,
+      version: 0,
+      metrics: [],
+      plan: [],
+      results: [],
+      ladder: [],
+      revisions: [],
+      subGoals: [],
+      links: [],
+    };
   if (path === '/machines') return machines;
   if (path === '/brands') return brands;
   if (path === '/official-machine-weights') return [];

@@ -12,6 +12,8 @@ const pages = [
   '/machines',
   '/backup',
   '/settings',
+  // #561: the Level menu.
+  '/level',
 ];
 
 // #184: the app is dark only, whatever was saved before the mode menu went away.

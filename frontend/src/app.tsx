@@ -1,5 +1,5 @@
 import { QueryClientProvider, useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { ListChecks, Scale, Target, Trophy } from 'lucide-react';
+import { ListChecks, Milestone, Scale, Target, Trophy } from 'lucide-react';
 import { Suspense, useCallback, useEffect, useState } from 'react';
 import { BrowserRouter, Navigate, Route, Routes, useLocation, useNavigate } from 'react-router';
 
@@ -26,6 +26,7 @@ import {
   DashboardPage,
   GoalsPage,
   JournalPage,
+  LevelPage,
   MachinesPage,
   preloadPages,
   Routines,
@@ -60,6 +61,8 @@ import { useWorkoutDraft } from './workspace/use-workout-draft';
 import { WorkoutEditor } from './workspace/workout-editor';
 import { type RecordsProps } from './workspace/workout-records';
 
+// #561: the Level menu's goal in plain words; the goal values themselves are entered on the page.
+const levelGoal = 'Strength and running';
 const pageFallback = (
   <div role="status" aria-busy="true" aria-label="Loading page" className="mt-4">
     <SkeletonCard />
@@ -259,6 +262,7 @@ function Workspace() {
     ['routines', 'Routine Builder', ListChecks],
     ['body', 'Body records', Scale],
     ['overview', 'Dashboard', DashboardIcon],
+    ['level', 'Level', Milestone],
     // #504: the settings page goes last. Backup & Export and the Machine Library are reached from it (#508).
     ['settings', 'Settings', SettingsIcon],
   ] as const;
@@ -284,7 +288,7 @@ function Workspace() {
     end: true,
   }));
   const periodControls = <PeriodControls range={range} />;
-  const ownPage = ['routines', 'backup', 'body', 'analysis', 'settings'].includes(page);
+  const ownPage = ['routines', 'backup', 'body', 'analysis', 'settings', 'level'].includes(page);
   const recordsProps: RecordsProps = {
     workouts,
     loading,
@@ -342,6 +346,7 @@ function Workspace() {
                 />
                 <Route path={pages.analysis} element={<Analysis />} />
                 <Route path={pages.settings} element={<Settings />} />
+                <Route path={pages.level} element={<LevelPage goal={levelGoal} />} />
                 <Route path="*" element={null} />
               </Routes>
             </Suspense>
@@ -527,6 +532,7 @@ function Workspace() {
                 <Route path={pages.body} element={null} />
                 <Route path={pages.analysis} element={null} />
                 <Route path={pages.settings} element={null} />
+                <Route path={pages.level} element={null} />
                 <Route path="*" element={<Navigate to={pages.journal} replace />} />
               </Routes>
             </Suspense>

@@ -21,6 +21,7 @@ import { registerWeightStepRoutes } from './routes/weight-steps.js';
 import { registerWorkoutRoutes } from './routes/workouts.js';
 import { setInt8Parser } from './standard/db.js';
 import { errorHandler, notFound, requestLog } from './standard/http.js';
+import { registerLevelRoutes } from './standard/level.js';
 import { apiRateLimit } from './standard/rate-limit.js';
 import { registerToolRoutes } from './standard/tools.js';
 import { createPushService, type PushService } from './web-push.js';
@@ -72,6 +73,8 @@ export function createApp(
   registerExerciseNameRoutes(app, pool);
   registerCardioRoutes(app, pool, today);
   registerCardioGoalRoutes(app, pool, today);
+  // #561: the Level menu (central module, project-standards#1268).
+  registerLevelRoutes(app, pool);
   // #260: without VAPID keys the service is disabled and the routes say so.
   const push = options.push ?? createPushService(pool, { config: null });
   registerPushRoutes(app, push, options.weeklySummary ?? createWeeklySummary(pool, push));

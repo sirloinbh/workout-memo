@@ -193,6 +193,8 @@ export const pages = {
   routines: '/routines',
   body: '/body',
   machines: '/machines',
+  // #561: the long-term goal as levels Lv0 to Lv11 (central module, project-standards#1268).
+  level: '/level',
   backup: '/backup',
   settings: '/settings',
 } as const;

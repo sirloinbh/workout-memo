@@ -27,6 +27,7 @@ import { analysisQuery } from './routes/analysis.js';
 import { cardioImportDocument, cardioQuery } from './routes/cardio.js';
 import { contentSearchQuery } from './routes/search.js';
 import { goalSuggestionQuery } from './routes/weight-steps.js';
+import { levelOperations } from './standard/level.js';
 import { buildOpenApi, type Operation } from './standard/openapi.js';
 
 const idempotencyKeyHeader = {
@@ -318,6 +319,8 @@ export const operations: Record<string, Operation> = {
     body: ['RestoreRequest', restoreRequest],
     status: [200, 400, 413, 500],
   },
+  // #561: the Level menu routes come with the central module (project-standards#1268).
+  ...levelOperations,
 };
 
 const statusText: Record<number, string> = {

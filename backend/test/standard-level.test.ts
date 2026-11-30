@@ -1,8 +1,9 @@
 // Managed file. Edit it in sirloinbh/project-standards templates/app/backend/test/
 import assert from 'node:assert/strict';
+import { randomBytes } from 'node:crypto';
 import { existsSync, readdirSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
-import { test } from 'node:test';
+import { test, type TestContext } from 'node:test';
 
 import { levelDates } from '@sirloinbh/goal-levels';
 import express from 'express';
@@ -26,6 +27,48 @@ import {
 import { withApi } from './standard/api.js';
 
 // The Level menu module (project-standards #1268, ADR-0032). Every number here is made up.
+
+// #1287: the DB tests never connect to the TEST_DATABASE_URL database itself. Some apps clone it as a template for each
+// test file (CREATE DATABASE ... TEMPLATE), and PostgreSQL refuses that while another session is connected to it. Each
+// test makes an empty database of its own through the maintenance database instead, with only the Level tables, and
+// drops it at the end. The returned function opens a pool on a new schema in that database.
+async function ownDatabase(t: TestContext) {
+  const source = new URL(process.env.TEST_DATABASE_URL ?? '');
+  const name = `level_test_${process.pid}_${randomBytes(4).toString('hex')}`;
+  const adminUrl = new URL(source);
+  adminUrl.pathname = '/postgres';
+  const admin = new Pool({ connectionString: adminUrl.toString(), max: 1 });
+  await admin.query(`CREATE DATABASE ${name}`);
+  const url = new URL(source);
+  url.pathname = `/${name}`;
+  const pools: Pool[] = [];
+  t.after(async () => {
+    for (const pool of pools) await pool.end();
+    // pool.end() returns before the server has closed the sessions, and WITH (FORCE) would kill one that is still
+    // closing, which reaches the test as an error. Wait for them instead: 55006 means a session is still connected.
+    for (let tries = 0; ; tries++) {
+      try {
+        await admin.query(`DROP DATABASE IF EXISTS ${name}`);
+        break;
+      } catch (error) {
+        if ((error as { code?: string }).code !== '55006' || tries >= 50) throw error;
+        await new Promise((resolve) => setTimeout(resolve, 100));
+      }
+    }
+    await admin.end();
+  });
+  const tables = readFileSync(join(import.meta.dirname, '../src/standard/level-tables.sql'), 'utf8');
+  return async (schema: string) => {
+    const pool = new Pool({ connectionString: url.toString(), options: `-c search_path=${schema}` });
+    // An idle connection that the server ends (for example another test file stopping sessions) must not crash the
+    // test process; a query on a broken connection still fails the test.
+    pool.on('error', () => undefined);
+    pools.push(pool);
+    await pool.query(`CREATE SCHEMA ${schema}`);
+    await pool.query(tables);
+    return pool;
+  };
+}
 const dates = levelDates({ lv0Start: '2026-11-29', lv1Start: '2027-01-01' });
 const lift: LevelMetric = {
   id: 1,
@@ -220,21 +263,7 @@ test(
   'the Level routes keep a plan, its results, changes, re-plans, sub-goals and links',
   { skip: !process.env.TEST_DATABASE_URL },
   async (t) => {
-    const schema = `level_test_${process.pid}_${Date.now()}`;
-    const admin = new Pool({ connectionString: process.env.TEST_DATABASE_URL });
-    await admin.query(`CREATE SCHEMA ${schema}`);
-    const pool = new Pool({
-      connectionString: process.env.TEST_DATABASE_URL,
-      options: `-c search_path=${schema}`,
-    });
-    t.after(async () => {
-      await pool.end();
-      await admin.query(`DROP SCHEMA ${schema} CASCADE`);
-      await admin.end();
-    });
-    await pool.query(
-      readFileSync(join(import.meta.dirname, '../src/standard/level-tables.sql'), 'utf8'),
-    );
+    const pool = await (await ownDatabase(t))('level_routes');
     const app = express();
     app.use(express.json());
     registerLevelRoutes(app, pool);
@@ -447,27 +476,7 @@ test(
   'a Level backup restores the same Level view into an empty database, and merge never mixes two plans',
   { skip: !process.env.TEST_DATABASE_URL },
   async (t) => {
-    const admin = new Pool({ connectionString: process.env.TEST_DATABASE_URL });
-    const tag = `${process.pid}_${Date.now()}`;
-    const pools: Pool[] = [];
-    const schemaPool = async (name: string) => {
-      await admin.query(`CREATE SCHEMA ${name}_${tag}`);
-      const pool = new Pool({
-        connectionString: process.env.TEST_DATABASE_URL,
-        options: `-c search_path=${name}_${tag}`,
-      });
-      pools.push(pool);
-      await pool.query(
-        readFileSync(join(import.meta.dirname, '../src/standard/level-tables.sql'), 'utf8'),
-      );
-      return pool;
-    };
-    t.after(async () => {
-      for (const pool of pools) await pool.end();
-      for (const name of ['level_from', 'level_to', 'level_empty'])
-        await admin.query(`DROP SCHEMA IF EXISTS ${name}_${tag} CASCADE`);
-      await admin.end();
-    });
+    const schemaPool = await ownDatabase(t);
     const from = await schemaPool('level_from');
     const to = await schemaPool('level_to');
     const today = '2021-06-01';

@@ -1,5 +1,5 @@
 {
-  "centralSha": "f50c6adaa88b432216177ea0059b868b3e700e3a",
+  "centralSha": "f13cd487f190fda641bb7d9dbcf7789f470ca0a0",
   "profile": "app",
   "project": "workout-memo",
   "files": {
@@ -1265,17 +1265,17 @@
     },
     "frontend/src/level/level-page.test.tsx": {
       "mode": "full",
-      "sha256": "ebb274a81faa17e87ef3651db53ce96498a22a8d682c8dc314ebd29fe9755f4c",
+      "sha256": "bb1a9ad913133f4921a397612c2cbe933ce28ef0bded7af71ccbe287bd279ebb",
       "source": "templates/query/frontend/src/level/level-page.test.tsx"
     },
     "frontend/src/level/level-page.tsx": {
       "mode": "full",
-      "sha256": "f0c3f1c7399c5360adab87984584da0ae439f3932cef8e46f5d42ee896d25f02",
+      "sha256": "b569dde3619f172467f35bd422b40e6962aecb2acefda510391f1d481d0fe8b3",
       "source": "templates/query/frontend/src/level/level-page.tsx"
     },
     "frontend/src/level/level-setup.tsx": {
       "mode": "full",
-      "sha256": "3bf3c6b5c58ab56bb43f25ed1a933a5068bf57256ad1ada63af62080809498fa",
+      "sha256": "5c46f63615a7e78e2237eca52e8d28db2b910fdeaa6e7b5fac87180e42c9f023",
       "source": "templates/query/frontend/src/level/level-setup.tsx"
     },
     "frontend/src/lib/ai-chat.test.ts": {

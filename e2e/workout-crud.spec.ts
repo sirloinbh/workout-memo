@@ -75,14 +75,16 @@ test('The page address is kept across reloads and back navigation', async ({ pag
   await (await openMainMenu(page)).getByRole('link', { name: 'My Goals' }).click();
   await expect(page).toHaveURL(/\/goals$/);
   await page.reload();
-  await expect(
-    (await openMainMenu(page)).getByRole('link', { name: 'My Goals' }),
-  ).toHaveAttribute('aria-current', 'page');
+  await expect((await openMainMenu(page)).getByRole('link', { name: 'My Goals' })).toHaveAttribute(
+    'aria-current',
+    'page',
+  );
   await (await openMainMenu(page)).getByRole('link', { name: 'Routine Builder' }).click();
   await expect(page).toHaveURL(/\/routines$/);
   await page.goBack();
   await expect(page).toHaveURL(/\/goals$/);
-  await expect(
-    (await openMainMenu(page)).getByRole('link', { name: 'My Goals' }),
-  ).toHaveAttribute('aria-current', 'page');
+  await expect((await openMainMenu(page)).getByRole('link', { name: 'My Goals' })).toHaveAttribute(
+    'aria-current',
+    'page',
+  );
 });

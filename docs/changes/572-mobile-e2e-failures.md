@@ -6,11 +6,11 @@ The first run of the mobile Playwright project (project-standards#1349) failed 3
 
 ## Changes
 
-| File | Change |
-|---|---|
-| `e2e/support/main-menu.ts` | `openMainMenu(page)`: opens the sheet on a phone, uses the sidebar on a wide screen |
-| `e2e/new-workout-defaults.spec.ts`, `e2e/workout-crud.spec.ts` | Use the helper |
-| `e2e/layout.spec.ts` | An overflow failure names the elements past the edge |
+| File                                                           | Change                                                                              |
+| -------------------------------------------------------------- | ----------------------------------------------------------------------------------- |
+| `e2e/support/main-menu.ts`                                     | `openMainMenu(page)`: opens the sheet on a phone, uses the sidebar on a wide screen |
+| `e2e/new-workout-defaults.spec.ts`, `e2e/workout-crud.spec.ts` | Use the helper                                                                      |
+| `e2e/layout.spec.ts`                                           | An overflow failure names the elements past the edge                                |
 
 ## Notes
 

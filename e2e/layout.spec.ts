@@ -44,12 +44,17 @@ for (const width of [320, 390])
               for (const el of document.querySelectorAll('body *')) {
                 const box = el.getBoundingClientRect();
                 if (box.width > 0 && box.right > limit + 0.5)
-                  out.push(`${el.tagName.toLowerCase()}.${String(el.className).slice(0, 60)} right=${Math.round(box.right)}`);
+                  out.push(
+                    `${el.tagName.toLowerCase()}.${String(el.className).slice(0, 60)} right=${Math.round(box.right)}`,
+                  );
               }
               return out.slice(0, 8);
             }, width)
           : [];
-      expect(scrollWidth, `${path} scrollWidth; past the edge: ${offenders.join(' | ')}`).toBeLessThanOrEqual(width);
+      expect(
+        scrollWidth,
+        `${path} scrollWidth; past the edge: ${offenders.join(' | ')}`,
+      ).toBeLessThanOrEqual(width);
     }
     // #159: on a phone the main menu opens as a sheet from the top bar. Every menu link
     // stays visible and inside the viewport.

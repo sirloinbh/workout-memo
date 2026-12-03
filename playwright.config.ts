@@ -33,6 +33,7 @@ export default defineConfig({
     locale: 'en-US',
     trace: 'retain-on-failure',
   },
+  projects: [{ name: 'desktop' }, { name: 'mobile', use: { viewport: { width: 375, height: 812 }, hasTouch: true, isMobile: true }, ignoreSnapshots: true }],
   webServer: [
     {
       command: 'npx --no-install tsx backend/src/server.ts',

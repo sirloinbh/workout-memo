@@ -1,4 +1,5 @@
 import { expect, type Page, test } from '@playwright/test';
+import { openMainMenu } from './support/main-menu.js';
 
 // A fixed past date keeps the fixture apart from today's dashboard and goal logic.
 const day = '2001-03-15';
@@ -71,20 +72,17 @@ test('Create, view, edit, and delete workout journals in the browser and store t
 
 test('The page address is kept across reloads and back navigation', async ({ page }) => {
   await page.goto('/');
-  const menu = page.getByRole('navigation', { name: 'Main menu' });
-  await menu.getByRole('link', { name: 'My Goals' }).click();
+  await (await openMainMenu(page)).getByRole('link', { name: 'My Goals' }).click();
   await expect(page).toHaveURL(/\/goals$/);
   await page.reload();
-  await expect(menu.getByRole('link', { name: 'My Goals' })).toHaveAttribute(
-    'aria-current',
-    'page',
-  );
-  await menu.getByRole('link', { name: 'Routine Builder' }).click();
+  await expect(
+    (await openMainMenu(page)).getByRole('link', { name: 'My Goals' }),
+  ).toHaveAttribute('aria-current', 'page');
+  await (await openMainMenu(page)).getByRole('link', { name: 'Routine Builder' }).click();
   await expect(page).toHaveURL(/\/routines$/);
   await page.goBack();
   await expect(page).toHaveURL(/\/goals$/);
-  await expect(menu.getByRole('link', { name: 'My Goals' })).toHaveAttribute(
-    'aria-current',
-    'page',
-  );
+  await expect(
+    (await openMainMenu(page)).getByRole('link', { name: 'My Goals' }),
+  ).toHaveAttribute('aria-current', 'page');
 });

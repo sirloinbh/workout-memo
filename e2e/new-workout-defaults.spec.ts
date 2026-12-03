@@ -1,4 +1,5 @@
 import { expect, test } from '@playwright/test';
+import { openMainMenu } from './support/main-menu.js';
 
 // #82: a new journal is dated today (Asia/Seoul) with a date title, and today's routine
 // fills its sets including the planned machine. Routines and machines have no delete API,
@@ -53,10 +54,7 @@ test("A new journal starts with today's date and title and the sets and machines
   expect(routine.status()).toBe(201);
 
   await page.goto('/');
-  await page
-    .getByRole('navigation', { name: 'Main menu' })
-    .getByRole('link', { name: 'Day log' })
-    .click();
+  await (await openMainMenu(page)).getByRole('link', { name: 'Day log' }).click();
   // Browsing another day does not change the new journal's date.
   await page.getByLabel('Reference date', { exact: true }).fill('2001-03-15');
   await expect(page.getByRole('button', { name: "Log with today's routine" })).toBeVisible();

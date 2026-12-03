@@ -36,7 +36,20 @@ for (const width of [320, 390])
       await page.goto(path);
       await page.waitForLoadState('networkidle');
       const scrollWidth = await page.evaluate(() => document.documentElement.scrollWidth);
-      expect(scrollWidth, `${path} scrollWidth`).toBeLessThanOrEqual(width);
+      // Name the widest offenders in the failure message so a sideways scroll can be traced to an element.
+      const offenders =
+        scrollWidth > width
+          ? await page.evaluate((limit) => {
+              const out: string[] = [];
+              for (const el of document.querySelectorAll('body *')) {
+                const box = el.getBoundingClientRect();
+                if (box.width > 0 && box.right > limit + 0.5)
+                  out.push(`${el.tagName.toLowerCase()}.${String(el.className).slice(0, 60)} right=${Math.round(box.right)}`);
+              }
+              return out.slice(0, 8);
+            }, width)
+          : [];
+      expect(scrollWidth, `${path} scrollWidth; past the edge: ${offenders.join(' | ')}`).toBeLessThanOrEqual(width);
     }
     // #159: on a phone the main menu opens as a sheet from the top bar. Every menu link
     // stays visible and inside the viewport.

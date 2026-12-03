@@ -8,7 +8,7 @@ import { EmptyState } from '../components/ui/empty-state';
 import { SkeletonList } from '../components/ui/skeleton';
 import { useConfirmDelete } from '../components/use-confirm-delete';
 import { monthNames } from '../date';
-import { plural } from '../labels';
+import { plural } from '../lib/format';
 import { AddIcon, DayLogIcon, DeleteIcon, ICON_SIZE } from '../lib/icons';
 import { api, type WriteAction } from './api';
 import {

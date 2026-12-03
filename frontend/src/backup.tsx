@@ -8,8 +8,8 @@ import { Input } from './components/ui/input';
 import { Label } from './components/ui/label';
 import { Notice } from './components/ui/notice';
 import { Spinner } from './components/ui/spinner';
-import { plural } from './labels';
 import { requestJson } from './lib/api';
+import { plural } from './lib/format';
 import { DownloadIcon } from './lib/icons';
 import { cn } from './lib/utils';
 

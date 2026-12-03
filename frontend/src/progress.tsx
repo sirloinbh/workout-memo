@@ -2,7 +2,7 @@ import { Button } from './components/ui/button';
 import { Card, CardContent, CardHeader, CardTitle } from './components/ui/card';
 import { SkeletonText } from './components/ui/skeleton';
 import { Spinner } from './components/ui/spinner';
-import { plural } from './labels';
+import { plural } from './lib/format';
 import {
   changeLabel,
   exerciseKey,

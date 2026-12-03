@@ -32,9 +32,8 @@ import { Notice } from './components/ui/notice';
 import { SkeletonCard } from './components/ui/skeleton';
 import { Spinner } from './components/ui/spinner';
 import { useConfirmDelete } from './components/use-confirm-delete';
-import { seoulDate } from './date';
-import { plural } from './labels';
 import { requestJson } from './lib/api';
+import { plural, serviceToday } from './lib/format';
 import { AddIcon, TimeIcon } from './lib/icons';
 import { useApiQuery } from './lib/query';
 
@@ -124,7 +123,7 @@ export function CardioGoals({ deadline }: { deadline: string }) {
   // The add form, empty or filled with a suggested next goal (#251).
   const [editor, setEditor] = useState<{ initial: GoalShape | null } | null>(null);
   const [saving, setSaving] = useState(false);
-  const today = seoulDate();
+  const today = serviceToday();
 
   const load = () => query.refetch();
   // A saved goal stays saved even if the list refetch fails: the mutation only waits for the refetch.
@@ -438,7 +437,7 @@ function CardioGoalForm({
           minutes: '',
           seconds: '',
           count: '',
-          start_date: seoulDate(),
+          start_date: serviceToday(),
           deadline,
         },
   );

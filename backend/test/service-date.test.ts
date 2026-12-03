@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 
-import { seoulDate } from '../../frontend/src/date.js';
+import { seoulToday } from '../../frontend/src/components/ui/date-fields.js';
 
 test('default workout date changes at Seoul midnight, including year and leap day boundaries', () => {
   for (const [instant, expected] of [
@@ -10,6 +10,6 @@ test('default workout date changes at Seoul midnight, including year and leap da
     ['2024-02-28T15:00:00Z', '2024-02-29'],
     ['2024-02-29T15:00:00Z', '2024-03-01'],
   ]) {
-    assert.equal(seoulDate(new Date(instant)), expected);
+    assert.equal(seoulToday(new Date(instant)), expected);
   }
 });

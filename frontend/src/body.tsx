@@ -17,9 +17,9 @@ import { PageHeader } from './components/ui/page-header';
 import { SkeletonList } from './components/ui/skeleton';
 import { Spinner } from './components/ui/spinner';
 import { useConfirmDelete } from './components/use-confirm-delete';
-import { seoulDate } from './date';
 import { InbodyImport } from './inbody-import';
 import { requestJson } from './lib/api';
+import { serviceToday } from './lib/format';
 import { AddIcon } from './lib/icons';
 import { cn } from './lib/utils';
 
@@ -167,7 +167,7 @@ export function BodyMeasurements({
             ) as Record<MetricKey, string>),
           }
         : {
-            date: seoulDate() >= from && seoulDate() <= to ? seoulDate() : to,
+            date: serviceToday() >= from && serviceToday() <= to ? serviceToday() : to,
             body_weight_kg: '',
             body_fat_percent: '',
             skeletal_muscle_kg: '',

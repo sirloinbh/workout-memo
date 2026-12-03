@@ -1,5 +1,6 @@
 import { Card, CardTitle } from '../components/ui/card';
-import { bodyPartLabel, plural } from '../labels';
+import { bodyPartLabel } from '../labels';
+import { plural } from '../lib/format';
 import { cn } from '../lib/utils';
 import { cardioLabel } from '../routine-cardio';
 import { days, goalLabel, type Machine, machineName, type Plan, stepOf, type Steps } from './model';

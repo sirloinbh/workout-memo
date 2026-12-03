@@ -8,7 +8,7 @@ import { EmptyState } from '../components/ui/empty-state';
 import { SegmentedControl, type SegmentOption } from '../components/ui/segmented-control';
 import { SkeletonCard } from '../components/ui/skeleton';
 import { rangeDays } from '../date-range';
-import { plural } from '../labels';
+import { plural } from '../lib/format';
 import type { CardioSession } from './api';
 import { CardioRecords } from './cardio-records';
 import { cardioKindLabels, formatDistance, formatDuration, formatPace } from './format';

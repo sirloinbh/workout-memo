@@ -1,5 +1,5 @@
 import type { Feedback } from '../../../shared/contract';
-import { seoulDate } from '../date';
+import { serviceToday } from '../lib/format';
 import type { NoticeValue } from '../lib/use-notice';
 
 export type SetRow = {
@@ -162,7 +162,7 @@ export type Goal = {
 };
 export const iso = (d: Date) =>
   `${d.getUTCFullYear()}-${String(d.getUTCMonth() + 1).padStart(2, '0')}-${String(d.getUTCDate()).padStart(2, '0')}`;
-export const today = () => seoulDate();
+export const today = () => serviceToday();
 // Calendar dates use UTC arithmetic so device time zones and DST cannot shift boundaries.
 export const calendarDate = (value: string) => new Date(value + 'T12:00:00Z');
 export const cleanDate = (v: string) => v.slice(0, 10);

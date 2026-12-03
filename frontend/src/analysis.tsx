@@ -12,9 +12,9 @@ import { EmptyState } from './components/ui/empty-state';
 import { SegmentedControl } from './components/ui/segmented-control';
 import { SkeletonCard } from './components/ui/skeleton';
 import { Spinner } from './components/ui/spinner';
-import { seoulDate } from './date';
-import { bodyPartLabel, plural } from './labels';
+import { bodyPartLabel } from './labels';
 import { requestJson } from './lib/api';
+import { plural, serviceToday } from './lib/format';
 import { PreviousIcon } from './lib/icons';
 import { cn } from './lib/utils';
 import { RecordBoard } from './record-board';
@@ -92,7 +92,7 @@ const record = (r: PersonalRecord | null, value: (r: PersonalRecord) => string, 
   r ? `${value(r)} · ${r.date}${r.ties > 1 ? ` · ${r.ties} tied` : ''}` : none;
 
 export function Analysis() {
-  const [anchor, setAnchor] = useState(seoulDate());
+  const [anchor, setAnchor] = useState(serviceToday());
   const [weeks, setWeeks] = useState(1);
   const queryClient = useQueryClient();
   const [saveError, setSaveError] = useState('');

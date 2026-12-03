@@ -1,4 +1,5 @@
 import { expect, test } from '@playwright/test';
+
 import { openMainMenu } from './support/main-menu.js';
 
 // #82: a new journal is dated today (Asia/Seoul) with a date title, and today's routine

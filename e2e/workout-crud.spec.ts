@@ -1,4 +1,5 @@
 import { expect, type Page, test } from '@playwright/test';
+
 import { openMainMenu } from './support/main-menu.js';
 
 // A fixed past date keeps the fixture apart from today's dashboard and goal logic.

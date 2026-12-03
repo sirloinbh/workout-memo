@@ -14,4 +14,4 @@ The first run of the mobile Playwright project (project-standards#1349) failed 3
 
 ## Notes
 
-The sideways scroll fix is added in a following commit once CI names the element.
+The remaining failure is a managed file: at 320px the top bar's action row of `app-shell.tsx` (source: design-system) ends at 328px. It is fixed in design-system, not here, so #572 stays open and workout-memo's `features.mobileE2e` stays off until then.

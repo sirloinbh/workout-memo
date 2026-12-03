@@ -2,7 +2,7 @@ import { Footprints } from 'lucide-react';
 import { useState } from 'react';
 
 import { StatCard } from '../components/ui/stat-card';
-import { plural } from '../labels';
+import { plural } from '../lib/format';
 import { ICON_SIZE } from '../lib/icons';
 import type { CardioPreset } from '../routine-cardio';
 import type { CardioSession } from './api';

@@ -1,5 +1,5 @@
 import { cardioWeeklyTargets } from '../../../shared/contract';
-import { plural } from '../labels';
+import { plural } from '../lib/format';
 import { cn } from '../lib/utils';
 import { byWeek, kindLabel, previewTargets } from '../progression';
 import { cardioLabel, cardioUnit } from '../routine-cardio';

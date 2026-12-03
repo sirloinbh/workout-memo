@@ -4,7 +4,7 @@ import type {
   ProgressionKind,
   RoutineCardio,
 } from '../../shared/contract';
-import { plural } from './labels';
+import { plural } from './lib/format';
 import type { Stall } from './routine-stalls';
 // Routine goals (#28). Planned targets are shown per exercise exactly as planned;
 // weights of different exercises are never summed. Only saved journals are records.

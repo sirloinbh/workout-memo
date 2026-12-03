@@ -9,8 +9,8 @@ import { EmptyState } from '../components/ui/empty-state';
 import { Notice } from '../components/ui/notice';
 import { SkeletonList } from '../components/ui/skeleton';
 import { useConfirmDelete } from '../components/use-confirm-delete';
-import { seoulDate } from '../date';
 import { RequestError } from '../lib/api';
+import { serviceToday } from '../lib/format';
 import { AddIcon, UploadIcon } from '../lib/icons';
 import type { CardioPreset } from '../routine-cardio';
 import { type CardioSession, deleteCardioSession, listCardioSessions } from './api';
@@ -29,7 +29,7 @@ export type CardioListStatus = 'loading' | 'error' | 'ready';
 export function CardioPanel({
   from,
   to,
-  today = seoulDate(),
+  today = serviceToday(),
   workouts,
   onSessionsChange,
   onChanged,

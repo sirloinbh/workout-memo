@@ -3,7 +3,7 @@ import { Activity, Dumbbell, Target } from 'lucide-react';
 import type { CardioSession } from '../cardio/api';
 import { CardioSummaryCard } from '../cardio/cardio-tab';
 import { StatCard } from '../components/ui/stat-card';
-import { plural } from '../labels';
+import { plural } from '../lib/format';
 import { DayLogIcon, ICON_SIZE } from '../lib/icons';
 import { cleanDate, done, fmt, type Goal, vol, type Workout } from './model';
 

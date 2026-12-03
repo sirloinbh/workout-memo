@@ -1,9 +1,6 @@
 // korean-ok-file: the stored body-part values are Korean keys; the screen shows the English labels
 // Shared English labels for values the app stores in another form.
 
-// "1 set", "2 sets": the count with its noun in the right number.
-export const plural = (n: number, one: string, many = `${one}s`) => `${n} ${n === 1 ? one : many}`;
-
 // Body parts are stored with these Korean values (saved routines and exercise mappings use
 // them), so the screens show an English name for each stored value.
 const bodyPartNames: Record<string, string> = {

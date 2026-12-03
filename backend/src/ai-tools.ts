@@ -4,10 +4,12 @@ import { createHash } from 'node:crypto';
 
 import { z } from 'zod/v4';
 
+import { seoulToday } from './contract.js';
 import { dateRange, workoutSchema } from './domain.js';
 import { defineTool } from './standard/tools.js';
 import type { Db } from './store/db.js';
 import { findRetry, insertWorkout, listWorkouts, summary } from './store/workouts.js';
+import { todaySummary } from './today-summary.js';
 
 // A tool reads at most a year of journals, so one call cannot return the whole history.
 const MAX_DAYS = 366;
@@ -17,6 +19,18 @@ const listInput = dateRange.refine(
 );
 
 export const tools = [
+  defineTool({
+    name: 'today_summary',
+    description:
+      "Today's figures of this app for the home screen: a headline, up to 4 label/value pairs, whether anything was recorded, and the app path to open. Counts only; no titles or notes.",
+    input: z.object({ date: z.iso.date().optional() }),
+    access: 'read',
+    action: 'read',
+    entity: 'summary',
+    run: async ({ date }, { db }: { db: Db }) => ({
+      result: await todaySummary(db, date ?? seoulToday()),
+    }),
+  }),
   defineTool({
     name: 'list_workouts',
     description:

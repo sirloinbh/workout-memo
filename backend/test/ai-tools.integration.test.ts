@@ -57,6 +57,7 @@ test(
       assert.deepEqual(
         tools.map((t) => [t.name, t.annotations.readOnlyHint]),
         [
+          ['today_summary', true],
           ['list_workouts', true],
           ['add_workout', false],
         ],

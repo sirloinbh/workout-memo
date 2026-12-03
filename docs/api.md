@@ -314,7 +314,8 @@ The shared Zod contract for frontend and backend was introduced in #64 as a copy
 
 The shared AI service `shared-ai` calls the app's AI tools on `/internal/tools` (#334, project-standards `docs/ai-tools.md`, ADR-0017). They are not under `/api`: nginx does not forward them, and they are registered only when the server `.env` has `AI_TOOLS_PUBLIC_KEY`. Each call needs a short-lived token signed by `shared-ai` and the `workout-memo:read` or `workout-memo:write` scope, and leaves one `audit_log` row.
 
-| Tool            | Scope | What it does                                                                                         |
-| --------------- | ----- | ---------------------------------------------------------------------------------------------------- |
-| `list_workouts` | read  | Journals and sets between `from` and `to` (at most 366 days), latest first, like `GET /api/workouts` |
-| `add_workout`   | write | Adds a journal with its sets, with the same body rules as `POST /api/workouts` (without `version`)   |
+| Tool            | Scope | What it does                                                                                                            |
+| --------------- | ----- | ----------------------------------------------------------------------------------------------------------------------- |
+| `today_summary` | read  | Today's counts for the home screen (`date`, `headline`, `items`, `empty`, `path`; project-standards `docs/ai-tools.md`) |
+| `list_workouts` | read  | Journals and sets between `from` and `to` (at most 366 days), latest first, like `GET /api/workouts`                    |
+| `add_workout`   | write | Adds a journal with its sets, with the same body rules as `POST /api/workouts` (without `version`)                      |

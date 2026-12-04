@@ -1,5 +1,5 @@
 {
-  "centralSha": "5b2da49aa86fc51d3c5370bb7ffb2f73972e637b",
+  "centralSha": "a1a741f4b0536b530e4b22ddac91e753cd79a5e1",
   "profile": "app",
   "project": "workout-memo",
   "files": {
@@ -155,12 +155,12 @@
     },
     ".github/workflows/ci.yml": {
       "mode": "full",
-      "sha256": "28d8ad3475d0f77386a9164dabaa07af91b43598224a3abc7af0b7776245e679",
+      "sha256": "a794b2f08772088e8548dfe94ccd286a8fe366a628077297906b3f69fbf63b59",
       "source": ".github/workflows/reusable-app-ci.yml"
     },
     ".github/workflows/screenshots.yml": {
       "mode": "full",
-      "sha256": "949f36406f8fef5fed0e1c809dc355ba374d3036ef2b5d3c1034dac6ce59a9f6",
+      "sha256": "a03d57443d0da9f6632030c2b6c9daf757ef8beb8f821ff7038428377f16dd2b",
       "source": "templates/screenshots/.github/workflows/screenshots.yml.tmpl"
     },
     ".gitignore": {
@@ -208,6 +208,11 @@
       "sha256": "cb46e78d0ee4acf968d9e5d49d9675c48f0d4457c5457515729183515326d414",
       "source": "scripts/ci-migrate.sh"
     },
+    ".standards/coverage-command.mjs": {
+      "mode": "full",
+      "sha256": "ab0d6e7ae54a7378b0ac8bbcc82167f86d966c53ca2201a30c1b940fd9ff66c6",
+      "source": "scripts/coverage-command.mjs"
+    },
     ".standards/coverage-summary.mjs": {
       "mode": "full",
       "sha256": "11f98c4357d90124c6cc1be59d0afd371c8ce72b7a48a03c0662af8ed0fc5672",
@@ -252,6 +257,11 @@
       "mode": "full",
       "sha256": "c0656500744c937d8c5a7c8a6033342f0d8160b32997e6f97a5c44c4cf4856a7",
       "source": "scripts/migration-lint.mjs"
+    },
+    ".standards/migration-order.mjs": {
+      "mode": "full",
+      "sha256": "bf22ace63e5cd0a9c22659e34bc3608f1454dd52f4c3930bf10924e0e4855701",
+      "source": "scripts/migration-order.mjs"
     },
     ".standards/migration-seeded-check.sh": {
       "mode": "full",

@@ -7,7 +7,6 @@ import { listCardioSessions } from './cardio/api';
 import { AppShell, type NavItem } from './components/layout/app-shell';
 import { AlertBanner } from './components/ui/alert-banner';
 import { Button } from './components/ui/button';
-import { Card } from './components/ui/card';
 import { Notice } from './components/ui/notice';
 import { PageHeader } from './components/ui/page-header';
 import { SkeletonCard } from './components/ui/skeleton';
@@ -36,6 +35,7 @@ import { type CardioPreset } from './routine-cardio';
 import { searchContent } from './search-content';
 import { AccountActions, SignInGate } from './sign-in';
 import { api, type Changed, changed, restored } from './workspace/api';
+import { DraftRecovery } from './workspace/draft-recovery';
 import { clearLegacyStorage } from './workspace/legacy-storage';
 import {
   type Goal,
@@ -190,17 +190,7 @@ function Workspace() {
       await refetchChanged(changed.workouts);
     },
   });
-  const {
-    editor,
-    updateEditor,
-    setEditor,
-    persist,
-    recovery,
-    setRecovery,
-    storageWarning,
-    saveState,
-    setSaveState,
-  } = draft;
+  const { editor, setEditor, recovery, storageWarning, saveState } = draft;
   const refetchChanged = (keys: Changed) =>
     Promise.all(keys.map((queryKey) => queryClient.invalidateQueries({ queryKey })));
   const machineIds = () => new Set(machines.map((m) => m.id));
@@ -316,40 +306,7 @@ function Workspace() {
       {!editor && <Notice className="mb-5" notice={statusNotice(saveState)} />}
       <SyncStatus sync={offline} />
       {!editor && <NewRecords records={draft.newRecords} />}
-      {recovery && !editor && (
-        <Card
-          role="region"
-          aria-label="Local draft"
-          className="mb-6 gap-3 p-4 shadow-none md:flex-row md:items-center md:justify-between md:p-5"
-        >
-          <p className="text-body-sm text-muted-foreground">
-            This browser has a local draft. It is kept separately from server records. Restore or
-            discard it before entering another record.
-          </p>
-          <div className="flex shrink-0 flex-wrap gap-2">
-            <Button
-              variant="secondary"
-              onClick={() => {
-                updateEditor(recovery.editor);
-                setRecovery(null);
-                setSaveState('Local draft · Before server save');
-              }}
-            >
-              Restore draft
-            </Button>
-            <Button
-              variant="ghost"
-              onClick={() => {
-                persist(null);
-                setRecovery(null);
-                setSaveState('Draft discarded');
-              }}
-            >
-              Discard draft
-            </Button>
-          </div>
-        </Card>
-      )}
+      {recovery && !editor && <DraftRecovery draft={draft} />}
     </>
   );
   return (

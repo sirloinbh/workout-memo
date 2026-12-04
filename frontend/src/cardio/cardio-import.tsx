@@ -1,25 +1,13 @@
 import { useQueryClient } from '@tanstack/react-query';
 import { useEffect, useMemo, useRef, useState } from 'react';
 
-import { type CardioKind, cardioKinds } from '../../../shared/contract';
-import { formHint, selectField, touchText } from '../components/form-styles';
-import {
-  Table,
-  TableBody,
-  TableCaption,
-  TableCell,
-  TableHead,
-  TableHeader,
-  TableRow,
-} from '../components/table/table';
+import { formHint, touchText } from '../components/form-styles';
 import { AlertBanner } from '../components/ui/alert-banner';
 import { Button } from '../components/ui/button';
 import { Card, CardContent, CardHeader, CardTitle } from '../components/ui/card';
-import { Checkbox } from '../components/ui/checkbox';
 import { Input } from '../components/ui/input';
 import { Label } from '../components/ui/label';
 import { Notice } from '../components/ui/notice';
-import { cn } from '../lib/utils';
 import { activityFileAccept, type ImportedActivity } from './activity-file';
 import { readActivityFiles, type Reading } from './activity-reader';
 import {
@@ -30,9 +18,9 @@ import {
   importCardioSessions,
 } from './api';
 import { CardioForm, type LinkableWorkout } from './cardio-form';
-import { cardioKindLabels } from './format';
 import { affectedBy, canSave, recheck } from './import-check';
-import { bodyOf, importLimit, pageSize, rangeOf, type Row, summaryOf } from './import-rows';
+import { ImportPreview } from './import-preview';
+import { bodyOf, importLimit, pageSize, rangeOf, type Row } from './import-rows';
 
 // #119: brings activity files (TCX, GPX, FIT, or a ZIP of them) in through an editable preview
 // (2026-11-08 user decisions). Files are read in this browser and never uploaded or kept. The
@@ -315,121 +303,18 @@ export function CardioImport({
         )}
         {rows.length > 0 && (
           <>
-            <Table label="Import preview">
-              <TableCaption className="sr-only">Import preview</TableCaption>
-              <TableHeader>
-                <TableRow>
-                  {['Save', 'Type', 'Date', 'Start', 'Record', 'Check', 'Edit'].map((h) => (
-                    <TableHead scope="col" key={h}>
-                      {h}
-                    </TableHead>
-                  ))}
-                </TableRow>
-              </TableHeader>
-              <TableBody>
-                {rows.slice(first, first + pageSize).map((row, offset) => {
-                  const check = row.check;
-                  const n = first + offset + 1;
-                  return (
-                    <TableRow key={row.key}>
-                      <TableCell>
-                        <Checkbox
-                          aria-label={`Save row ${n}`}
-                          // As in the InBody import: the box stays 16px with the common 44px
-                          // ::after touch area (#271).
-                          className="pointer-coarse:min-h-4 pointer-coarse:min-w-4"
-                          checked={row.selected && canSave(check)}
-                          disabled={busy || !canSave(check)}
-                          onCheckedChange={(checked) => choose(row.key, checked === true)}
-                        />
-                      </TableCell>
-                      <TableCell>
-                        <select
-                          aria-label={`Row ${n} type`}
-                          className={cn(selectField, 'min-w-28')}
-                          disabled={busy}
-                          value={row.body.kind}
-                          onChange={(e) =>
-                            updateBody(row.key, { kind: e.target.value as CardioKind })
-                          }
-                        >
-                          {cardioKinds.map((kind) => (
-                            <option key={kind} value={kind}>
-                              {cardioKindLabels[kind]}
-                            </option>
-                          ))}
-                        </select>
-                      </TableCell>
-                      <TableCell>
-                        <Input
-                          aria-label={`Row ${n} date`}
-                          className={cn(touchText, 'min-w-36')}
-                          type="date"
-                          max={today}
-                          disabled={busy}
-                          value={row.body.date}
-                          onChange={(e) => updateBody(row.key, { date: e.target.value })}
-                        />
-                      </TableCell>
-                      <TableCell>
-                        <Input
-                          aria-label={`Row ${n} start time`}
-                          className={cn(touchText, 'min-w-28')}
-                          type="time"
-                          disabled={busy}
-                          value={row.body.start_time ?? ''}
-                          onChange={(e) =>
-                            updateBody(row.key, { start_time: e.target.value || null })
-                          }
-                        />
-                      </TableCell>
-                      <TableCell className="min-w-40">
-                        <span className="block">{summaryOf(row.body)}</span>
-                        <span className="block text-meta text-muted-foreground">{row.file}</span>
-                      </TableCell>
-                      <TableCell>{row.result ?? check.text}</TableCell>
-                      <TableCell>
-                        <Button
-                          type="button"
-                          variant="outline"
-                          size="sm"
-                          aria-label={`Edit row ${n}`}
-                          disabled={busy}
-                          onClick={() => setEditing(row.key)}
-                        >
-                          Edit
-                        </Button>
-                      </TableCell>
-                    </TableRow>
-                  );
-                })}
-              </TableBody>
-            </Table>
-            {rows.length > pageSize && (
-              <nav aria-label="Preview pages" className="flex flex-wrap items-center gap-2">
-                <Button
-                  type="button"
-                  variant="outline"
-                  size="sm"
-                  disabled={shownPage === 0}
-                  onClick={() => setPage(shownPage - 1)}
-                >
-                  Previous rows
-                </Button>
-                <span className="text-body-sm text-muted-foreground">
-                  Rows {first + 1}–{Math.min(rows.length, first + pageSize)} of {rows.length}
-                </span>
-                <Button
-                  type="button"
-                  variant="outline"
-                  size="sm"
-                  disabled={shownPage >= pages - 1}
-                  onClick={() => setPage(shownPage + 1)}
-                >
-                  Next rows
-                </Button>
-              </nav>
-            )}
+            <ImportPreview
+              rows={rows}
+              first={first}
+              shownPage={shownPage}
+              pages={pages}
+              today={today}
+              busy={busy}
+              onChoose={choose}
+              onChange={updateBody}
+              onEdit={setEditing}
+              onPage={setPage}
+            />
             {chosen.length > importLimit && (
               <p className={formHint}>
                 The records are saved {importLimit} at a time, in the order of the table. If a batch

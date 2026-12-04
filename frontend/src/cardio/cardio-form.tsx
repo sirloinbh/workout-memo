@@ -30,109 +30,26 @@ import { cn } from '../lib/utils';
 import type { CardioPreset } from '../routine-cardio';
 import { type CardioBody, type CardioSession, saveCardioSession } from './api';
 import {
+  convertDistance,
+  distanceUnit,
+  Draft,
+  ExtraKey,
+  extras,
+  FormSession,
+  initialDraft,
+  LinkableWorkout,
+  moreKeys,
+  shownKeys,
+} from './form-draft';
+export type { LinkableWorkout } from './form-draft';
+import {
   cardioKindLabels,
   effortLabels,
-  kmToMetres,
   metresToKm,
   optionalNumber,
   parseDuration,
-  splitDuration,
 } from './format';
 
-// What the form edits: a stored session, or (with `apply`) a row of the import preview that
-// has no id yet.
-type FormSession = CardioBody & { id?: number };
-
-// A strength workout the session can be linked to.
-export type LinkableWorkout = { id: number; date: string; title: string };
-
-// Whole numbers shown under "Show more fields", in the schema's field names.
-const extras = [
-  { key: 'avg_heart_rate', label: 'Average heart rate bpm' },
-  { key: 'max_heart_rate', label: 'Max heart rate bpm' },
-  { key: 'calories_kcal', label: 'Calories kcal' },
-  { key: 'elevation_gain_m', label: 'Elevation gain m' },
-  { key: 'avg_cadence', label: 'Cadence /min' },
-] as const;
-type ExtraKey = (typeof extras)[number]['key'];
-
-type Draft = {
-  kind: CardioKind;
-  date: string;
-  hours: string;
-  minutes: string;
-  seconds: string;
-  distance: string;
-  effort: Feedback | null;
-  memo: string;
-  start_time: string;
-  workout_id: string;
-} & Record<ExtraKey, string>;
-
-const text = (value: number | null) => (value === null ? '' : String(value));
-// Swimming distance is typed in metres, every other kind in km (2026-11-08 decision); the
-// stored value is always km. Converts the typed text between the two, leaving unreadable text.
-const distanceUnit = (kind: CardioKind) => (kind === 'swimming' ? 'm' : 'km');
-function convertDistance(text: string, from: CardioKind, to: CardioKind) {
-  if (distanceUnit(from) === distanceUnit(to)) return text;
-  const value = optionalNumber(text);
-  if (value === null || Number.isNaN(value)) return text;
-  return String(distanceUnit(to) === 'm' ? kmToMetres(value) : metresToKm(value));
-}
-
-function initialDraft(
-  session: FormSession | undefined,
-  date: string,
-  preset?: CardioPreset,
-): Draft {
-  if (!session)
-    return {
-      kind: preset?.kind ?? 'running',
-      date,
-      ...(preset?.duration_sec !== undefined
-        ? splitDuration(preset.duration_sec)
-        : { hours: '', minutes: '', seconds: '' }),
-      distance:
-        preset?.distance_km === undefined
-          ? ''
-          : preset.kind === 'swimming'
-            ? String(kmToMetres(preset.distance_km))
-            : String(preset.distance_km),
-      effort: null,
-      memo: preset?.memo ?? '',
-      start_time: '',
-      workout_id: '',
-      avg_heart_rate: '',
-      max_heart_rate: '',
-      calories_kcal: '',
-      elevation_gain_m: '',
-      avg_cadence: '',
-    };
-  return {
-    kind: session.kind,
-    date: session.date.slice(0, 10),
-    ...splitDuration(session.duration_sec),
-    distance:
-      session.distance_km !== null && session.kind === 'swimming'
-        ? String(kmToMetres(session.distance_km))
-        : text(session.distance_km),
-    effort: session.effort,
-    memo: session.memo,
-    start_time: session.start_time ?? '',
-    workout_id: text(session.workout_id),
-    ...(Object.fromEntries(extras.map((e) => [e.key, text(session[e.key])])) as Record<
-      ExtraKey,
-      string
-    >),
-  };
-}
-
-const moreKeys = [...extras.map((e) => e.key), 'start_time', 'workout_id'];
-// The fields that have an input and show their own error; any other key (an imported record's
-// source or external_id) is reported once at the form level (#386).
-const shownKeys = ['kind', 'date', 'duration_sec', 'distance_km', 'effort', 'memo', ...moreKeys];
-
-// #115: create or edit one cardio session in a Modal. Only kind, date, duration, distance,
 // effort and memo show at first; "Show more fields" reveals the rest (decision 6). The input is
 // checked with the server's schema before sending, and a server refusal (409 duplicate, 400)
 // stays in the form so nothing typed is lost.

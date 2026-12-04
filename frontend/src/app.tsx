@@ -413,16 +413,22 @@ function Workspace() {
                   />
                   <Route
                     path={pages.goals}
-                    element={<GoalsPage goals={goals} to={to} exerciseNames={exerciseNames} />}
+                    element={
+                      <PageFrame own>
+                        <GoalsPage goals={goals} to={to} exerciseNames={exerciseNames} />
+                      </PageFrame>
+                    }
                   />
                   <Route
                     path={pages.machines}
                     element={
-                      <MachinesPage
-                        machines={machines}
-                        brands={brands}
-                        officialWeights={officialWeights}
-                      />
+                      <PageFrame own>
+                        <MachinesPage
+                          machines={machines}
+                          brands={brands}
+                          officialWeights={officialWeights}
+                        />
+                      </PageFrame>
                     }
                   />
                   <Route

@@ -14,6 +14,7 @@ import { AddIcon } from '../lib/icons';
 import { api, changed } from './api';
 import { GoalForm } from './goal-form';
 import { cleanDate, type Goal, today } from './model';
+import { PageFrame } from './page-frame';
 import { useWrite } from './use-write';
 
 /** Strength goals as cards, then the cardio goals, which load and save on their own (#116). */
@@ -37,82 +38,90 @@ export function GoalsPage({
   });
   return (
     <>
-      <PageHeader
-        className="mb-6 md:mb-9"
-        title="My Goals"
-        actions={
-          <Button
-            // #533: icon only; the accessible name and tooltip carry the action's text.
-            size="icon"
-            aria-label="Add goal"
-            title="Add goal"
-            onClick={() => setEditing(true)}
-          >
-            <AddIcon aria-hidden />
-          </Button>
-        }
-      />
-      {write.error && <AlertBanner className="mb-5">{write.error}</AlertBanner>}
-      {goals.length === 0 ? (
-        <EmptyState icon={<Target />} title="Set a goal for your next workout" />
-      ) : (
-        <div data-slot="goal-grid" className="grid gap-5 md:grid-cols-2">
-          {goals.map((g) => {
-            const ended = !g.achieved && cleanDate(g.deadline) < today();
-            return (
-              <Card key={g.id} className="items-start gap-0 px-6 py-6 shadow-none md:px-7 md:py-7">
-                <Badge
-                  variant={g.achieved ? 'success' : ended ? 'warning' : 'outline'}
-                  className="mb-5"
-                >
-                  {g.achieved ? 'Achieved' : ended ? 'Period ended' : 'In progress'}
-                </Badge>
-                <CardTitle asHeading="h2" className="text-body font-semibold">
-                  {g.exercise}
-                </CardTitle>
-                <div className="mt-5 text-[32px] leading-tight">
-                  {g.target_weight}
-                  <small className="text-body-sm text-muted-foreground"> kg × </small>
-                  {g.target_reps}
-                  <small className="text-body-sm text-muted-foreground"> reps</small>
-                </div>
-                <p className="mt-3 text-body-sm text-muted-foreground">
-                  {cleanDate(g.start_date)} — {cleanDate(g.deadline)}
-                </p>
-                <Button
-                  variant="link"
-                  size="sm"
-                  className="mt-3 px-0"
-                  aria-label={`Delete ${g.exercise} goal`}
-                  disabled={saving}
-                  onClick={(e) => deleting.ask(g, e.currentTarget)}
-                >
-                  Delete goal
-                </Button>
-              </Card>
-            );
-          })}
-        </div>
-      )}
-      {/* #116: cardio goals load and save on their own, below the strength goals. */}
-      <CardioGoals deadline={to} />
-      {deleting.dialog}
-      {editing && (
-        <Modal title="Progressive overload goals" close={() => setEditing(false)}>
-          <GoalForm
-            deadline={to}
-            saving={saving}
-            names={exerciseNames}
-            onSave={(goal) =>
-              void write.run(
-                () => api('/goals', 'POST', goal),
-                () => setEditing(false),
-                changed.goals,
-              )
+      <PageFrame
+        header={
+          <PageHeader
+            className="mb-6 md:mb-9"
+            title="My Goals"
+            actions={
+              <Button
+                // #533: icon only; the accessible name and tooltip carry the action's text.
+                size="icon"
+                aria-label="Add goal"
+                title="Add goal"
+                onClick={() => setEditing(true)}
+              >
+                <AddIcon aria-hidden />
+              </Button>
             }
           />
-        </Modal>
-      )}
+        }
+      >
+        {write.error && <AlertBanner className="mb-5">{write.error}</AlertBanner>}
+        {goals.length === 0 ? (
+          <EmptyState icon={<Target />} title="Set a goal for your next workout" />
+        ) : (
+          <div data-slot="goal-grid" className="grid gap-5 md:grid-cols-2">
+            {goals.map((g) => {
+              const ended = !g.achieved && cleanDate(g.deadline) < today();
+              return (
+                <Card
+                  key={g.id}
+                  className="items-start gap-0 px-6 py-6 shadow-none md:px-7 md:py-7"
+                >
+                  <Badge
+                    variant={g.achieved ? 'success' : ended ? 'warning' : 'outline'}
+                    className="mb-5"
+                  >
+                    {g.achieved ? 'Achieved' : ended ? 'Period ended' : 'In progress'}
+                  </Badge>
+                  <CardTitle asHeading="h2" className="text-body font-semibold">
+                    {g.exercise}
+                  </CardTitle>
+                  <div className="mt-5 text-[32px] leading-tight">
+                    {g.target_weight}
+                    <small className="text-body-sm text-muted-foreground"> kg × </small>
+                    {g.target_reps}
+                    <small className="text-body-sm text-muted-foreground"> reps</small>
+                  </div>
+                  <p className="mt-3 text-body-sm text-muted-foreground">
+                    {cleanDate(g.start_date)} — {cleanDate(g.deadline)}
+                  </p>
+                  <Button
+                    variant="link"
+                    size="sm"
+                    className="mt-3 px-0"
+                    aria-label={`Delete ${g.exercise} goal`}
+                    disabled={saving}
+                    onClick={(e) => deleting.ask(g, e.currentTarget)}
+                  >
+                    Delete goal
+                  </Button>
+                </Card>
+              );
+            })}
+          </div>
+        )}
+        {/* #116: cardio goals load and save on their own, below the strength goals. */}
+        <CardioGoals deadline={to} />
+        {deleting.dialog}
+        {editing && (
+          <Modal title="Progressive overload goals" close={() => setEditing(false)}>
+            <GoalForm
+              deadline={to}
+              saving={saving}
+              names={exerciseNames}
+              onSave={(goal) =>
+                void write.run(
+                  () => api('/goals', 'POST', goal),
+                  () => setEditing(false),
+                  changed.goals,
+                )
+              }
+            />
+          </Modal>
+        )}
+      </PageFrame>
     </>
   );
 }

@@ -1,5 +1,5 @@
 {
-  "centralSha": "8f07cd4ce3667fed3868b61786b10ee0d677be05",
+  "centralSha": "5b2da49aa86fc51d3c5370bb7ffb2f73972e637b",
   "profile": "app",
   "project": "workout-memo",
   "files": {
@@ -316,7 +316,7 @@
     },
     "backend/src/standard/auth.ts": {
       "mode": "full",
-      "sha256": "7cb3e8eb7a319c56d5d89575dbbda06489bc5970b6c8f3ee1f9a1bfa312600e8",
+      "sha256": "25c5e3ae261b48d66f50f4445771ed3c46fd6d48a759fd76c4fd8608856e9db3",
       "source": "templates/app/backend/src/standard/auth.ts"
     },
     "backend/src/standard/db.ts": {

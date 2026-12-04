@@ -1,4 +1,4 @@
-import { useQueryClient } from '@tanstack/react-query';
+import { useMutation, useQueryClient } from '@tanstack/react-query';
 import React, { useEffect, useRef, useState } from 'react';
 
 import { AlertBanner } from './components/ui/alert-banner';
@@ -8,7 +8,7 @@ import { ConfirmDialog } from './components/ui/confirm-dialog';
 import { Notice } from './components/ui/notice';
 import { SkeletonList } from './components/ui/skeleton';
 import { Spinner } from './components/ui/spinner';
-import { requestJson } from './lib/api';
+import { RequestError, requestJson } from './lib/api';
 import { AddIcon } from './lib/icons';
 import { useApiQuery } from './lib/query';
 import { cn } from './lib/utils';
@@ -28,8 +28,7 @@ import { CardioPreview, Preview } from './routines/previews';
 import { SplitEditor } from './routines/split-editor';
 import { BasicsStep, ScheduleStep, WeeklyGoals } from './routines/steps';
 
-const request = <T,>(path: string, body?: unknown) =>
-  requestJson<T>('/api/routines' + path, { method: body ? 'POST' : 'GET', body });
+const routinesPath = '/api/routines';
 
 // #124: exercise name candidates come from the page (GET /api/exercise-names plus local names).
 export function Routines({ exerciseNames = [] }: { exerciseNames?: readonly string[] }) {
@@ -40,7 +39,6 @@ export function Routines({ exerciseNames = [] }: { exerciseNames?: readonly stri
   const [selected, setSelected] = useState<Plan | null>(null);
   const [draft, setDraft] = useState<Plan | null>(null);
   const [error, setError] = useState('');
-  const [saving, setSaving] = useState(false);
   const [savedId, setSavedId] = useState<number | null>(null);
   // Weight steps and machines are optional: a failed load leaves them empty. Machines share the journal's
   // cached list (#376).
@@ -68,8 +66,6 @@ export function Routines({ exerciseNames = [] }: { exerciseNames?: readonly stri
     movedAt.current = performance.now();
     setStep(next);
   };
-  // #173: the plan being opened, so its button shows it is waiting.
-  const [opening, setOpening] = useState<number | null>(null);
   // #312, #323: what waits for the user to discard the open draft (a saved plan, or 'new' for a
   // fresh draft), and the button that asked.
   const [replacing, setReplacing] = useState<Plan | 'new' | null>(null);
@@ -87,17 +83,44 @@ export function Routines({ exerciseNames = [] }: { exerciseNames?: readonly stri
     setError('');
     setSavedId(null);
   };
+  // #577: opening a plan is a mutation, so its button can show it is waiting (#173) and a failure keeps the
+  // plan that was open.
+  const open = useMutation<Plan, RequestError, Plan>({
+    mutationFn: (p) => requestJson<Plan>(`${routinesPath}/${p.id}`),
+    onSuccess: (value) => {
+      setSelected(value);
+      setDraft(null);
+    },
+    onError: (e) => setError(e.message),
+  });
+  const opening = open.isPending ? (open.variables?.id ?? null) : null;
   const openPlan = (p: Plan) => {
     setError('');
-    setOpening(p.id!);
-    void request<Plan>('/' + p.id)
-      .then((value) => {
-        setSelected(value);
-        setDraft(null);
-      })
-      .catch((e) => setError(e.message))
-      .finally(() => setOpening(null));
+    open.mutate(p);
   };
+  // Saving: the POST, then a re-read of the plan and the list. The POST has succeeded even if a read fails, so the
+  // draft closes first (onSuccess) and retrying a read cannot duplicate the plan.
+  const save = useMutation<{ id: number }, RequestError, Plan>({
+    mutationFn: (value) =>
+      requestJson<{ id: number }>(routinesPath, { method: 'POST', body: payload(value) }),
+    onSuccess: async (result, value) => {
+      const saved = { ...(payload(value) as Plan), id: result.id };
+      setSavedId(result.id);
+      setDraft(null);
+      setSelected(saved);
+      queryClient.setQueryData<Plan[]>(['routines'], (previous = []) => [saved, ...previous]);
+      const detail = await requestJson<Plan>(`${routinesPath}/${result.id}`);
+      // A failed re-read is shown, not hidden: fetchQuery rejects where an invalidation would not.
+      await queryClient.fetchQuery({
+        queryKey: ['routines'],
+        queryFn: () => requestJson<Plan[]>(routinesPath),
+        staleTime: 0,
+      });
+      setSelected(detail);
+    },
+    onError: (e) => setError(e.message),
+  });
+  const saving = save.isPending;
   useEffect(() => {
     if (plansQuery.error) setError(plansQuery.error.message);
   }, [plansQuery.error]);
@@ -183,31 +206,8 @@ export function Routines({ exerciseNames = [] }: { exerciseNames?: readonly stri
               }
               // Save takes Next's place, so a double tap on Next would save at once.
               if (performance.now() - movedAt.current < 400) return;
-              setSaving(true);
               setError('');
-              void request<{ id: number }>('', payload(draft))
-                .then(async (result) => {
-                  // The POST has succeeded even if a subsequent read fails.
-                  // Close this draft so retrying a read cannot duplicate the plan.
-                  const saved = { ...(payload(draft) as Plan), id: result.id };
-                  setSavedId(result.id);
-                  setDraft(null);
-                  setSelected(saved);
-                  queryClient.setQueryData<Plan[]>(['routines'], (previous = []) => [
-                    saved,
-                    ...previous,
-                  ]);
-                  const detail = await request<Plan>('/' + result.id);
-                  // A failed re-read is shown, not hidden: fetchQuery rejects where an invalidation would not.
-                  await queryClient.fetchQuery({
-                    queryKey: ['routines'],
-                    queryFn: () => request<Plan[]>(''),
-                    staleTime: 0,
-                  });
-                  setSelected(detail);
-                })
-                .catch((e) => setError(e.message))
-                .finally(() => setSaving(false));
+              save.mutate(draft);
             }}
           >
             <nav aria-label="Routine steps">

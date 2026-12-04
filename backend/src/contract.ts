@@ -644,13 +644,13 @@ export type WeeklySummarySettingInput = z.infer<typeof weeklySummarySettingSchem
 // simulate the server, so they live here and not in backend/src (moved from domain.ts, progress.ts,
 // analysis.ts and cardio-goals.ts).
 // ---------------------------------------------------------------------------------------------
-const round = (value: number) => Math.round(value * 100) / 100;
-const addDays = (date: string, days: number) => {
+export const round = (value: number) => Math.round(value * 100) / 100;
+export const addDays = (date: string, days: number) => {
   const d = new Date(date + 'T00:00:00Z');
   d.setUTCDate(d.getUTCDate() + days);
   return d.toISOString().slice(0, 10);
 };
-const mondayOf = (date: string) => {
+export const mondayOf = (date: string) => {
   const d = new Date(date + 'T00:00:00Z');
   d.setUTCDate(d.getUTCDate() - ((d.getUTCDay() + 6) % 7));
   return d.toISOString().slice(0, 10);

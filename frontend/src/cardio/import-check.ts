@@ -1,4 +1,5 @@
 import { cardioSessionSchemaFor, fieldErrors } from '../../../shared/contract';
+import { addDays } from '../components/period-nav/periods';
 import type { CardioBody, CardioSession } from './api';
 import { isSameActivity, isSimilarActivity } from './duplicates';
 import { sessionLabel } from './format';
@@ -52,9 +53,7 @@ function buildLookup(items: readonly Keyed[]): Lookup {
   return lookup;
 }
 const shift = (date: string, days: number) =>
-  /^\d{4}-\d{2}-\d{2}$/.test(date)
-    ? new Date(Date.parse(`${date}T00:00:00Z`) + days * 86400000).toISOString().slice(0, 10)
-    : null;
+  /^\d{4}-\d{2}-\d{2}$/.test(date) ? addDays(date, days) : null;
 // The indices (ascending) of the items that can be the same as or similar to `item`: the same
 // external id, or a start on the same date or a day either side (near midnight).
 function candidates(lookup: Lookup, item: Keyed): number[] {

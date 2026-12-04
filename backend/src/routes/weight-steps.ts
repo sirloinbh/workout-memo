@@ -2,12 +2,12 @@ import type express from 'express';
 import type { Pool } from 'pg';
 import { z } from 'zod/v4';
 
+import { round } from '../contract.js';
 import { defaultWeightStep, exerciseKeySql, limitLength, weightStepSchema } from '../domain.js';
 
 export const goalSuggestionQuery = z
   .object({ exercise: limitLength(z.string().trim(), { min: 1, max: 120 }) })
   .strict();
-const round = (value: number) => Math.round(value * 100) / 100;
 
 // #86: progressive overload increments per exercise (default 5 kg) and the next goal
 // suggested from them. Exercise identity is the normalized name shared with goals.

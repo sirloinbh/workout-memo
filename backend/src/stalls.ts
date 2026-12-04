@@ -1,4 +1,4 @@
-import { defaultWeightStep, exerciseKey } from './contract.js';
+import { defaultWeightStep, exerciseKey, round } from './contract.js';
 
 /** #478 (user decision, 2026-11-25): this many misses in a row suggest a deload or a smaller step. */
 export const stallMisses = 3;
@@ -28,12 +28,10 @@ type JudgedTarget = {
   }[];
 };
 
-const round2 = (n: number) => Math.round(n * 100) / 100;
-
 /** 10% off, rounded to the nearest multiple of the step; a result that did not go down drops one step. */
 export function deloadSuggestion(weight: number, step: number) {
   const rounded = Math.round((weight * 0.9) / step) * step;
-  return Math.max(0, round2(rounded < weight ? rounded : weight - step));
+  return Math.max(0, round(rounded < weight ? rounded : weight - step));
 }
 
 /**
@@ -81,7 +79,7 @@ export function findStalls(
         reps: run.reps,
         weight_step: step,
         deload_weight: deloadSuggestion(run.weight, step),
-        smaller_step: round2(step / 2),
+        smaller_step: round(step / 2),
       };
     });
 }

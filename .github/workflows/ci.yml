@@ -78,6 +78,11 @@ jobs:
         # Rule: docs/conventions/database.md (#27). The e2e job runs the same vendored script (#697).
         # .standards/ci-migrate.sh applies all files once with psql (Docker init order), then runs db:migrate to record them.
         run: bash .standards/ci-migrate.sh
+      - name: Migration order (a new file must sort after the newest on main)
+        # The deploy refuses a file that sorts before an applied one (backend/src/standard/migrations.ts), so a merged PR like that is green here and
+        # never reaches production. HEAD^1 is main, HEAD adds the pull request; rename the file so it sorts after the newest one on main.
+        if: github.event_name == 'pull_request'
+        run: node .standards/migration-order.mjs
       - name: Migration check (warnings only, #1341)
         # Warns about statements in the migration files this pull request changes that lock a big table or only work on an empty one,
         # and applies the newest migration to a scratch database that has rows when the app has database/seed.sql.
@@ -101,7 +106,12 @@ jobs:
         env:
           COVERAGE_FLOOR: 0
         run: |
-          npm run test -w backend -- --experimental-test-coverage > "$RUNNER_TEMP/backend-coverage.txt" 2>&1 || true
+          # The flag must come right after --test; after the file globs node:test ignores it and prints no report (#1470).
+          if cmd=$(node .standards/coverage-command.mjs backend/package.json); then
+            (cd backend && PATH="$PWD/../node_modules/.bin:$PWD/node_modules/.bin:$PATH" bash -c "$cmd") > "$RUNNER_TEMP/backend-coverage.txt" 2>&1 || true
+          else
+            npm run test -w backend -- --experimental-test-coverage > "$RUNNER_TEMP/backend-coverage.txt" 2>&1 || true
+          fi
           status=0
           node .standards/coverage-summary.mjs --label backend --format node --floor "$COVERAGE_FLOOR" --input "$RUNNER_TEMP/backend-coverage.txt" || status=1
           if [ -d node_modules/@vitest/coverage-v8 ]; then

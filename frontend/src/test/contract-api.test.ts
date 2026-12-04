@@ -2,7 +2,7 @@
 import { http, HttpResponse } from 'msw';
 import { describe, expect, test } from 'vitest';
 
-import { contractHandlers, overrideResponder, sample, setupContractApi, successStatus, takeUnhandledRequests } from './contract-api';
+import { contractHandlers, contractResponse, overrideResponder, sample, setupContractApi, successStatus, takeUnhandledRequests } from './contract-api';
 
 describe('sample', () => {
   test('uses examples, enums and the smallest value of each type', () => {
@@ -47,8 +47,7 @@ describe('contract mock server', () => {
   const api = setupContractApi();
 
   test('answers a contract operation on a relative URL, as screens call it', async () => {
-    // The status comes from the contract. Without a response schema the body is empty, so screens
-    // that read data get it from an override.
+    // The status comes from the contract; a body comes from its response schema, or from an override.
     const response = await fetch('/api/health');
     expect(response.status).toBe(200);
   });
@@ -63,13 +62,21 @@ describe('contract mock server', () => {
   });
 
   test('emptyBody answers operations whose contract response has no JSON body', async () => {
-    api.use(...contractHandlers({}, { emptyBody: [] }));
-    expect(await (await fetch('/api/health')).json()).toEqual([]);
+    // A synthetic operation: whether the app's own routes have response schemas must not matter here.
+    const noBody = { responses: { '200': {} } };
+    expect(await contractResponse(noBody, { emptyBody: [] })().json()).toEqual([]);
+    expect(contractResponse(noBody, {})().body).toBeNull();
+    const withBody = { responses: { '200': { content: { 'application/json': { schema: { type: 'array' } } } } } };
+    expect(await contractResponse(withBody, { emptyBody: ['unused'] })().json()).toEqual([]);
   });
 
   test('after a test with overrides, the next test gets the contract handlers back', async () => {
-    expect((await fetch('/api/health')).status).toBe(200);
-    expect(await (await fetch('/api/health')).text()).toBe('');
+    const response = await fetch('/api/health');
+    expect(response.status).toBe(200);
+    // Neither the override nor the inline handler of the earlier tests answers.
+    const text = await response.text();
+    expect(text).not.toContain('override');
+    expect(text).not.toContain('inline');
   });
 
   test('a request the contract does not have rejects and is reported to fail the test', async () => {

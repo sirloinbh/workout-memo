@@ -23,6 +23,10 @@ import {
   weightStepSchema,
   workoutSchema,
 } from './domain.js';
+import { withResponses } from './responses.js';
+import { cardioResponses } from './responses-cardio.js';
+import { coreResponses } from './responses-core.js';
+import { routinesResponses } from './responses-routines.js';
 import { analysisQuery } from './routes/analysis.js';
 import { cardioImportDocument, cardioQuery } from './routes/cardio.js';
 import { contentSearchQuery } from './routes/search.js';
@@ -39,7 +43,7 @@ const idempotencyKeyHeader = {
 
 const restBody = z.object({ date });
 // Every registered route must appear here exactly once (checked when building).
-export const operations: Record<string, Operation> = {
+const baseOperations: Record<string, Operation> = {
   'GET /api/health': {
     summary: 'DB connection check. { "status": "ok" }',
     status: [200, 500],
@@ -322,6 +326,14 @@ export const operations: Record<string, Operation> = {
   // #561: the Level menu routes come with the central module (project-standards#1268).
   ...levelOperations,
 };
+
+// Success bodies (#596): the schemas live in responses-*.ts, one file per area.
+export const operations = withResponses(
+  baseOperations,
+  coreResponses,
+  routinesResponses,
+  cardioResponses,
+);
 
 const statusText: Record<number, string> = {
   200: 'Success',

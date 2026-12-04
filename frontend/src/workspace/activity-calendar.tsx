@@ -1,6 +1,7 @@
 import { useQuery } from '@tanstack/react-query';
 import { useState } from 'react';
 
+import { addDays } from '../components/period-nav/periods';
 import { Button } from '../components/ui/button';
 import { Card, CardDescription, CardHeader, CardTitle } from '../components/ui/card';
 import { monthNames } from '../date';
@@ -18,9 +19,6 @@ const shades = [
   'bg-primary/65 text-primary-foreground',
   'bg-primary text-primary-foreground',
 ] as const;
-
-const addDays = (date: string, delta: number) =>
-  new Date(Date.parse(date + 'T00:00:00Z') + delta * 86400000).toISOString().slice(0, 10);
 
 /** #482: a month calendar shaded by daily volume, with the current and best weekly streak. */
 export function ActivityCalendar({ now = today() }: { now?: string }) {

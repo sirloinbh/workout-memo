@@ -2,6 +2,7 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 
 import { type CardioKind, cardioKinds } from '../../../shared/contract';
 import { formHint, selectField, touchText } from '../components/form-styles';
+import { addDays } from '../components/period-nav/periods';
 import {
   Table,
   TableBody,
@@ -81,8 +82,7 @@ function rangeOf(rows: readonly Pick<Row, 'body' | 'readDate'>[]) {
     .flatMap((r) => [r.body.date, r.readDate])
     .filter((d) => /^\d{4}-\d{2}-\d{2}$/.test(d));
   if (!dates.length) return null;
-  const shift = (date: string, days: number) =>
-    new Date(Date.parse(`${date}T00:00:00Z`) + days * 86400000).toISOString().slice(0, 10);
+  const shift = addDays;
   dates.sort();
   return { from: shift(dates[0], -1), to: shift(dates[dates.length - 1], 1) };
 }

@@ -1,11 +1,10 @@
-import { QueryClientProvider, useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import { QueryClientProvider, useQuery, useQueryClient } from '@tanstack/react-query';
 import { ListChecks, Milestone, Scale, Target, Trophy } from 'lucide-react';
 import { Suspense, useCallback, useEffect, useState } from 'react';
 import { BrowserRouter, Navigate, Route, Routes, useLocation, useNavigate } from 'react-router';
 
 import { listCardioSessions } from './cardio/api';
 import { AppShell, type NavItem } from './components/layout/app-shell';
-import { Modal } from './components/modal';
 import { AlertBanner } from './components/ui/alert-banner';
 import { Button } from './components/ui/button';
 import { Card } from './components/ui/card';
@@ -36,10 +35,8 @@ import { routineDraft } from './progress-data';
 import { type CardioPreset } from './routine-cardio';
 import { searchContent } from './search-content';
 import { AccountActions, SignInGate } from './sign-in';
-import { api, type Changed, changed, type WriteAction } from './workspace/api';
-import { GoalForm } from './workspace/goal-form';
+import { api, type Changed, changed, restored } from './workspace/api';
 import { clearLegacyStorage } from './workspace/legacy-storage';
-import { MachineEditor } from './workspace/machine-editor';
 import {
   type Goal,
   isLogPage,
@@ -107,8 +104,6 @@ function Workspace() {
   const navigate = useNavigate();
   const page: Page = pageOf(location.pathname) ?? 'journal';
   const logPage = isLogPage(page);
-  const headerActionLabel =
-    page === 'goals' ? 'Add goal' : page === 'machines' ? 'Add machine' : 'Log workout';
   const setPage = (next: Page) => void navigate(pages[next]);
   // #528: drop the browser keys of a removed feature once.
   useEffect(clearLegacyStorage, []);
@@ -116,11 +111,8 @@ function Workspace() {
   const range = usePeriodRange(page);
   const { customRange, journalTab, setJournalTab, from, to } = range;
   const cardioTab = logPage && journalTab === 'cardio';
-  const [brand, setBrand] = useState(0),
-    [actionError, setError] = useState(''),
-    [saving, setSaving] = useState(false),
-    [goalEditor, setGoalEditor] = useState(false),
-    [machineEditor, setMachineEditor] = useState<Partial<Machine> | null>(null);
+  const [actionError, setError] = useState(''),
+    [saving, setSaving] = useState(false);
   // #117: "Log cardio" on today's routine card opens the Cardio tab with a filled-in record.
   const [cardioPreset, setCardioPreset] = useState<CardioPreset | null>(null);
   const clearCardioPreset = useCallback(() => setCardioPreset(null), []);
@@ -176,9 +168,9 @@ function Workspace() {
   const loadedAt = workoutsQuery.dataUpdatedAt;
   useEffect(() => setError(''), [loadedAt]);
   const error = actionError || loadError;
-  // Saving refetches only active queries: the selected period and the shared lists.
-  // A restore replaces everything, so it alone refreshes every query; other writes name what they changed.
-  const refreshAll = () => queryClient.invalidateQueries();
+  // Saving refetches only active queries: the selected period and the shared lists. Pages that write
+  // (goals, machines, the record list) own their writes; a restore names every list it replaced (#576).
+  const refreshRestored = () => refetchChanged(restored);
   const reconnect = () => {
     setError('');
     void Promise.all(journalQueries.map((q) => q.refetch()));
@@ -210,21 +202,6 @@ function Workspace() {
   } = draft;
   const refetchChanged = (keys: Changed) =>
     Promise.all(keys.map((queryKey) => queryClient.invalidateQueries({ queryKey })));
-  const write = useMutation({
-    mutationFn: ({ fn }: { fn: () => Promise<unknown>; changes: Changed }) => fn(),
-    onSuccess: (_data, { changes }) => refetchChanged(changes),
-  });
-  const action: WriteAction = async (fn, done, changes = changed.workouts) => {
-    setSaving(true);
-    try {
-      await write.mutateAsync({ fn, changes });
-      done?.();
-    } catch (e) {
-      setError((e as Error).message);
-    } finally {
-      setSaving(false);
-    }
-  };
   const machineIds = () => new Set(machines.map((m) => m.id));
   // #82: a new journal is dated today (Asia/Seoul) even when another day is browsed,
   // and starts with today's routine sets when a routine plans a workout today.
@@ -288,7 +265,16 @@ function Workspace() {
     end: true,
   }));
   const periodControls = <PeriodControls range={range} />;
-  const ownPage = ['routines', 'backup', 'body', 'analysis', 'settings', 'level'].includes(page);
+  const ownPage = [
+    'routines',
+    'backup',
+    'body',
+    'analysis',
+    'settings',
+    'level',
+    'goals',
+    'machines',
+  ].includes(page);
   const recordsProps: RecordsProps = {
     workouts,
     loading,
@@ -297,7 +283,6 @@ function Workspace() {
     saving,
     newWorkout,
     setEditor,
-    action,
   };
   return (
     <>
@@ -331,7 +316,7 @@ function Workspace() {
                 <Route path={pages.routines} element={<Routines exerciseNames={exerciseNames} />} />
                 <Route
                   path={pages.backup}
-                  element={<Backup onRestored={() => void refreshAll()} />}
+                  element={<Backup onRestored={() => void refreshRestored()} />}
                 />
                 <Route
                   path={pages.body}
@@ -344,6 +329,20 @@ function Workspace() {
                     />
                   }
                 />
+                <Route
+                  path={pages.goals}
+                  element={<GoalsPage goals={goals} to={to} exerciseNames={exerciseNames} />}
+                />
+                <Route
+                  path={pages.machines}
+                  element={
+                    <MachinesPage
+                      machines={machines}
+                      brands={brands}
+                      officialWeights={officialWeights}
+                    />
+                  }
+                />
                 <Route path={pages.analysis} element={<Analysis />} />
                 <Route path={pages.settings} element={<Settings />} />
                 <Route path={pages.level} element={<LevelPage goal={levelGoal} />} />
@@ -353,15 +352,7 @@ function Workspace() {
             {!ownPage && (
               <PageHeader
                 className="mb-6 md:mb-9"
-                title={
-                  page === 'overview'
-                    ? 'Dashboard'
-                    : logPage
-                      ? dateTitle(progress?.today ?? today())
-                      : page === 'goals'
-                        ? 'My Goals'
-                        : 'Machine Library'
-                }
+                title={page === 'overview' ? 'Dashboard' : dateTitle(progress?.today ?? today())}
                 description={logPage ? (progress?.routine?.name ?? 'No routine') : undefined}
                 actions={
                   // #115: on the Cardio tab the panel's own "Add cardio record" is the main action.
@@ -369,24 +360,11 @@ function Workspace() {
                     <Button
                       // #533: icon only; the accessible name and tooltip carry the action's text.
                       size="icon"
-                      aria-label={headerActionLabel}
-                      title={headerActionLabel}
+                      aria-label="Log workout"
+                      title="Log workout"
                       // A recoverable local draft must be restored or discarded first (#101).
-                      disabled={!!recovery && (page === 'overview' || logPage)}
-                      onClick={
-                        page === 'goals'
-                          ? () => setGoalEditor(true)
-                          : page === 'machines'
-                            ? () =>
-                                setMachineEditor({
-                                  brand_id: brand || brands[0]?.id,
-                                  name: '',
-                                  base_weight: null,
-                                  notes: '',
-                                  official_weight_id: null,
-                                })
-                            : newWorkout
-                      }
+                      disabled={!!recovery}
+                      onClick={newWorkout}
                     >
                       <AddIcon aria-hidden />
                     </Button>
@@ -511,22 +489,8 @@ function Workspace() {
                     <Navigate to={{ pathname: pages.journal, search: location.search }} replace />
                   }
                 />
-                <Route
-                  path={pages.goals}
-                  element={<GoalsPage goals={goals} saving={saving} action={action} to={to} />}
-                />
-                <Route
-                  path={pages.machines}
-                  element={
-                    <MachinesPage
-                      machines={machines}
-                      brands={brands}
-                      brand={brand}
-                      setBrand={setBrand}
-                      setMachineEditor={setMachineEditor}
-                    />
-                  }
-                />
+                <Route path={pages.goals} element={null} />
+                <Route path={pages.machines} element={null} />
                 <Route path={pages.routines} element={null} />
                 <Route path={pages.backup} element={null} />
                 <Route path={pages.body} element={null} />
@@ -539,34 +503,6 @@ function Workspace() {
           </div>
         </div>
       </AppShell>
-      {goalEditor && (
-        <Modal title="Progressive overload goals" close={() => setGoalEditor(false)}>
-          <GoalForm
-            deadline={to}
-            saving={saving}
-            names={exerciseNames}
-            onSave={(goal) =>
-              void action(
-                () => api('/goals', 'POST', goal),
-                () => setGoalEditor(false),
-                changed.goals,
-              )
-            }
-          />
-        </Modal>
-      )}
-      {machineEditor && (
-        <MachineEditor
-          machineEditor={machineEditor}
-          setMachineEditor={setMachineEditor}
-          issues={draft.issues}
-          setIssues={draft.setIssues}
-          brands={brands}
-          officialWeights={officialWeights}
-          saving={saving}
-          action={action}
-        />
-      )}
       <Toaster />
     </>
   );

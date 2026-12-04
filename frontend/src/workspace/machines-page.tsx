@@ -1,29 +1,56 @@
 import { Dumbbell } from 'lucide-react';
+import { useState } from 'react';
 
 import { List, ListItem } from '../components/list';
 import { Button } from '../components/ui/button';
 import { Card, CardHeader, CardTitle } from '../components/ui/card';
 import { EmptyState } from '../components/ui/empty-state';
+import { PageHeader } from '../components/ui/page-header';
 import { SegmentedControl } from '../components/ui/segmented-control';
-import { ICON_SIZE } from '../lib/icons';
-import { type Machine, officialLabel } from './model';
+import { AddIcon, ICON_SIZE } from '../lib/icons';
+import { MachineEditor } from './machine-editor';
+import { type Machine, officialLabel, type OfficialWeight } from './model';
+import { useWrite } from './use-write';
 
 /** The machine library, filtered by brand. */
 export function MachinesPage({
   machines,
   brands,
-  brand,
-  setBrand,
-  setMachineEditor,
+  officialWeights,
 }: {
   machines: Machine[];
   brands: { id: number; name: string }[];
-  brand: number;
-  setBrand: (brand: number) => void;
-  setMachineEditor: (machine: Partial<Machine>) => void;
+  officialWeights: OfficialWeight[] | null;
 }) {
+  // #576: the page owns its header, the machine editor and its writes; only the machine and brand lists refetch.
+  const [brand, setBrand] = useState(0);
+  const [machineEditor, setMachineEditor] = useState<Partial<Machine> | null>(null);
+  const write = useWrite();
   return (
     <>
+      <PageHeader
+        className="mb-6 md:mb-9"
+        title="Machine Library"
+        actions={
+          <Button
+            // #533: icon only; the accessible name and tooltip carry the action's text.
+            size="icon"
+            aria-label="Add machine"
+            title="Add machine"
+            onClick={() =>
+              setMachineEditor({
+                brand_id: brand || brands[0]?.id,
+                name: '',
+                base_weight: null,
+                notes: '',
+                official_weight_id: null,
+              })
+            }
+          >
+            <AddIcon aria-hidden />
+          </Button>
+        }
+      />
       <SegmentedControl
         label="Brand"
         className="mb-6"
@@ -118,6 +145,15 @@ export function MachinesPage({
           </List>
         )}
       </Card>
+      {machineEditor && (
+        <MachineEditor
+          machineEditor={machineEditor}
+          setMachineEditor={setMachineEditor}
+          brands={brands}
+          officialWeights={officialWeights}
+          write={write}
+        />
+      )}
     </>
   );
 }

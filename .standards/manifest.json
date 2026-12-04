@@ -1,5 +1,5 @@
 {
-  "centralSha": "1ef99769184152e931fbef13040c1241ccc66dc7",
+  "centralSha": "477a2b3d00a0a6ec0ac4a1354cacae6aefc70dd1",
   "profile": "app",
   "project": "workout-memo",
   "files": {
@@ -157,6 +157,11 @@
       "mode": "full",
       "sha256": "28d8ad3475d0f77386a9164dabaa07af91b43598224a3abc7af0b7776245e679",
       "source": ".github/workflows/reusable-app-ci.yml"
+    },
+    ".github/workflows/screenshots.yml": {
+      "mode": "full",
+      "sha256": "949f36406f8fef5fed0e1c809dc355ba374d3036ef2b5d3c1034dac6ce59a9f6",
+      "source": "templates/screenshots/.github/workflows/screenshots.yml.tmpl"
     },
     ".gitignore": {
       "mode": "section",
@@ -406,7 +411,7 @@
     },
     "CONTRIBUTING.md": {
       "mode": "full",
-      "sha256": "155673c63613ec0360a80723bb64429a33e130bd3f2a39db72556feb50224e7c",
+      "sha256": "e7cca20c4302b41fb8fe854a8120b3821a7c05166c5edd4ff5176ba7189dc5bd",
       "source": "templates/app/CONTRIBUTING.md.tmpl"
     },
     "database/.gitignore": {
@@ -508,6 +513,11 @@
       "mode": "full",
       "sha256": "e71ac619eff3e6481054b54468ebe269d000b9af071d818ab1f9e5d1257a7704",
       "source": "templates/deploy/deploy/ssm-get.sh.tmpl"
+    },
+    "e2e/readme-screenshots.spec.ts": {
+      "mode": "full",
+      "sha256": "24522e938e377a8279c9e1b754d4189def52e6c47afe774e61644c78b737a857",
+      "source": "templates/screenshots/e2e/readme-screenshots.spec.ts"
     },
     "e2e/support/jev.ts": {
       "mode": "full",

@@ -2,6 +2,15 @@ import React, { useState } from 'react';
 
 import { bodyMeasurementSchema, fieldErrors } from '../../shared/contract';
 import { fieldLabel as stackedLabel, selectField, touchText } from './components/form-styles';
+import {
+  Table,
+  TableBody,
+  TableCaption,
+  TableCell,
+  TableHead,
+  TableHeader,
+  TableRow,
+} from './components/table/table';
 import { AlertBanner } from './components/ui/alert-banner';
 import { Button } from './components/ui/button';
 import { Card, CardContent, CardHeader, CardTitle } from './components/ui/card';
@@ -22,7 +31,6 @@ import { cn } from './lib/utils';
 
 // The panel spaces its parts with gap, so its labels drop the shared bottom margin.
 const fieldLabel = cn(stackedLabel, 'mb-0');
-const cell = 'px-3 py-2 text-left align-middle font-normal';
 
 const labels: Record<Target, string> = {
   date: 'Measurement date',
@@ -212,74 +220,63 @@ export function InbodyImport({
         {rows.length > 0 && (
           <>
             {/* On a phone the table scrolls sideways inside the card; keyboard users reach it too. */}
-            <div
-              // eslint-disable-next-line jsx-a11y-x/no-noninteractive-tabindex -- a scrollable region must be focusable.
-              tabIndex={0}
-              role="region"
-              aria-label="InBody preview"
-              className="max-w-full overflow-x-auto rounded-md border outline-none focus-visible:ring-[3px] focus-visible:ring-ring/50"
-            >
-              <table className="w-full border-collapse text-body-sm">
-                <thead className="bg-muted text-meta text-muted-foreground">
-                  <tr>
-                    <th scope="col" className={cell}>
-                      Save
-                    </th>
-                    {targets.map((t) => (
-                      <th scope="col" key={t} className={cell}>
-                        {labels[t]}
-                      </th>
-                    ))}
-                    <th scope="col" className={cell}>
-                      Confirm
-                    </th>
-                  </tr>
-                </thead>
-                <tbody>
-                  {rows.map((row, i) => {
-                    const problem = check(row).error;
-                    return (
-                      <tr key={i} className="border-t">
-                        <td className={cell}>
-                          <Checkbox
-                            aria-label={`Save row ${i + 1}`}
-                            // The legacy touch rule makes every .legacy button 44px; the box
-                            // stays 16px with the common 44px ::after area, as in the machine form.
-                            className="pointer-coarse:min-h-4 pointer-coarse:min-w-4"
-                            checked={row.selected && !problem}
-                            disabled={busy || !!problem}
-                            onCheckedChange={(checked) => update(i, { selected: checked === true })}
+            <Table label="InBody preview">
+              <TableCaption className="sr-only">InBody preview</TableCaption>
+              <TableHeader>
+                <TableRow>
+                  <TableHead scope="col">Save</TableHead>
+                  {targets.map((t) => (
+                    <TableHead scope="col" key={t}>
+                      {labels[t]}
+                    </TableHead>
+                  ))}
+                  <TableHead scope="col">Confirm</TableHead>
+                </TableRow>
+              </TableHeader>
+              <TableBody>
+                {rows.map((row, i) => {
+                  const problem = check(row).error;
+                  return (
+                    <TableRow key={i}>
+                      <TableCell>
+                        <Checkbox
+                          aria-label={`Save row ${i + 1}`}
+                          // The legacy touch rule makes every .legacy button 44px; the box
+                          // stays 16px with the common 44px ::after area, as in the machine form.
+                          className="pointer-coarse:min-h-4 pointer-coarse:min-w-4"
+                          checked={row.selected && !problem}
+                          disabled={busy || !!problem}
+                          onCheckedChange={(checked) => update(i, { selected: checked === true })}
+                        />
+                      </TableCell>
+                      {targets.map((t) => (
+                        <TableCell key={t}>
+                          <Input
+                            aria-label={`Row ${i + 1} ${labels[t].toLowerCase()}`}
+                            className={cn(touchText, t === 'date' ? 'min-w-36' : 'w-24')}
+                            type={t === 'date' ? 'date' : 'number'}
+                            step={t === 'date' ? undefined : '0.01'}
+                            inputMode={t === 'date' ? undefined : 'decimal'}
+                            disabled={busy}
+                            value={row[t]}
+                            onChange={(e) =>
+                              update(i, {
+                                [t]: e.target.value,
+                                selected: true,
+                                result: undefined,
+                              })
+                            }
                           />
-                        </td>
-                        {targets.map((t) => (
-                          <td key={t} className={cell}>
-                            <Input
-                              aria-label={`Row ${i + 1} ${labels[t].toLowerCase()}`}
-                              className={cn(touchText, t === 'date' ? 'min-w-36' : 'w-24')}
-                              type={t === 'date' ? 'date' : 'number'}
-                              step={t === 'date' ? undefined : '0.01'}
-                              inputMode={t === 'date' ? undefined : 'decimal'}
-                              disabled={busy}
-                              value={row[t]}
-                              onChange={(e) =>
-                                update(i, {
-                                  [t]: e.target.value,
-                                  selected: true,
-                                  result: undefined,
-                                })
-                              }
-                            />
-                          </td>
-                        ))}
-                        <td className={cn(cell, 'min-w-32 text-meta text-muted-foreground')}>
-                          {row.result ?? (problem || 'Can save')}
-                        </td>
-                      </tr>
-                    );
-                  })}
-                </tbody>
-              </table>
-            </div>
+                        </TableCell>
+                      ))}
+                      <TableCell className="min-w-32 text-meta text-muted-foreground">
+                        {row.result ?? (problem || 'Can save')}
+                      </TableCell>
+                    </TableRow>
+                  );
+                })}
+              </TableBody>
+            </Table>
             <Button
               className="self-start"
               disabled={busy || !chosen.length}

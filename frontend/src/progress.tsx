@@ -1,3 +1,12 @@
+import {
+  Table,
+  TableBody,
+  TableCaption,
+  TableCell,
+  TableHead,
+  TableHeader,
+  TableRow,
+} from './components/table/table';
 import { Button } from './components/ui/button';
 import { Card, CardContent, CardHeader, CardTitle } from './components/ui/card';
 import { SkeletonText } from './components/ui/skeleton';
@@ -26,9 +35,6 @@ import { StallSuggestions } from './routine-stalls';
 const text = 'text-body-sm text-muted-foreground';
 const heading = 'mt-5 mb-2 text-body-sm font-semibold';
 const list = 'my-2 space-y-2 pl-4 text-body-sm';
-const cell =
-  '[&>td]:border-t [&>td]:px-2 [&>td]:py-2 [&>td]:text-left [&>td]:align-top [&>th]:border-t [&>th]:px-2 [&>th]:py-2 [&>th]:text-left [&>th]:align-top';
-
 export function RoutineProgress({
   progress,
   error,
@@ -247,49 +253,44 @@ export function RoutineProgress({
               <summary className="cursor-pointer text-body-sm font-medium">12-week goals</summary>
               {/* Narrow screens scroll the table sideways instead of widening the page. The
                   box takes focus so keyboard users can scroll it too (axe scrollable-region-focusable). */}
-              <div
-                role="region"
-                aria-label="12-week goals table"
-                // eslint-disable-next-line jsx-a11y-x/no-noninteractive-tabindex -- a scrollable region must be focusable.
-                tabIndex={0}
-                className="mt-2 overflow-x-auto rounded-sm outline-none focus-visible:ring-[3px] focus-visible:ring-ring"
-              >
-                <table className="w-full border-collapse text-meta">
-                  <thead>
-                    <tr className={cell}>
-                      <th>Week</th>
-                      <th>Planned change</th>
-                      <th>Workout days · Goals by exercise</th>
-                    </tr>
-                  </thead>
-                  <tbody>
-                    {progress.weeks?.map((w) => (
-                      <tr key={w.week} className={cell}>
-                        <th className="whitespace-nowrap">Week {w.week}</th>
-                        <td>{changeLabel(w.change, w.is_deload ?? w.week % 4 === 0)}</td>
-                        <td>
-                          <ul className="space-y-1 pl-4">
-                            {w.entries.map((e) => (
-                              <li
-                                key={e.target.order}
-                                data-excluded={e.excluded || undefined}
-                                className={e.excluded ? 'text-muted-foreground' : undefined}
-                              >
-                                {e.excluded ? 'Excluded' : e.date} ·{' '}
-                                {auto && e.target.session ? `Session ${e.target.session} · ` : ''}
-                                {e.target.split_name} ·{' '}
-                                {e.target.exercises.map(exerciseText).join(' / ')}
-                                {e.target.cardio &&
-                                  ` / Cardio: ${e.target.cardio.map(cardioResultText).join(', ')}`}
-                              </li>
-                            ))}
-                          </ul>
-                        </td>
-                      </tr>
-                    ))}
-                  </tbody>
-                </table>
-              </div>
+              <Table label="12-week goals table">
+                <TableCaption className="sr-only">12-week goals table</TableCaption>
+                <TableHeader>
+                  <TableRow>
+                    <TableHead>Week</TableHead>
+                    <TableHead>Planned change</TableHead>
+                    <TableHead>Workout days · Goals by exercise</TableHead>
+                  </TableRow>
+                </TableHeader>
+                <TableBody>
+                  {progress.weeks?.map((w) => (
+                    <TableRow key={w.week}>
+                      <TableHead className="whitespace-nowrap">Week {w.week}</TableHead>
+                      <TableCell>
+                        {changeLabel(w.change, w.is_deload ?? w.week % 4 === 0)}
+                      </TableCell>
+                      <TableCell>
+                        <ul className="space-y-1 pl-4">
+                          {w.entries.map((e) => (
+                            <li
+                              key={e.target.order}
+                              data-excluded={e.excluded || undefined}
+                              className={e.excluded ? 'text-muted-foreground' : undefined}
+                            >
+                              {e.excluded ? 'Excluded' : e.date} ·{' '}
+                              {auto && e.target.session ? `Session ${e.target.session} · ` : ''}
+                              {e.target.split_name} ·{' '}
+                              {e.target.exercises.map(exerciseText).join(' / ')}
+                              {e.target.cardio &&
+                                ` / Cardio: ${e.target.cardio.map(cardioResultText).join(', ')}`}
+                            </li>
+                          ))}
+                        </ul>
+                      </TableCell>
+                    </TableRow>
+                  ))}
+                </TableBody>
+              </Table>
             </details>
           </>
         )}

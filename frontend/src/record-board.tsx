@@ -1,5 +1,14 @@
 import { useQuery } from '@tanstack/react-query';
 
+import {
+  Table,
+  TableBody,
+  TableCaption,
+  TableCell,
+  TableHead,
+  TableHeader,
+  TableRow,
+} from './components/table/table';
 import { Badge } from './components/ui/badge';
 import { Card, CardContent, CardHeader, CardTitle } from './components/ui/card';
 import { EmptyState } from './components/ui/empty-state';
@@ -15,15 +24,14 @@ export type BoardEntry = {
 type Board = { today: string; records: BoardEntry[] };
 
 const fmt = (n: number) => new Intl.NumberFormat('en-US', { maximumFractionDigits: 2 }).format(n);
-const cellClass = 'px-2 py-2 text-left align-top';
 
 function Cell({ best, text }: { best: Best | null; text: (b: Best) => string }) {
-  if (!best) return <td className={cellClass}>-</td>;
+  if (!best) return <TableCell>-</TableCell>;
   return (
-    <td className={cellClass}>
+    <TableCell>
       {text(best)}
       <span className="block text-caption text-muted-foreground">{best.date}</span>
-    </td>
+    </TableCell>
   );
 }
 
@@ -53,36 +61,28 @@ export function RecordBoard() {
             description="Save a completed set to see your bests here."
           />
         ) : (
-          <div className="overflow-x-auto">
-            <table className="w-full text-body-sm">
-              <caption className="sr-only">
+          <div>
+            <Table label="Best estimated 1RM and heaviest set per exercise">
+              <TableCaption className="sr-only">
                 Best estimated 1RM and heaviest set per exercise
-              </caption>
-              <thead>
-                <tr className="text-caption text-muted-foreground">
-                  <th scope="col" className={cellClass + ' font-medium'}>
-                    Exercise
-                  </th>
-                  <th scope="col" className={cellClass + ' font-medium'}>
-                    Est. 1RM
-                  </th>
-                  <th scope="col" className={cellClass + ' font-medium'}>
-                    Heaviest set
-                  </th>
-                </tr>
-              </thead>
-              <tbody>
+              </TableCaption>
+              <TableHeader>
+                <TableRow>
+                  <TableHead scope="col">Exercise</TableHead>
+                  <TableHead scope="col">Est. 1RM</TableHead>
+                  <TableHead scope="col">Heaviest set</TableHead>
+                </TableRow>
+              </TableHeader>
+              <TableBody>
                 {records.map((r) => (
-                  <tr key={r.exercise} className="border-t border-border">
-                    <th scope="row" className={cellClass + ' font-medium [overflow-wrap:anywhere]'}>
-                      {r.exercise}
-                    </th>
+                  <TableRow key={r.exercise}>
+                    <TableHead scope="row">{r.exercise}</TableHead>
                     <Cell best={r.estimated_1rm} text={(b) => `${fmt(b.value)} kg`} />
                     <Cell best={r.max_weight} text={(b) => `${fmt(b.weight)} kg × ${b.reps}`} />
-                  </tr>
+                  </TableRow>
                 ))}
-              </tbody>
-            </table>
+              </TableBody>
+            </Table>
           </div>
         )}
       </CardContent>

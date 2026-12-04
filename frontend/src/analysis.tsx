@@ -2,6 +2,15 @@ import { keepPreviousData, useMutation, useQuery, useQueryClient } from '@tansta
 import React, { useEffect, useRef, useState } from 'react';
 
 import { bodyParts, legacyBodyParts } from '../../shared/contract';
+import {
+  Table,
+  TableBody,
+  TableCaption,
+  TableCell,
+  TableHead,
+  TableHeader,
+  TableRow,
+} from './components/table/table';
 import { ToggleChips } from './components/toggle-chips';
 import { AlertBanner } from './components/ui/alert-banner';
 import { Badge } from './components/ui/badge';
@@ -26,9 +35,6 @@ const cardHeader = 'px-4 pt-5 md:px-6 md:pt-6';
 const cardContent = 'px-4 pt-2 pb-3 md:px-6 md:pb-4';
 const hint = 'rounded-md bg-muted p-3 text-meta text-muted-foreground';
 const value = '[overflow-wrap:anywhere]';
-const cell =
-  '[&>td]:px-2 [&>td]:py-1 [&>td]:text-left [&>th]:px-2 [&>th]:py-1 [&>th]:text-left [&>th]:font-medium';
-
 // #88: 이두·삼두 replace 팔 for new choices; a saved 팔 is still listed so it can be cleared.
 const parts: string[] = [...bodyParts];
 const legacyParts: string[] = [...legacyBodyParts];
@@ -452,24 +458,25 @@ export function Analysis() {
 }
 function PartTable({ rows }: { rows: Week['parts'] }) {
   return (
-    <table className="mt-1 w-full border-collapse text-body-sm">
-      <thead>
-        <tr className={cell}>
-          <th>Body part</th>
-          <th>Sets</th>
-          <th>Volume</th>
-        </tr>
-      </thead>
-      <tbody>
+    <Table label="Body part totals">
+      <TableCaption className="sr-only">Body part totals</TableCaption>
+      <TableHeader>
+        <TableRow>
+          <TableHead>Body part</TableHead>
+          <TableHead>Sets</TableHead>
+          <TableHead>Volume</TableHead>
+        </TableRow>
+      </TableHeader>
+      <TableBody>
         {rows.map((p) => (
-          <tr className={cn(cell, 'text-muted-foreground')} key={p.body_part}>
-            <td>{bodyPartLabel(p.body_part)}</td>
-            <td>{plural(p.sets, 'set')}</td>
-            <td>{fmt(p.volume)}kg</td>
-          </tr>
+          <TableRow className="text-muted-foreground" key={p.body_part}>
+            <TableCell>{bodyPartLabel(p.body_part)}</TableCell>
+            <TableCell>{plural(p.sets, 'set')}</TableCell>
+            <TableCell>{fmt(p.volume)}kg</TableCell>
+          </TableRow>
         ))}
-      </tbody>
-    </table>
+      </TableBody>
+    </Table>
   );
 }
 function Trend({ exercise }: { exercise: Exercise }) {

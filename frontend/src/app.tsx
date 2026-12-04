@@ -51,6 +51,7 @@ import {
   type Workout,
 } from './workspace/model';
 import { NewRecords } from './workspace/new-records';
+import { PageChrome, PageFrame } from './workspace/page-frame';
 import { PeriodControls } from './workspace/period-controls';
 import { usePeriodRange } from './workspace/use-period-range';
 import { useRoutineProgress } from './workspace/use-routine-progress';
@@ -265,16 +266,6 @@ function Workspace() {
     end: true,
   }));
   const periodControls = <PeriodControls range={range} />;
-  const ownPage = [
-    'routines',
-    'backup',
-    'body',
-    'analysis',
-    'settings',
-    'level',
-    'goals',
-    'machines',
-  ].includes(page);
   const recordsProps: RecordsProps = {
     workouts,
     loading,
@@ -284,6 +275,83 @@ function Workspace() {
     newWorkout,
     setEditor,
   };
+  const logHeader = (
+    <PageHeader
+      className="mb-6 md:mb-9"
+      title={page === 'overview' ? 'Dashboard' : dateTitle(progress?.today ?? today())}
+      description={logPage ? (progress?.routine?.name ?? 'No routine') : undefined}
+      actions={
+        // #115: on the Cardio tab the panel's own "Add cardio record" is the main action.
+        !cardioTab && (
+          <Button
+            // #533: icon only; the accessible name and tooltip carry the action's text.
+            size="icon"
+            aria-label="Log workout"
+            title="Log workout"
+            // A recoverable local draft must be restored or discarded first (#101).
+            disabled={!!recovery}
+            onClick={newWorkout}
+          >
+            <AddIcon aria-hidden />
+          </Button>
+        )
+      }
+    />
+  );
+  const chrome = (
+    <>
+      {error && (
+        <AlertBanner
+          className="mb-5"
+          action={
+            <Button type="button" variant="outline" size="sm" onClick={reconnect}>
+              Reconnect
+            </Button>
+          }
+        >
+          {error}
+        </AlertBanner>
+      )}
+      {storageWarning && !editor && <AlertBanner className="mb-5">{storageWarning}</AlertBanner>}
+      {!editor && <Notice className="mb-5" notice={statusNotice(saveState)} />}
+      <SyncStatus sync={offline} />
+      {!editor && <NewRecords records={draft.newRecords} />}
+      {recovery && !editor && (
+        <Card
+          role="region"
+          aria-label="Local draft"
+          className="mb-6 gap-3 p-4 shadow-none md:flex-row md:items-center md:justify-between md:p-5"
+        >
+          <p className="text-body-sm text-muted-foreground">
+            This browser has a local draft. It is kept separately from server records. Restore or
+            discard it before entering another record.
+          </p>
+          <div className="flex shrink-0 flex-wrap gap-2">
+            <Button
+              variant="secondary"
+              onClick={() => {
+                updateEditor(recovery.editor);
+                setRecovery(null);
+                setSaveState('Local draft · Before server save');
+              }}
+            >
+              Restore draft
+            </Button>
+            <Button
+              variant="ghost"
+              onClick={() => {
+                persist(null);
+                setRecovery(null);
+                setSaveState('Draft discarded');
+              }}
+            >
+              Discard draft
+            </Button>
+          </div>
+        </Card>
+      )}
+    </>
+  );
   return (
     <>
       <AppShell
@@ -311,195 +379,156 @@ function Workspace() {
             />
           )}
           <div hidden={!!editor}>
-            <Suspense fallback={ownPage ? pageFallback : null}>
-              <Routes>
-                <Route path={pages.routines} element={<Routines exerciseNames={exerciseNames} />} />
-                <Route
-                  path={pages.backup}
-                  element={<Backup onRestored={() => void refreshRestored()} />}
-                />
-                <Route
-                  path={pages.body}
-                  element={
-                    <BodyMeasurements
-                      from={from}
-                      to={to}
-                      workouts={workouts}
-                      controls={periodControls}
-                    />
-                  }
-                />
-                <Route
-                  path={pages.goals}
-                  element={<GoalsPage goals={goals} to={to} exerciseNames={exerciseNames} />}
-                />
-                <Route
-                  path={pages.machines}
-                  element={
-                    <MachinesPage
-                      machines={machines}
-                      brands={brands}
-                      officialWeights={officialWeights}
-                    />
-                  }
-                />
-                <Route path={pages.analysis} element={<Analysis />} />
-                <Route path={pages.settings} element={<Settings />} />
-                <Route path={pages.level} element={<LevelPage goal={levelGoal} />} />
-                <Route path="*" element={null} />
-              </Routes>
-            </Suspense>
-            {!ownPage && (
-              <PageHeader
-                className="mb-6 md:mb-9"
-                title={page === 'overview' ? 'Dashboard' : dateTitle(progress?.today ?? today())}
-                description={logPage ? (progress?.routine?.name ?? 'No routine') : undefined}
-                actions={
-                  // #115: on the Cardio tab the panel's own "Add cardio record" is the main action.
-                  !cardioTab && (
-                    <Button
-                      // #533: icon only; the accessible name and tooltip carry the action's text.
-                      size="icon"
-                      aria-label="Log workout"
-                      title="Log workout"
-                      // A recoverable local draft must be restored or discarded first (#101).
-                      disabled={!!recovery}
-                      onClick={newWorkout}
-                    >
-                      <AddIcon aria-hidden />
-                    </Button>
-                  )
-                }
-              />
-            )}
-            {error && (
-              <AlertBanner
-                className="mb-5"
-                action={
-                  <Button type="button" variant="outline" size="sm" onClick={reconnect}>
-                    Reconnect
-                  </Button>
-                }
-              >
-                {error}
-              </AlertBanner>
-            )}
-            {storageWarning && !editor && (
-              <AlertBanner className="mb-5">{storageWarning}</AlertBanner>
-            )}
-            {!editor && <Notice className="mb-5" notice={statusNotice(saveState)} />}
-            <SyncStatus sync={offline} />
-            {!editor && <NewRecords records={draft.newRecords} />}
-            {recovery && !editor && (
-              <Card
-                role="region"
-                aria-label="Local draft"
-                className="mb-6 gap-3 p-4 shadow-none md:flex-row md:items-center md:justify-between md:p-5"
-              >
-                <p className="text-body-sm text-muted-foreground">
-                  This browser has a local draft. It is kept separately from server records. Restore
-                  or discard it before entering another record.
-                </p>
-                <div className="flex shrink-0 flex-wrap gap-2">
-                  <Button
-                    variant="secondary"
-                    onClick={() => {
-                      updateEditor(recovery.editor);
-                      setRecovery(null);
-                      setSaveState('Local draft · Before server save');
-                    }}
-                  >
-                    Restore draft
-                  </Button>
-                  <Button
-                    variant="ghost"
-                    onClick={() => {
-                      persist(null);
-                      setRecovery(null);
-                      setSaveState('Draft discarded');
-                    }}
-                  >
-                    Discard draft
-                  </Button>
-                </div>
-              </Card>
-            )}
-            <Suspense fallback={ownPage ? null : pageFallback}>
-              <Routes>
-                {/* An unknown address falls back to the dashboard instead of an empty screen. */}
-                <Route
-                  path={pages.overview}
-                  element={
-                    <DashboardPage
-                      periodControls={periodControls}
-                      goals={goals}
-                      cardioSessions={cardioSessions}
-                      recordsProps={recordsProps}
-                      from={from}
-                      to={to}
-                      custom={!!customRange}
-                      setPage={setPage}
-                    />
-                  }
-                />
-                {[pages.journal].map((path) => (
+            <PageChrome value={chrome}>
+              <Suspense fallback={pageFallback}>
+                <Routes>
                   <Route
-                    key={path}
-                    path={path}
+                    path={pages.routines}
                     element={
-                      <JournalPage
-                        periodControls={periodControls}
-                        journalTab={journalTab}
-                        setJournalTab={setJournalTab}
-                        from={from}
-                        to={to}
-                        recordsProps={recordsProps}
-                        routine={routine}
-                        quickWorkout={quickWorkout}
-                        cardioPreset={cardioPreset}
-                        setCardioPreset={setCardioPreset}
-                        clearCardioPreset={clearCardioPreset}
+                      <PageFrame own>
+                        <Routines exerciseNames={exerciseNames} />
+                      </PageFrame>
+                    }
+                  />
+                  <Route
+                    path={pages.backup}
+                    element={
+                      <PageFrame own>
+                        <Backup onRestored={() => void refreshRestored()} />
+                      </PageFrame>
+                    }
+                  />
+                  <Route
+                    path={pages.body}
+                    element={
+                      <PageFrame own>
+                        <BodyMeasurements
+                          from={from}
+                          to={to}
+                          workouts={workouts}
+                          controls={periodControls}
+                        />
+                      </PageFrame>
+                    }
+                  />
+                  <Route
+                    path={pages.goals}
+                    element={
+                      <PageFrame own>
+                        <GoalsPage goals={goals} to={to} exerciseNames={exerciseNames} />
+                      </PageFrame>
+                    }
+                  />
+                  <Route
+                    path={pages.machines}
+                    element={
+                      <PageFrame own>
+                        <MachinesPage
+                          machines={machines}
+                          brands={brands}
+                          officialWeights={officialWeights}
+                        />
+                      </PageFrame>
+                    }
+                  />
+                  <Route
+                    path={pages.analysis}
+                    element={
+                      <PageFrame own>
+                        <Analysis />
+                      </PageFrame>
+                    }
+                  />
+                  <Route
+                    path={pages.settings}
+                    element={
+                      <PageFrame own>
+                        <Settings />
+                      </PageFrame>
+                    }
+                  />
+                  <Route
+                    path={pages.level}
+                    element={
+                      <PageFrame own>
+                        <LevelPage goal={levelGoal} />
+                      </PageFrame>
+                    }
+                  />
+                  {/* An unknown address falls back to the dashboard instead of an empty screen. */}
+                  <Route
+                    path={pages.overview}
+                    element={
+                      <PageFrame header={logHeader}>
+                        <DashboardPage
+                          periodControls={periodControls}
+                          goals={goals}
+                          cardioSessions={cardioSessions}
+                          recordsProps={recordsProps}
+                          from={from}
+                          to={to}
+                          custom={!!customRange}
+                          setPage={setPage}
+                        />
+                      </PageFrame>
+                    }
+                  />
+                  {[pages.journal].map((path) => (
+                    <Route
+                      key={path}
+                      path={path}
+                      element={
+                        <PageFrame header={logHeader}>
+                          <JournalPage
+                            periodControls={periodControls}
+                            journalTab={journalTab}
+                            setJournalTab={setJournalTab}
+                            from={from}
+                            to={to}
+                            recordsProps={recordsProps}
+                            routine={routine}
+                            quickWorkout={quickWorkout}
+                            cardioPreset={cardioPreset}
+                            setCardioPreset={setCardioPreset}
+                            clearCardioPreset={clearCardioPreset}
+                          />
+                        </PageFrame>
+                      }
+                    />
+                  ))}
+                  {/* The old Week and 12-week addresses open the dashboard (#535). */}
+                  <Route
+                    path="/week"
+                    element={
+                      <Navigate
+                        to={{ pathname: pages.overview, search: location.search }}
+                        replace
                       />
                     }
                   />
-                ))}
-                {/* The old Week and 12-week addresses open the dashboard (#535). */}
-                <Route
-                  path="/week"
-                  element={
-                    <Navigate to={{ pathname: pages.overview, search: location.search }} replace />
-                  }
-                />
-                <Route
-                  path="/12-weeks"
-                  element={
-                    <Navigate
-                      to={{
-                        pathname: pages.overview,
-                        search: withPeriod(location.search, '12weeks'),
-                      }}
-                      replace
-                    />
-                  }
-                />
-                {/* The old journal address keeps working (#504). */}
-                <Route
-                  path="/journal"
-                  element={
-                    <Navigate to={{ pathname: pages.journal, search: location.search }} replace />
-                  }
-                />
-                <Route path={pages.goals} element={null} />
-                <Route path={pages.machines} element={null} />
-                <Route path={pages.routines} element={null} />
-                <Route path={pages.backup} element={null} />
-                <Route path={pages.body} element={null} />
-                <Route path={pages.analysis} element={null} />
-                <Route path={pages.settings} element={null} />
-                <Route path={pages.level} element={null} />
-                <Route path="*" element={<Navigate to={pages.journal} replace />} />
-              </Routes>
-            </Suspense>
+                  <Route
+                    path="/12-weeks"
+                    element={
+                      <Navigate
+                        to={{
+                          pathname: pages.overview,
+                          search: withPeriod(location.search, '12weeks'),
+                        }}
+                        replace
+                      />
+                    }
+                  />
+                  {/* The old journal address keeps working (#504). */}
+                  <Route
+                    path="/journal"
+                    element={
+                      <Navigate to={{ pathname: pages.journal, search: location.search }} replace />
+                    }
+                  />
+                  <Route path="*" element={<Navigate to={pages.journal} replace />} />
+                </Routes>
+              </Suspense>
+            </PageChrome>
           </div>
         </div>
       </AppShell>

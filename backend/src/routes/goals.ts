@@ -3,18 +3,18 @@ import type { Pool } from 'pg';
 
 import { exerciseKeySql, goalSchema } from '../domain.js';
 import { parseId, sendError } from '../standard/http.js';
-import { seoulTodaySql } from './shared.js';
 
 // #364: numeric columns are cast to float8 so the JSON carries numbers, not strings.
 const goalColumns =
   'id, exercise, target_weight::float8 AS target_weight, target_reps, start_date, deadline';
 
-export function registerGoalRoutes(app: express.Express, pool: Pool) {
+export function registerGoalRoutes(app: express.Express, pool: Pool, today: () => string) {
   app.get('/api/goals', async (_req, res) =>
     res.json(
       (
         await pool.query(
-          `SELECT g.id, g.exercise, g.target_weight::float8 AS target_weight, g.target_reps, g.start_date, g.deadline, EXISTS(SELECT 1 FROM sets s JOIN workouts w ON w.id=s.workout_id WHERE s.completed AND ${exerciseKeySql('s.exercise')}=${exerciseKeySql('g.exercise')} AND s.weight>=g.target_weight AND s.reps>=g.target_reps AND w.date BETWEEN g.start_date AND LEAST(g.deadline,${seoulTodaySql})) achieved FROM goals g ORDER BY g.deadline,g.id DESC`,
+          `SELECT g.id, g.exercise, g.target_weight::float8 AS target_weight, g.target_reps, g.start_date, g.deadline, EXISTS(SELECT 1 FROM sets s JOIN workouts w ON w.id=s.workout_id WHERE s.completed AND ${exerciseKeySql('s.exercise')}=${exerciseKeySql('g.exercise')} AND s.weight>=g.target_weight AND s.reps>=g.target_reps AND w.date BETWEEN g.start_date AND LEAST(g.deadline,$1::date)) achieved FROM goals g ORDER BY g.deadline,g.id DESC`,
+          [today()],
         )
       ).rows,
     ),

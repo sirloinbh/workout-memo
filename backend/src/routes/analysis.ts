@@ -6,7 +6,6 @@ import { type AnalysisSet, analyze, bodyPartMappingSchema } from '../analysis.js
 import { allBodyParts, date, exerciseKeySql } from '../domain.js';
 import { recordBoard } from '../records.js';
 import { inTransaction } from '../transaction.js';
-import { seoulTodaySql } from './shared.js';
 
 const partOrder = `array_position(ARRAY[${allBodyParts.map((p) => `'${p}'`).join(',')}]::text[], body_part)`;
 
@@ -18,13 +17,13 @@ export const analysisQuery = z
     'Choose an analysis period of 371 days or less',
   );
 
-export function registerAnalysisRoutes(app: express.Express, pool: Pool) {
+export function registerAnalysisRoutes(app: express.Express, pool: Pool, todayDate: () => string) {
   // PRs, estimates and weekly body-part totals are recomputed from saved sets on
   // every read. Like goal judgment, sets dated after the Seoul service date are
   // excluded; unsaved browser drafts never reach the server.
   app.get('/api/analysis', async (req, res) => {
     const q = analysisQuery.parse(req.query);
-    const today: string = (await pool.query(`SELECT ${seoulTodaySql} AS today`)).rows[0].today;
+    const today = todayDate();
     // Only completed sets are performance (#31); planned sets never set a PR or volume.
     const sets = await pool.query(
       `SELECT s.id, w.date, s.exercise, ${exerciseKeySql('s.exercise')} exercise_key, s.weight, s.reps, (s.machine_id IS NOT NULL AND m.base_weight IS NULL) unknown_base FROM sets s JOIN workouts w ON w.id=s.workout_id LEFT JOIN machines m ON m.id=s.machine_id WHERE w.date <= $1 AND s.completed ORDER BY w.date, s.id`,
@@ -36,7 +35,7 @@ export function registerAnalysisRoutes(app: express.Express, pool: Pool) {
   // #484: the record board: per exercise the best estimated 1RM and the heaviest set over all saved history,
   // with the date each was first reached. Same rules as the PRs of /api/analysis (completed sets, up to today).
   app.get('/api/records', async (_req, res) => {
-    const today: string = (await pool.query(`SELECT ${seoulTodaySql} AS today`)).rows[0].today;
+    const today = todayDate();
     const sets = await pool.query(
       `SELECT s.id, w.date, s.exercise, ${exerciseKeySql('s.exercise')} exercise_key, s.weight, s.reps, (s.machine_id IS NOT NULL AND m.base_weight IS NULL) unknown_base FROM sets s JOIN workouts w ON w.id=s.workout_id LEFT JOIN machines m ON m.id=s.machine_id WHERE w.date <= $1 AND s.completed ORDER BY w.date, s.id`,
       [today],

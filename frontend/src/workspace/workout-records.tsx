@@ -1,6 +1,7 @@
 import { ArrowRight } from 'lucide-react';
 
 import { List, ListItem } from '../components/list';
+import { AlertBanner } from '../components/ui/alert-banner';
 import { Badge } from '../components/ui/badge';
 import { Button } from '../components/ui/button';
 import { Card, CardAction, CardHeader, CardTitle } from '../components/ui/card';
@@ -10,7 +11,7 @@ import { useConfirmDelete } from '../components/use-confirm-delete';
 import { monthNames } from '../date';
 import { plural } from '../lib/format';
 import { AddIcon, DayLogIcon, DeleteIcon, ICON_SIZE } from '../lib/icons';
-import { api, type WriteAction } from './api';
+import { api } from './api';
 import {
   cleanDate,
   dateLabel,
@@ -21,6 +22,7 @@ import {
   vol,
   type Workout,
 } from './model';
+import { useWrite } from './use-write';
 
 export type RecordsProps = {
   workouts: Workout[];
@@ -31,7 +33,6 @@ export type RecordsProps = {
   saving: boolean;
   newWorkout: () => void;
   setEditor: (value: Partial<Workout> | null) => void;
-  action: WriteAction;
 };
 
 /** The "Workout records" card; the dashboard adds a link to the journal. */
@@ -40,17 +41,19 @@ export function WorkoutRecords({
   loading,
   machines,
   recovery,
-  saving,
+  saving: busy,
   newWorkout,
   setEditor,
-  action,
   onAll,
 }: RecordsProps & { onAll?: () => void }) {
+  // #576: the card owns its delete; the workout lists refetch.
+  const write = useWrite();
+  const saving = busy || write.saving;
   // #381: one request per delete, asked in a dialog instead of the browser's confirm().
   const deleting = useConfirmDelete<{ id: number; title: string }>({
     title: () => 'Delete this workout journal and its sets?',
     description: 'The journal and all of its sets are deleted. This cannot be undone.',
-    onConfirm: (w) => action(() => api('/workouts/' + w.id, 'DELETE')),
+    onConfirm: (w) => write.run(() => api('/workouts/' + w.id, 'DELETE')),
   });
   return (
     <Card className="gap-0 py-0 shadow-none">
@@ -66,6 +69,7 @@ export function WorkoutRecords({
           </CardAction>
         )}
       </CardHeader>
+      {write.error && <AlertBanner className="mx-4 mb-4 md:mx-6">{write.error}</AlertBanner>}
       {loading ? (
         // #173: row placeholders while the list loads; the hidden line keeps the status.
         <div aria-busy="true" aria-label="Workout record list" className="px-6 py-6">

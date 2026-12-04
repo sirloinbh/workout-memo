@@ -45,9 +45,24 @@ export const changed = {
   machines: [['machines'], ['brands']],
 } as const satisfies Record<string, readonly (readonly string[])[]>;
 export type Changed = readonly (readonly string[])[];
-/** Runs a write inside the shared mutation: `done` runs after it, then only the `changes` lists refetch. */
-export type WriteAction = (
-  fn: () => Promise<unknown>,
-  done?: () => void,
-  changes?: Changed,
-) => Promise<void>;
+/**
+ * Everything a restore replaces: it can change any list, so it names every server-data key the app reads (#576).
+ * Add a new screen's query key here.
+ */
+export const restored: Changed = [
+  ['workouts'],
+  ['goals'],
+  ['machines'],
+  ['brands'],
+  ['official-machine-weights'],
+  ['exercise-names'],
+  ['exercise-body-parts'],
+  ['exercise-weight-steps'],
+  ['cardio-sessions'],
+  ['cardio-goals'],
+  ['analysis'],
+  ['body-measurements'],
+  ['records'],
+  ['routines'],
+  ['/api/level'],
+];

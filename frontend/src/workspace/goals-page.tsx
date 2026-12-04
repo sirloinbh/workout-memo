@@ -1,33 +1,58 @@
 import { Target } from 'lucide-react';
+import { useState } from 'react';
 
 import { CardioGoals } from '../cardio-goals';
+import { Modal } from '../components/modal';
+import { AlertBanner } from '../components/ui/alert-banner';
 import { Badge } from '../components/ui/badge';
 import { Button } from '../components/ui/button';
 import { Card, CardTitle } from '../components/ui/card';
 import { EmptyState } from '../components/ui/empty-state';
+import { PageHeader } from '../components/ui/page-header';
 import { useConfirmDelete } from '../components/use-confirm-delete';
-import { api, changed, type WriteAction } from './api';
+import { AddIcon } from '../lib/icons';
+import { api, changed } from './api';
+import { GoalForm } from './goal-form';
 import { cleanDate, type Goal, today } from './model';
+import { useWrite } from './use-write';
 
 /** Strength goals as cards, then the cardio goals, which load and save on their own (#116). */
 export function GoalsPage({
   goals,
-  saving,
-  action,
   to,
+  exerciseNames,
 }: {
   goals: Goal[];
-  saving: boolean;
-  action: WriteAction;
   to: string;
+  exerciseNames: readonly string[];
 }) {
+  // #576: the page owns its header, its editor and its writes; only the goal lists refetch.
+  const write = useWrite();
+  const saving = write.saving;
+  const [editing, setEditing] = useState(false);
   // #381: one request per delete, asked in a dialog instead of the browser's confirm().
   const deleting = useConfirmDelete<Goal>({
     title: () => 'Delete this goal?',
-    onConfirm: (g) => action(() => api('/goals/' + g.id, 'DELETE'), undefined, changed.goals),
+    onConfirm: (g) => write.run(() => api('/goals/' + g.id, 'DELETE'), undefined, changed.goals),
   });
   return (
     <>
+      <PageHeader
+        className="mb-6 md:mb-9"
+        title="My Goals"
+        actions={
+          <Button
+            // #533: icon only; the accessible name and tooltip carry the action's text.
+            size="icon"
+            aria-label="Add goal"
+            title="Add goal"
+            onClick={() => setEditing(true)}
+          >
+            <AddIcon aria-hidden />
+          </Button>
+        }
+      />
+      {write.error && <AlertBanner className="mb-5">{write.error}</AlertBanner>}
       {goals.length === 0 ? (
         <EmptyState icon={<Target />} title="Set a goal for your next workout" />
       ) : (
@@ -72,6 +97,22 @@ export function GoalsPage({
       {/* #116: cardio goals load and save on their own, below the strength goals. */}
       <CardioGoals deadline={to} />
       {deleting.dialog}
+      {editing && (
+        <Modal title="Progressive overload goals" close={() => setEditing(false)}>
+          <GoalForm
+            deadline={to}
+            saving={saving}
+            names={exerciseNames}
+            onSave={(goal) =>
+              void write.run(
+                () => api('/goals', 'POST', goal),
+                () => setEditing(false),
+                changed.goals,
+              )
+            }
+          />
+        </Modal>
+      )}
     </>
   );
 }

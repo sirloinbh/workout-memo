@@ -1,6 +1,9 @@
+import { useState } from 'react';
+
 import { fieldErrors, machineSchema } from '../../../shared/contract';
 import { fieldLabel, selectField, textareaField, touchText } from '../components/form-styles';
 import { Modal } from '../components/modal';
+import { AlertBanner } from '../components/ui/alert-banner';
 import { Button } from '../components/ui/button';
 import { Checkbox } from '../components/ui/checkbox';
 import { FieldError } from '../components/ui/field';
@@ -8,30 +11,27 @@ import { invalidProps } from '../components/ui/field-props';
 import { Input as CommonInput } from '../components/ui/input';
 import { Label } from '../components/ui/label';
 import { Spinner } from '../components/ui/spinner';
-import { api, changed, type WriteAction } from './api';
+import { api, changed } from './api';
 import { fieldHint, noteText } from './form-text';
 import { type Machine, officialLabel, type OfficialWeight } from './model';
+import { type useWrite } from './use-write';
 
 /** The dialog that adds or edits one machine and links it to an official reference. */
 export function MachineEditor({
   machineEditor,
   setMachineEditor,
-  issues,
-  setIssues,
   brands,
   officialWeights,
-  saving,
-  action,
+  write,
 }: {
   machineEditor: Partial<Machine>;
   setMachineEditor: (value: Partial<Machine> | null) => void;
-  issues: Record<string, string>;
-  setIssues: (issues: Record<string, string>) => void;
   brands: { id: number; name: string }[];
   officialWeights: OfficialWeight[] | null;
-  saving: boolean;
-  action: WriteAction;
+  write: ReturnType<typeof useWrite>;
 }) {
+  const saving = write.saving;
+  const [issues, setIssues] = useState<Record<string, string>>({});
   const invalid = (key: string) => invalidProps(key, issues[key]);
   const issue = (key: string) => <FieldError name={key}>{issues[key]}</FieldError>;
   return (
@@ -48,7 +48,7 @@ export function MachineEditor({
           const checked = machineSchema.safeParse(machineEditor);
           setIssues(checked.success ? {} : fieldErrors(checked.error));
           if (!checked.success) return;
-          void action(
+          void write.run(
             () =>
               api(
                 '/machines' + (machineEditor.id ? '/' + machineEditor.id : ''),
@@ -231,6 +231,7 @@ export function MachineEditor({
             completed)
           </Label>
         </div>
+        {write.error && <AlertBanner className="mb-3">{write.error}</AlertBanner>}
         <Button type="submit" className="w-full" disabled={saving}>
           {saving && <Spinner size="sm" aria-hidden />}
           Save machine

@@ -14,7 +14,7 @@ import { totalsOf } from './stats';
 
 // #115 PR ③: the journal's Cardio tab. CardioPanel loads the period and keeps its list; the
 // statistics reuse that list (no second request) and the personal records reload after every
-// save or delete through `refreshKey`.
+// save, delete or import through the cardio query key.
 export function CardioTab({
   from,
   to,
@@ -38,7 +38,6 @@ export function CardioTab({
     sessions: [],
     status: 'loading',
   });
-  const [refreshKey, setRefreshKey] = useState(0);
   return (
     <div className="flex flex-col gap-6">
       <CardioPanel
@@ -50,7 +49,6 @@ export function CardioTab({
         onPresetUsed={onPresetUsed}
         onSessionsChange={(sessions, status) => setList({ sessions, status })}
         onChanged={() => {
-          setRefreshKey((key) => key + 1);
           onChanged?.();
         }}
       />
@@ -62,7 +60,6 @@ export function CardioTab({
           from={from}
           to={to}
           sessions={list.sessions}
-          refreshKey={refreshKey}
           pending={list.status === 'loading'}
         />
       )}

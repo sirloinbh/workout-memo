@@ -1,5 +1,4 @@
 import { Trophy } from 'lucide-react';
-import { useCallback, useEffect, useRef, useState } from 'react';
 
 import { List, ListItem } from '../components/list';
 import { AlertBanner } from '../components/ui/alert-banner';
@@ -7,7 +6,7 @@ import { Button } from '../components/ui/button';
 import { Card, CardHeader, CardTitle } from '../components/ui/card';
 import { EmptyState } from '../components/ui/empty-state';
 import { SkeletonList } from '../components/ui/skeleton';
-import { type CardioRecord, type CardioRecords as Records, getCardioRecords } from './api';
+import { type CardioRecord, useCardioRecords } from './api';
 import {
   cardioKindLabels,
   formatDistance,
@@ -18,28 +17,12 @@ import {
   speedOf,
 } from './format';
 
-// #115: all-time personal records, loaded on their own because they do not depend on the
-// period. `refreshKey` lets the caller reload them after a session is saved or deleted.
-export function CardioRecords({ refreshKey = 0 }: { refreshKey?: number }) {
-  const [records, setRecords] = useState<Records | null>(null);
-  const [error, setError] = useState('');
-  const version = useRef(0);
-
-  const load = useCallback(async () => {
-    const current = ++version.current;
-    try {
-      const data = await getCardioRecords();
-      // Only the newest request may replace the records.
-      if (current !== version.current) return;
-      setRecords(data);
-      setError('');
-    } catch (e) {
-      if (current === version.current) setError((e as Error).message);
-    }
-  }, []);
-  useEffect(() => {
-    void load();
-  }, [load, refreshKey]);
+// #115: all-time personal records, loaded on their own because they do not depend on the period.
+// #575: they are a query under the cardio key, so a save, delete or import refreshes them.
+export function CardioRecords() {
+  const query = useCardioRecords();
+  const records = query.data ?? null;
+  const error = query.error?.message ?? '';
 
   const best = (title: string, range: string, record: CardioRecord | null) => (
     <ListItem key={title} className="flex-col items-start gap-1">
@@ -75,7 +58,12 @@ export function CardioRecords({ refreshKey = 0 }: { refreshKey?: number }) {
           <AlertBanner
             className="mb-5"
             action={
-              <Button type="button" variant="outline" size="sm" onClick={() => void load()}>
+              <Button
+                type="button"
+                variant="outline"
+                size="sm"
+                onClick={() => void query.refetch()}
+              >
                 Reconnect
               </Button>
             }

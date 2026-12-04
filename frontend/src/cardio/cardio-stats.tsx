@@ -63,15 +63,12 @@ export function CardioStats({
   from,
   to,
   sessions: given,
-  refreshKey,
   pending = false,
 }: {
   from: string;
   to: string;
-  // The sessions of from..to as CardioPanel loads them (listCardioSessions).
+  // The sessions of from..to as CardioPanel loads them (useCardioSessions).
   sessions: readonly CardioSession[];
-  // Passed to CardioRecords: change it after a save or delete to reload the records.
-  refreshKey?: number;
   // The period's list is still loading: show that instead of "no sessions". The component
   // stays mounted meanwhile, so the chosen metric and the loaded records are kept.
   pending?: boolean;
@@ -189,7 +186,7 @@ export function CardioStats({
           </div>
         )}
       </Card>
-      <CardioRecords refreshKey={refreshKey} />
+      <CardioRecords />
     </section>
   );
 }

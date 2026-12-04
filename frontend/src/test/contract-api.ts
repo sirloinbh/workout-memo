@@ -117,7 +117,7 @@ export function overrideResponder(value: unknown, status = 200) {
 }
 
 /** The first 2xx response of an operation: JSON from its example or schema, other media empty, else emptyBody or nothing. */
-function contractResponse(operation: Operation, { emptyBody }: ContractOptions) {
+export function contractResponse(operation: Operation, { emptyBody }: ContractOptions) {
   const [status, response] = successResponse(operation);
   const init = { status: Number(status) };
   const json = response.content?.['application/json'];

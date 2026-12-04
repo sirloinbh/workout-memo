@@ -1,5 +1,5 @@
 {
-  "centralSha": "477a2b3d00a0a6ec0ac4a1354cacae6aefc70dd1",
+  "centralSha": "8f07cd4ce3667fed3868b61786b10ee0d677be05",
   "profile": "app",
   "project": "workout-memo",
   "files": {
@@ -491,7 +491,7 @@
     },
     "deploy/report.sh": {
       "mode": "full",
-      "sha256": "af1f762d76a50186c5b2c7f74f55e31470fc1c174c2a39227da12fd5e5998284",
+      "sha256": "7a84ea587d2bdba94741fa9e5c8d0eebdec0d7531737209e315ebd38bbd70385",
       "source": "templates/deploy/deploy/report.sh.tmpl"
     },
     "deploy/report.timer": {
@@ -1535,7 +1535,7 @@
     },
     "knip.json": {
       "mode": "full",
-      "sha256": "6f40c126f9829f7b6b8a670e48a30492f6372a1835050c6c4e4edd87aa43d31d",
+      "sha256": "bf61575133a976b4f132d67851bb5dcb7dc724763a099ea8e3470ccafd3bd46e",
       "source": "templates/app/knip.json"
     },
     "LICENSE": {

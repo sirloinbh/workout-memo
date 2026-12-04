@@ -1,16 +1,22 @@
 import { keepPreviousData, useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import React, { useEffect, useRef, useState } from 'react';
 
-import { bodyParts, legacyBodyParts } from '../../shared/contract';
 import {
-  Table,
-  TableBody,
-  TableCaption,
-  TableCell,
-  TableHead,
-  TableHeader,
-  TableRow,
-} from './components/table/table';
+  analysisRange,
+  card,
+  cardContent,
+  cardHeader,
+  fmt,
+  hint,
+  legacyParts,
+  parts,
+  record,
+  request,
+  type Result,
+  summary,
+  value,
+} from './analysis-model';
+import { PartTable, Trend } from './analysis-parts';
 import { ToggleChips } from './components/toggle-chips';
 import { AlertBanner } from './components/ui/alert-banner';
 import { Badge } from './components/ui/badge';
@@ -22,7 +28,6 @@ import { SegmentedControl } from './components/ui/segmented-control';
 import { SkeletonCard } from './components/ui/skeleton';
 import { Spinner } from './components/ui/spinner';
 import { bodyPartLabel } from './labels';
-import { requestJson } from './lib/api';
 import { plural, serviceToday } from './lib/format';
 import { PreviousIcon } from './lib/icons';
 import { cn } from './lib/utils';
@@ -30,73 +35,6 @@ import { RecordBoard } from './record-board';
 
 // #102: the whole analysis page is on the common components: period controls from #224
 // (DateStepper, RangeSummary), the load error from #223 (AlertBanner), cards and PR rows.
-const card = 'mt-5 gap-0 py-0 shadow-none';
-const cardHeader = 'px-4 pt-5 md:px-6 md:pt-6';
-const cardContent = 'px-4 pt-2 pb-3 md:px-6 md:pb-4';
-const hint = 'rounded-md bg-muted p-3 text-meta text-muted-foreground';
-const value = '[overflow-wrap:anywhere]';
-// #88: 이두·삼두 replace 팔 for new choices; a saved 팔 is still listed so it can be cleared.
-const parts: string[] = [...bodyParts];
-const legacyParts: string[] = [...legacyBodyParts];
-type PersonalRecord = { value: number; weight: number; reps: number; date: string; ties: number };
-type Exercise = {
-  key: string;
-  exercise: string;
-  body_parts: string[];
-  set_count: number;
-  last_date: string;
-  unknown_base_sets: number;
-  bodyweight_sets: number;
-  prs: {
-    max_weight: PersonalRecord | null;
-    max_reps: PersonalRecord | null;
-    max_set_volume: PersonalRecord | null;
-    actual_1rm: PersonalRecord | null;
-    estimated_1rm: PersonalRecord | null;
-  };
-  trend: {
-    date: string;
-    max_weight: number | null;
-    max_reps: number;
-    max_set_volume: number | null;
-    estimated_1rm: number | null;
-  }[];
-};
-type Week = {
-  week_start: string;
-  week_end: string;
-  sets: number;
-  volume: number;
-  parts: { body_part: string; sets: number; volume: number }[];
-};
-type Result = { from: string; to: string; today: string; exercises: Exercise[]; weeks: Week[] };
-
-const fmt = (n: number) => new Intl.NumberFormat('en-US', { maximumFractionDigits: 2 }).format(n);
-const shift = (date: string, days: number) => {
-  const d = new Date(date + 'T12:00:00Z');
-  d.setUTCDate(d.getUTCDate() + days);
-  return d.toISOString().slice(0, 10);
-};
-// Monday-start weeks ending with the week that contains the anchor date.
-function analysisRange(anchor: string, weeks: number) {
-  const day = new Date(anchor + 'T12:00:00Z').getUTCDay();
-  const monday = shift(anchor, -((day + 6) % 7));
-  return { from: shift(monday, -7 * (weeks - 1)), to: shift(monday, 6) };
-}
-const request = <T,>(path: string, body?: unknown) =>
-  requestJson<T>('/api' + path, { method: body ? 'PUT' : 'GET', body });
-// #125: one line per exercise in the list: best weight, estimated 1RM and the last date.
-const summary = (x: Exercise) =>
-  [
-    x.prs.max_weight ? `Best ${fmt(x.prs.max_weight.value)}kg` : 'No weight recorded',
-    x.prs.estimated_1rm ? `Est. 1RM ${fmt(x.prs.estimated_1rm.value)}kg` : null,
-    x.last_date,
-  ]
-    .filter(Boolean)
-    .join(' · ');
-const record = (r: PersonalRecord | null, value: (r: PersonalRecord) => string, none: string) =>
-  r ? `${value(r)} · ${r.date}${r.ties > 1 ? ` · ${r.ties} tied` : ''}` : none;
-
 export function Analysis() {
   const [anchor, setAnchor] = useState(serviceToday());
   const [weeks, setWeeks] = useState(1);
@@ -454,59 +392,5 @@ export function Analysis() {
         </>
       )}
     </section>
-  );
-}
-function PartTable({ rows }: { rows: Week['parts'] }) {
-  return (
-    <Table label="Body part totals">
-      <TableCaption className="sr-only">Body part totals</TableCaption>
-      <TableHeader>
-        <TableRow>
-          <TableHead>Body part</TableHead>
-          <TableHead>Sets</TableHead>
-          <TableHead>Volume</TableHead>
-        </TableRow>
-      </TableHeader>
-      <TableBody>
-        {rows.map((p) => (
-          <TableRow className="text-muted-foreground" key={p.body_part}>
-            <TableCell>{bodyPartLabel(p.body_part)}</TableCell>
-            <TableCell>{plural(p.sets, 'set')}</TableCell>
-            <TableCell>{fmt(p.volume)}kg</TableCell>
-          </TableRow>
-        ))}
-      </TableBody>
-    </Table>
-  );
-}
-function Trend({ exercise }: { exercise: Exercise }) {
-  if (!exercise.trend.length)
-    return (
-      <p className="mt-3 text-body-sm text-muted-foreground">No records in the selected period</p>
-    );
-  const max = Math.max(1, ...exercise.trend.map((t) => t.max_weight ?? 0));
-  return (
-    <div
-      data-slot="trend"
-      className="mt-3 flex min-h-[100px] items-end gap-2 overflow-x-auto"
-      role="img"
-      aria-label={`${exercise.exercise} period trend: ${exercise.trend
-        .map(
-          (t) =>
-            `${t.date} best weight ${t.max_weight === null ? 'none' : fmt(t.max_weight) + 'kg'}, max reps ${t.max_reps}, est. 1RM ${t.estimated_1rm === null ? 'excluded' : fmt(t.estimated_1rm) + 'kg'}`,
-        )
-        .join('; ')}`}
-    >
-      {exercise.trend.map((t) => (
-        <div className="flex flex-col items-center text-meta text-muted-foreground" key={t.date}>
-          <div
-            className="w-4 rounded-t-sm bg-primary"
-            style={{ height: Math.max(t.max_weight ? 3 : 0, ((t.max_weight ?? 0) / max) * 80) }}
-            title={`${t.date}: ${fmt(t.max_weight ?? 0)}kg`}
-          />
-          <span>{t.date.slice(5)}</span>
-        </div>
-      ))}
-    </div>
   );
 }

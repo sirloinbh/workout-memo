@@ -265,9 +265,16 @@ function Workspace() {
     end: true,
   }));
   const periodControls = <PeriodControls range={range} />;
-  // Goals and Machines draw their own header but sit below the shared banners, like the other pages of this block.
-  const selfHeaded = page === 'goals' || page === 'machines';
-  const ownPage = ['routines', 'backup', 'body', 'analysis', 'settings', 'level'].includes(page);
+  const ownPage = [
+    'routines',
+    'backup',
+    'body',
+    'analysis',
+    'settings',
+    'level',
+    'goals',
+    'machines',
+  ].includes(page);
   const recordsProps: RecordsProps = {
     workouts,
     loading,
@@ -322,13 +329,27 @@ function Workspace() {
                     />
                   }
                 />
+                <Route
+                  path={pages.goals}
+                  element={<GoalsPage goals={goals} to={to} exerciseNames={exerciseNames} />}
+                />
+                <Route
+                  path={pages.machines}
+                  element={
+                    <MachinesPage
+                      machines={machines}
+                      brands={brands}
+                      officialWeights={officialWeights}
+                    />
+                  }
+                />
                 <Route path={pages.analysis} element={<Analysis />} />
                 <Route path={pages.settings} element={<Settings />} />
                 <Route path={pages.level} element={<LevelPage goal={levelGoal} />} />
                 <Route path="*" element={null} />
               </Routes>
             </Suspense>
-            {!ownPage && !selfHeaded && (
+            {!ownPage && (
               <PageHeader
                 className="mb-6 md:mb-9"
                 title={page === 'overview' ? 'Dashboard' : dateTitle(progress?.today ?? today())}
@@ -468,20 +489,8 @@ function Workspace() {
                     <Navigate to={{ pathname: pages.journal, search: location.search }} replace />
                   }
                 />
-                <Route
-                  path={pages.goals}
-                  element={<GoalsPage goals={goals} to={to} exerciseNames={exerciseNames} />}
-                />
-                <Route
-                  path={pages.machines}
-                  element={
-                    <MachinesPage
-                      machines={machines}
-                      brands={brands}
-                      officialWeights={officialWeights}
-                    />
-                  }
-                />
+                <Route path={pages.goals} element={null} />
+                <Route path={pages.machines} element={null} />
                 <Route path={pages.routines} element={null} />
                 <Route path={pages.backup} element={null} />
                 <Route path={pages.body} element={null} />

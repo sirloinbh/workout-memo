@@ -1,5 +1,5 @@
 {
-  "centralSha": "bd6d2ac6f5fc0eab426383bd7bb18c245f19d2b8",
+  "centralSha": "1ef99769184152e931fbef13040c1241ccc66dc7",
   "profile": "app",
   "project": "workout-memo",
   "files": {
@@ -155,7 +155,7 @@
     },
     ".github/workflows/ci.yml": {
       "mode": "full",
-      "sha256": "c1b7b5ce50a455db7da18faf7c476fe5a30417253e6cbc631ed1152240138fd6",
+      "sha256": "28d8ad3475d0f77386a9164dabaa07af91b43598224a3abc7af0b7776245e679",
       "source": ".github/workflows/reusable-app-ci.yml"
     },
     ".gitignore": {

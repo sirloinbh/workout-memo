@@ -1,5 +1,6 @@
+import { useQueryClient } from '@tanstack/react-query';
 import { Activity } from 'lucide-react';
-import { useCallback, useEffect, useRef, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 
 import { AlertBanner } from '../components/ui/alert-banner';
 import { Badge } from '../components/ui/badge';
@@ -13,11 +14,14 @@ import { RequestError } from '../lib/api';
 import { serviceToday } from '../lib/format';
 import { AddIcon, UploadIcon } from '../lib/icons';
 import type { CardioPreset } from '../routine-cardio';
-import { type CardioSession, deleteCardioSession, listCardioSessions } from './api';
+import { cardioKey, type CardioSession, useCardioSessions, useDeleteCardioSession } from './api';
 import { CardioForm, type LinkableWorkout } from './cardio-form';
 import { CardioImport } from './cardio-import';
 import { CardioList } from './cardio-list';
 import { sessionLabel } from './format';
+
+// A stable empty list, so `query.data ?? noSessions` does not change identity on every render.
+const noSessions: CardioSession[] = [];
 
 // The state of the list a caller receives through onSessionsChange.
 export type CardioListStatus = 'loading' | 'error' | 'ready';
@@ -52,11 +56,17 @@ export function CardioPanel({
   preset?: CardioPreset | null;
   onPresetUsed?: () => void;
 }) {
-  const [sessions, setSessions] = useState<CardioSession[]>([]);
-  const [loading, setLoading] = useState(true);
-  // A failed load (with "Reconnect") and a failed delete are shown apart: a reload clears only
-  // the first, so a delete failure stays until the next action.
-  const [error, setError] = useState('');
+  const queryClient = useQueryClient();
+  // #575: the period's sessions come from a query keyed by the range, so a new period starts empty
+  // and an old answer can never replace the selected one.
+  const query = useCardioSessions(from, to);
+  const sessions = query.data ?? noSessions;
+  const loading = query.isPending;
+  // A failed load (with "Reconnect") and a failed delete are shown apart: a delete failure
+  // stays until the next action.
+  const error = query.error?.message ?? '';
+  const refresh = () => queryClient.invalidateQueries({ queryKey: cardioKey });
+  const deleteSession = useDeleteCardioSession();
   const [actionError, setActionError] = useState('');
   const [status, setStatus] = useState('');
   const [busy, setBusy] = useState(false);
@@ -86,7 +96,6 @@ export function CardioPanel({
     setImporting(false);
     importButton.current?.focus();
   };
-  const version = useRef(0);
   // The latest callback, so a caller passing a new function on each render adds no calls.
   const report = useRef(onSessionsChange);
   useEffect(() => {
@@ -101,62 +110,28 @@ export function CardioPanel({
       : 'ready';
   useEffect(() => report.current?.(sessions, listStatus), [sessions, listStatus]);
 
-  // `fresh`: a first load or a new period. It shows the loading line and drops the old rows so
-  // they never sit under the new period. A reload after saving or deleting keeps the list (and
-  // the focused row) on screen until the answer replaces it.
-  const load = useCallback(
-    async (fresh = false) => {
-      const current = ++version.current;
-      if (fresh) {
-        setLoading(true);
-        setSessions([]);
-      }
-      try {
-        const data = await listCardioSessions(from, to);
-        // Only the newest request may replace the list.
-        if (current !== version.current) return;
-        setSessions(data);
-        setError('');
-      } catch (e) {
-        if (current !== version.current) return;
-        // A failed reload after saving or deleting keeps the rows (and focus) under the error;
-        // a failed first load or period change has no rows of its own to show.
-        if (fresh) setSessions([]);
-        setError((e as Error).message);
-      } finally {
-        if (current === version.current) setLoading(false);
-      }
-    },
-    [from, to],
-  );
-  useEffect(() => {
-    void load(true);
-  }, [load]);
-
   async function remove(session: CardioSession) {
     if (busy) return;
     setBusy(true);
     setStatus('');
     setActionError('');
-    let reload = true;
     try {
-      await deleteCardioSession(session.id);
+      await deleteSession.mutateAsync(session.id);
       setStatus('Cardio record deleted');
       onChanged?.();
     } catch (e) {
-      // Already deleted elsewhere: the reload below shows the list without it. Any other
-      // failure leaves the row in place (it may still exist) and needs no reload.
+      // Already deleted elsewhere: the list is refreshed without it. Any other failure leaves
+      // the row in place (it may still exist).
       if (e instanceof RequestError && e.status === 404) {
         setStatus('This record was already deleted');
         onChanged?.();
+        await refresh();
       } else {
         setActionError((e as Error).message);
-        reload = false;
       }
     } finally {
       setBusy(false);
     }
-    if (reload) await load();
   }
 
   const deleting = useConfirmDelete<CardioSession>({
@@ -173,7 +148,7 @@ export function CardioPanel({
         <AlertBanner
           className="mb-5"
           action={
-            <Button type="button" variant="outline" size="sm" onClick={() => void load(true)}>
+            <Button type="button" variant="outline" size="sm" onClick={() => void query.refetch()}>
               Reconnect
             </Button>
           }
@@ -263,11 +238,11 @@ export function CardioPanel({
             closeImport();
             setStatus(`Imported ${count} cardio ${count === 1 ? 'record' : 'records'}`);
             onChanged?.();
-            void load();
+            void refresh();
           }}
           savedSome={() => {
             onChanged?.();
-            void load();
+            void refresh();
           }}
         />
       )}
@@ -285,7 +260,7 @@ export function CardioPanel({
             closeForm();
             setStatus('Cardio record saved');
             onChanged?.();
-            void load();
+            void refresh();
           }}
         />
       )}

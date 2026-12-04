@@ -1,10 +1,11 @@
-import { fireEvent, render, screen, waitFor, within } from '@testing-library/react';
+import { fireEvent, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { expect, test, vi } from 'vitest';
 
 import { type ApiRequest, deferred, fixClock, json, mockApi } from '../test/api';
 import { cancelDelete, confirmDelete } from '../test/confirm';
 import { findLive, getLive, queryLive } from '../test/live';
+import { renderWithQuery } from '../test/query';
 import type { CardioSession } from './api';
 import { CardioPanel } from './cardio-panel';
 
@@ -81,7 +82,7 @@ function mount(respond?: (request: ApiRequest) => unknown) {
     if (request.method === 'PUT') return { ...base, id: 1, ...(request.body as object) };
     return { ok: true };
   });
-  render(<CardioPanel from="2026-11-02" to={today} today={today} workouts={workouts} />);
+  renderWithQuery(<CardioPanel from="2026-11-02" to={today} today={today} workouts={workouts} />);
   return api;
 }
 
@@ -545,7 +546,7 @@ test('a new period clears the old rows and ignores a late answer for the old per
   const { requests } = mockApi((request) =>
     request.url.searchParams.get('from') === '2026-10-26' ? old.promise : fresh.promise,
   );
-  const { rerender } = render(
+  const { rerender } = renderWithQuery(
     <CardioPanel from="2026-10-26" to="2026-11-01" today={today} workouts={workouts} />,
   );
   expect(screen.getByText('Loading records…')).toBeInTheDocument();
@@ -575,7 +576,7 @@ test('without a pinned today the form uses the Seoul date, not the device date',
   fixClock();
   mockApi(() => []);
   const user = userEvent.setup();
-  render(<CardioPanel from="2026-10-13" to="2026-10-19" workouts={[]} />);
+  renderWithQuery(<CardioPanel from="2026-10-13" to="2026-10-19" workouts={[]} />);
   await screen.findByRole('heading', { name: 'No cardio records in the selected period' });
   await user.click(screen.getByRole('button', { name: 'Add cardio record' }));
   const date = within(dialog()).getByLabelText('Date');
@@ -630,7 +631,7 @@ test('a routine preset opens a new record filled in for today and saves like any
     request.method === 'POST' ? json({ ...base, id: 9, ...(request.body as object) }, 201) : [],
   );
   // A past period: a plain new record would start on its last day, a preset starts today.
-  render(
+  renderWithQuery(
     <CardioPanel
       from="2026-10-26"
       to="2026-11-01"

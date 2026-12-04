@@ -1,9 +1,10 @@
-import { render, screen, waitFor, within } from '@testing-library/react';
+import { screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { expect, test } from 'vitest';
 
 import { deferred, json, mockApi } from '../test/api';
 import { findLive, queryLive } from '../test/live';
+import { renderWithQuery } from '../test/query';
 import type { CardioRecords as Records, CardioSession } from './api';
 import { CardioRecords } from './cardio-records';
 import { CardioStats, Trend } from './cardio-stats';
@@ -42,7 +43,7 @@ const noRecords: Records = { longest: [], best5k: null, best10k: null };
 
 function renderStats(list = sessions, records: Records | Response = noRecords) {
   const api = mockApi(() => records);
-  render(<CardioStats from="2026-11-02" to="2026-11-15" sessions={list} />);
+  renderWithQuery(<CardioStats from="2026-11-02" to="2026-11-15" sessions={list} />);
   return api;
 }
 const chart = (name: RegExp) =>
@@ -143,7 +144,7 @@ test('records: loaded from the records endpoint, swim distance in m, missing bes
     best5k: { id: 3, date: '2026-11-02', distance_km: 5.02, duration_sec: 1470 },
     best10k: null,
   }));
-  render(<CardioRecords />);
+  renderWithQuery(<CardioRecords />);
   const list = await screen.findByRole('list', { name: 'Personal records' });
   expect(api.requests.map((r) => r.path)).toEqual(['/api/cardio-sessions/records']);
   const items = within(list).getAllByRole('listitem');
@@ -158,7 +159,7 @@ test('records: loaded from the records endpoint, swim distance in m, missing bes
 test('records: a failed load shows an alert with Reconnect and retries', async () => {
   let fail = true;
   mockApi(() => (fail ? json({ error: 'Cannot connect to the server' }, 500) : noRecords));
-  render(<CardioRecords />);
+  renderWithQuery(<CardioRecords />);
   expect(await findLive('alert')).toHaveTextContent('Cannot connect to the server');
   fail = false;
   await userEvent.click(screen.getByRole('button', { name: 'Reconnect' }));
@@ -180,7 +181,7 @@ test('sessions outside the period never count, in totals or per kind', () => {
 test('a new period starts again from its default unit; a chosen unit holds within a period', async () => {
   const user = userEvent.setup();
   mockApi(() => noRecords);
-  const { rerender } = render(
+  const { rerender } = renderWithQuery(
     <CardioStats from="2026-11-02" to="2026-11-15" sessions={sessions} />,
   );
   expect(chart(/^Total weekly distance/)).toBeInTheDocument();
@@ -201,7 +202,7 @@ test('a new period starts again from its default unit; a chosen unit holds withi
 test('stats and records show placeholders while they first load', async () => {
   const records = deferred<Records>();
   mockApi(() => records.promise);
-  const { rerender } = render(
+  const { rerender } = renderWithQuery(
     <CardioStats from="2026-11-02" to="2026-11-15" sessions={[]} pending />,
   );
   const stats = screen.getByRole('generic', { name: 'Cardio stats', busy: true });
@@ -218,7 +219,7 @@ test('stats and records show placeholders while they first load', async () => {
 
 // #386: no data never becomes -Infinity heights or a label with nothing after the title.
 test('a trend with no buckets says there are no records instead of drawing a chart', () => {
-  render(
+  renderWithQuery(
     <Trend title="Distance per week" buckets={[]} unit="week" metric="distance" kind={null} />,
   );
   expect(screen.getByText('No records in this period')).toBeInTheDocument();

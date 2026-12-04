@@ -1,4 +1,3 @@
-import { useQueryClient } from '@tanstack/react-query';
 import type React from 'react';
 
 import { CardioTab } from '../cardio/cardio-tab';
@@ -35,7 +34,6 @@ export function JournalPage({
   setCardioPreset: (preset: CardioPreset | null) => void;
   clearCardioPreset: () => void;
 }) {
-  const queryClient = useQueryClient();
   const { workouts, recovery, saving } = recordsProps;
   const {
     progress,
@@ -67,7 +65,6 @@ export function JournalPage({
               date: cleanDate(w.date),
               title: w.title,
             }))}
-            onChanged={() => void queryClient.invalidateQueries({ queryKey: ['cardio-sessions'] })}
             preset={cardioPreset}
             onPresetUsed={clearCardioPreset}
           />

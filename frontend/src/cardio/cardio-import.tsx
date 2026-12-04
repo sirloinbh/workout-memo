@@ -1,3 +1,4 @@
+import { useQueryClient } from '@tanstack/react-query';
 import { useEffect, useMemo, useRef, useState } from 'react';
 
 import { type CardioKind, cardioKinds } from '../../../shared/contract';
@@ -26,8 +27,8 @@ import {
   type CardioBody,
   CardioImportError,
   type CardioSession,
+  fetchCardioSessions,
   importCardioSessions,
-  listCardioSessions,
 } from './api';
 import { CardioForm, type LinkableWorkout } from './cardio-form';
 import { cardioKindLabels, formatDistance, formatDuration } from './format';
@@ -132,6 +133,7 @@ export function CardioImport({
   const [busy, setBusy] = useState(false);
   const [editing, setEditing] = useState<number | null>(null);
   // Bumped after a refused save, so the stored sessions are read again.
+  const queryClient = useQueryClient();
   const [reload, setReload] = useState(0);
   const fileInput = useRef<HTMLInputElement>(null);
   const [page, setPage] = useState(0);
@@ -158,7 +160,7 @@ export function CardioImport({
     if (!range || loaded.current === key) return;
     loaded.current = key;
     let current = true;
-    listCardioSessions(range.from, range.to).then(
+    fetchCardioSessions(queryClient, range.from, range.to).then(
       (sessions) => {
         if (!current) return;
         setExisting(sessions);
@@ -220,7 +222,7 @@ export function CardioImport({
     let stored: CardioSession[] = [];
     if (span)
       try {
-        stored = await listCardioSessions(span.from, span.to);
+        stored = await fetchCardioSessions(queryClient, span.from, span.to);
         loaded.current = `${span.from}~${span.to}#${reload}`;
       } catch {
         setError(

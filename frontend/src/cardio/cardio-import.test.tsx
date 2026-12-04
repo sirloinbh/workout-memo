@@ -5,12 +5,13 @@ import {
   Profile,
   type SessionMesg,
 } from '@garmin/fitsdk';
-import { render, screen, waitFor, within } from '@testing-library/react';
+import { screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { strToU8, zipSync } from 'fflate';
 import { expect, test } from 'vitest';
 
 import { type ApiRequest, json, mockApi } from '../test/api';
+import { renderWithQuery } from '../test/query';
 import type { CardioSession } from './api';
 import { CardioPanel } from './cardio-panel';
 import broken from './fixtures/broken.tcx?raw';
@@ -53,7 +54,7 @@ function setup(existing: CardioSession[], answer?: (request: ApiRequest) => unkn
     // The panel's period (from 11-01) is empty; the import's duplicate range gets `existing`.
     return request.url.searchParams.get('to') === '2026-11-08' ? [] : existing;
   });
-  render(<CardioPanel from="2026-11-01" to="2026-11-08" today={today} workouts={[]} />);
+  renderWithQuery(<CardioPanel from="2026-11-01" to="2026-11-08" today={today} workouts={[]} />);
   return api;
 }
 async function choose(user: ReturnType<typeof userEvent.setup>) {
@@ -150,7 +151,7 @@ test('edits a row in the form without saving it, then saves the edited values', 
 test('of two files with the same id, either can be chosen, but not both', async () => {
   const user = userEvent.setup();
   mockApi(() => []);
-  render(<CardioPanel from="2026-11-01" to="2026-11-08" today={today} workouts={[]} />);
+  renderWithQuery(<CardioPanel from="2026-11-01" to="2026-11-08" today={today} workouts={[]} />);
   await user.click(await screen.findByRole('button', { name: 'Import file' }));
   const card = screen.getByRole('region', { name: 'Import activity file' });
   // The card opens on its file chooser.
@@ -186,7 +187,7 @@ test('of two files with the same id, either can be chosen, but not both', async 
 test('fixing an earlier twin does not take over the row the user chose', async () => {
   const user = userEvent.setup();
   mockApi(() => []);
-  render(<CardioPanel from="2026-11-01" to="2026-11-08" today={today} workouts={[]} />);
+  renderWithQuery(<CardioPanel from="2026-11-01" to="2026-11-08" today={today} workouts={[]} />);
   await user.click(await screen.findByRole('button', { name: 'Import file' }));
   const card = screen.getByRole('region', { name: 'Import activity file' });
   // A GPX of the same run with one point: no duration, so the row is invalid at first.
@@ -232,7 +233,7 @@ test('a 409 reads the stored sessions again, so the row turns into "already impo
     if (request.url.searchParams.get('to') === '2026-11-08' || !savedElsewhere) return [];
     return [stored({ source: 'file', external_id: '2026-11-01T22:10:05Z', start_time: '07:10' })];
   });
-  render(<CardioPanel from="2026-11-01" to="2026-11-08" today={today} workouts={[]} />);
+  renderWithQuery(<CardioPanel from="2026-11-01" to="2026-11-08" today={today} workouts={[]} />);
   const card = await choose(user);
   savedElsewhere = true;
   await user.click(within(card).getByRole('button', { name: 'Save 2 selected' }));

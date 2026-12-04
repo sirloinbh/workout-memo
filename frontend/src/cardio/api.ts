@@ -1,7 +1,9 @@
+import type { QueryClient } from '@tanstack/react-query';
 import type { z } from 'zod/v4';
 
 import type { cardioSessionSchema } from '../../../shared/contract';
 import { RequestError, requestJson } from '../lib/api';
+import { useApiMutation, useApiQuery } from '../lib/query';
 
 // #115: a stored session as GET answers it (backend/src/routes/cardio.ts). Pace and speed are
 // computed by the server and null without a distance; start_time is HH:MM.
@@ -14,8 +16,35 @@ export type CardioBody = z.output<typeof cardioSessionSchema>;
 
 const base = '/api/cardio-sessions';
 
-export const listCardioSessions = (from: string, to: string) =>
-  requestJson<CardioSession[]>(`${base}?from=${from}&to=${to}`);
+// #575: every cardio read lives under this key, so one invalidation after a save, delete or import
+// refreshes the list, the records and the dashboard summary.
+export const cardioKey = ['cardio-sessions'] as const;
+export const cardioListKey = (from: string, to: string) =>
+  [...cardioKey, 'list', from, to] as const;
+
+export const listCardioSessions = (from: string, to: string, signal?: AbortSignal) =>
+  requestJson<CardioSession[]>(`${base}?from=${from}&to=${to}`, { signal });
+
+/**
+ * The stored sessions of from..to read through the same cache entry the list uses (the import's duplicate check).
+ * Always asks the server, because a refused save may have changed what is stored; the answer fills the cache.
+ */
+export const fetchCardioSessions = (client: QueryClient, from: string, to: string) =>
+  client.fetchQuery({
+    queryKey: cardioListKey(from, to),
+    queryFn: ({ signal }) => listCardioSessions(from, to, signal),
+    staleTime: 0,
+  });
+
+/** The sessions of from..to, cached by range. A new range starts empty (loading), never showing the old rows. */
+export const useCardioSessions = (from: string, to: string) =>
+  useApiQuery<CardioSession[]>(cardioListKey(from, to), `${base}?from=${from}&to=${to}`);
+
+/** A delete that refreshes only the cardio keys. */
+export const useDeleteCardioSession = () =>
+  useApiMutation<{ ok: true }, number>((id) => ({ path: `${base}/${id}`, method: 'DELETE' }), {
+    invalidate: [cardioKey],
+  });
 
 // PUT replaces the whole record, so the body must carry every field (source and external_id
 // included) or the server resets them to their defaults.
@@ -25,9 +54,6 @@ export const saveCardioSession = (body: CardioBody, id?: number) =>
     body,
   });
 
-export const deleteCardioSession = (id: number) =>
-  requestJson<{ ok: true }>(`${base}/${id}`, { method: 'DELETE' });
-
 // #115: all-time personal records (GET /api/cardio-sessions/records). The 5 km and 10 km bests
 // count only running sessions within ±2% of the distance; null when there is none.
 export type CardioRecord = { id: number; date: string; distance_km: number; duration_sec: number };
@@ -36,7 +62,8 @@ export type CardioRecords = {
   best5k: CardioRecord | null;
   best10k: CardioRecord | null;
 };
-export const getCardioRecords = () => requestJson<CardioRecords>(`${base}/records`);
+export const useCardioRecords = () =>
+  useApiQuery<CardioRecords>([...cardioKey, 'records'], `${base}/records`);
 
 // #119: activities read from files, saved together (POST /api/cardio-sessions/import). Every row
 // is saved or none. A refusal carries each refused row's reason by its index; the central

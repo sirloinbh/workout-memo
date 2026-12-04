@@ -92,8 +92,8 @@ jobs:
       - name: Bundle budget (entry chunk and total JavaScript, #1342)
         # npm run check has built frontend/dist. The sizes go to the job summary; a size over its budget fails the job.
         env:
-          ENTRY_BUDGET_KB: 0
-          TOTAL_BUDGET_KB: 0
+          ENTRY_BUDGET_KB: 249
+          TOTAL_BUDGET_KB: 507
         run: node .standards/bundle-budget.mjs --dist frontend/dist --entry-kb "$ENTRY_BUDGET_KB" --total-kb "$TOTAL_BUDGET_KB"
       - name: Test coverage (numbers in the job summary; fails below coverage-floor, #1338)
         # The backend runs its tests once more with node's built-in coverage. The frontend is measured only when the app has

@@ -3,6 +3,15 @@ import { useState } from 'react';
 
 import type { CardioKind } from '../../../shared/contract';
 import { ChartDot } from '../chart-dot';
+import {
+  Table,
+  TableBody,
+  TableCaption,
+  TableCell,
+  TableHead,
+  TableHeader,
+  TableRow,
+} from '../components/table/table';
 import { Card, CardDescription, CardHeader, CardTitle } from '../components/ui/card';
 import { EmptyState } from '../components/ui/empty-state';
 import { SegmentedControl, type SegmentOption } from '../components/ui/segmented-control';
@@ -270,37 +279,36 @@ function KindTable({
   sessions: readonly CardioSession[];
   kinds: CardioKind[];
 }) {
-  const cell = '[&>*]:border-b [&>*]:py-2 [&>*]:pr-3 [&>*:last-child]:pr-0';
   return (
-    <div className="overflow-x-auto">
-      <table className="w-full text-left text-body-sm tabular-nums">
-        <caption className="mb-2 text-left text-body-sm font-semibold">Totals by type</caption>
-        <thead>
-          <tr className={`${cell} text-meta text-muted-foreground`}>
-            <th scope="col">Type</th>
-            <th scope="col">Sessions</th>
-            <th scope="col">Time</th>
-            <th scope="col">Distance</th>
-          </tr>
-        </thead>
-        <tbody>
+    <div>
+      <Table label="Totals by type">
+        <TableCaption>Totals by type</TableCaption>
+        <TableHeader>
+          <TableRow>
+            <TableHead scope="col">Type</TableHead>
+            <TableHead scope="col">Sessions</TableHead>
+            <TableHead scope="col">Time</TableHead>
+            <TableHead scope="col">Distance</TableHead>
+          </TableRow>
+        </TableHeader>
+        <TableBody>
           {kinds.map((kind) => {
             const own = sessions.filter((s) => s.kind === kind);
             const t = totalsOf(own);
             const measured = own.some((s) => s.distance_km !== null);
             return (
-              <tr key={kind} className={cell}>
-                <th scope="row" className="font-medium">
-                  {cardioKindLabels[kind]}
-                </th>
-                <td>{plural(t.count, 'session')}</td>
-                <td>{formatDuration(t.duration_sec)}</td>
-                <td>{measured ? distanceText(kind, t.distance_km) : 'No distance'}</td>
-              </tr>
+              <TableRow key={kind}>
+                <TableHead scope="row">{cardioKindLabels[kind]}</TableHead>
+                <TableCell>{plural(t.count, 'session')}</TableCell>
+                <TableCell>{formatDuration(t.duration_sec)}</TableCell>
+                <TableCell>
+                  {measured ? distanceText(kind, t.distance_km) : 'No distance'}
+                </TableCell>
+              </TableRow>
             );
           })}
-        </tbody>
-      </table>
+        </TableBody>
+      </Table>
     </div>
   );
 }

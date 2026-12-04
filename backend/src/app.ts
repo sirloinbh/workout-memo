@@ -58,7 +58,7 @@ export function createApp(
   if (options.auth) app.use('/api', options.auth);
   app.get('/api/me', meHandler);
   // Backup routes parse their own 10MB body, so they register before the 256kb parser.
-  registerBackupRoutes(app, pool);
+  registerBackupRoutes(app, pool, today);
   // #119: up to 200 imported cardio sessions; its own 2MB body limit.
   registerCardioImportRoute(app, pool, today);
   app.use(express.json({ limit: '256kb' }));
@@ -67,9 +67,9 @@ export function createApp(
   registerMachineRoutes(app, pool);
   registerWorkoutRoutes(app, pool);
   registerBodyMeasurementRoutes(app, pool);
-  registerGoalRoutes(app, pool);
-  registerAnalysisRoutes(app, pool);
-  registerWeightStepRoutes(app, pool);
+  registerGoalRoutes(app, pool, today);
+  registerAnalysisRoutes(app, pool, today);
+  registerWeightStepRoutes(app, pool, today);
   registerExerciseNameRoutes(app, pool);
   registerCardioRoutes(app, pool, today);
   registerCardioGoalRoutes(app, pool, today);

@@ -4,7 +4,6 @@ import type { Pool } from 'pg';
 import { sendError } from '../standard/http.js';
 
 export type Db = Pick<Pool, 'query'>;
-export const seoulTodaySql = "(CURRENT_TIMESTAMP AT TIME ZONE 'Asia/Seoul')::date";
 
 // The app's own error messages (#172). Everything else goes on to the central errorHandler in
 // standard/http.ts, which keeps the one `{ error }` shape for every app.

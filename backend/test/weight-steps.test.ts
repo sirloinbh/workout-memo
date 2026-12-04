@@ -63,7 +63,7 @@ test(
         ['2000-03-01', [set(120, 5)]],
         // Bodyweight sets (0 kg) and future workouts are never the base (#365).
         ['2000-03-02', [set(100, 8), set(102.5, 6), set(150, 1, false), set(0, 20)]],
-        ['2097-03-02', [set(200, 3)]],
+        ['2097-03-05', [set(200, 3)]],
       ] as const)
         assert.equal((await call('/workouts', 'POST', { date, title: prefix, sets })).status, 201);
       let s = await suggest();

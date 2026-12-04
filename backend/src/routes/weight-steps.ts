@@ -3,7 +3,6 @@ import type { Pool } from 'pg';
 import { z } from 'zod/v4';
 
 import { defaultWeightStep, exerciseKeySql, limitLength, weightStepSchema } from '../domain.js';
-import { seoulTodaySql } from './shared.js';
 
 export const goalSuggestionQuery = z
   .object({ exercise: limitLength(z.string().trim(), { min: 1, max: 120 }) })
@@ -12,7 +11,7 @@ const round = (value: number) => Math.round(value * 100) / 100;
 
 // #86: progressive overload increments per exercise (default 5 kg) and the next goal
 // suggested from them. Exercise identity is the normalized name shared with goals.
-export function registerWeightStepRoutes(app: express.Express, pool: Pool) {
+export function registerWeightStepRoutes(app: express.Express, pool: Pool, today: () => string) {
   app.get('/api/exercise-weight-steps', async (_req, res) => {
     const result = await pool.query(
       'SELECT exercise, weight_step::float8 weight_step FROM exercise_weight_steps ORDER BY exercise',
@@ -65,9 +64,9 @@ export function registerWeightStepRoutes(app: express.Express, pool: Pool) {
       : (
           await pool.query(
             `SELECT s.weight::float8 weight, s.reps, w.date FROM sets s JOIN workouts w ON w.id=s.workout_id
-             WHERE s.completed AND s.weight>0 AND w.date<=${seoulTodaySql} AND ${exerciseKeySql('s.exercise')}=$1
+             WHERE s.completed AND s.weight>0 AND w.date<=$2 AND ${exerciseKeySql('s.exercise')}=$1
              ORDER BY w.date DESC, w.id DESC, s.weight DESC, s.reps DESC LIMIT 1`,
-            [key],
+            [key, today()],
           )
         ).rows[0];
     const base = goal

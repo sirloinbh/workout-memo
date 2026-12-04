@@ -25,8 +25,6 @@ const replaceConfirmation = 'Replace all';
 const snapshot = <T>(pool: Pool, read: (client: PoolClient) => Promise<T>) =>
   inTransaction(pool, read, { setup: 'SET TRANSACTION ISOLATION LEVEL REPEATABLE READ READ ONLY' });
 
-const seoulToday = () =>
-  new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Seoul' }).format(new Date());
 export const exportQuery = z
   .object({ from: date.optional(), to: date.optional() })
   .refine((v) => !v.from || !v.to || v.from <= v.to, 'The end date must be after the start date');
@@ -38,7 +36,7 @@ export const restoreRequest = z.object({
 });
 
 // Registered before the app-wide 256kb JSON parser so a backup may be up to 10MB.
-export function registerBackupRoutes(app: express.Express, pool: Pool) {
+export function registerBackupRoutes(app: express.Express, pool: Pool, today: () => string) {
   app.get('/api/export/workouts.csv', async (req, res) => {
     const q = exportQuery.parse(req.query);
     const rows = await snapshot(
@@ -80,7 +78,7 @@ export function registerBackupRoutes(app: express.Express, pool: Pool) {
       }),
     ]);
     res
-      .attachment(`workout-memo-workouts-${seoulToday()}.csv`)
+      .attachment(`workout-memo-workouts-${today()}.csv`)
       .type('text/csv; charset=utf-8')
       .send(csv);
   });
@@ -127,10 +125,7 @@ export function registerBackupRoutes(app: express.Express, pool: Pool) {
         r.memo,
       ]),
     ]);
-    res
-      .attachment(`workout-memo-cardio-${seoulToday()}.csv`)
-      .type('text/csv; charset=utf-8')
-      .send(csv);
+    res.attachment(`workout-memo-cardio-${today()}.csv`).type('text/csv; charset=utf-8').send(csv);
   });
 
   app.get('/api/backup', async (_req, res) => {
@@ -189,7 +184,7 @@ export function registerBackupRoutes(app: express.Express, pool: Pool) {
         level: await exportLevel(client),
       },
     }));
-    res.attachment(`workout-memo-backup-${seoulToday()}.json`).json(backup);
+    res.attachment(`workout-memo-backup-${today()}.json`).json(backup);
   });
 
   const json = express.json({ limit: backupMaxBytes + 64 * 1024 });

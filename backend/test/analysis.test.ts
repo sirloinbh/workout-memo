@@ -229,8 +229,8 @@ test('recomputes from the current rows after an edit or delete', () => {
   assert.equal(afterDelete.weeks[0].sets, 0);
 });
 
-async function withServer(pool: Pool, run: (base: string) => Promise<void>) {
-  const server = await listenApp(createApp(pool));
+async function withServer(pool: Pool, run: (base: string) => Promise<void>, today?: () => string) {
+  const server = await listenApp(createApp(pool, { today }));
   const address = server.address();
   assert.ok(address && typeof address !== 'string');
   try {
@@ -289,7 +289,6 @@ test('analysis API limits sets to the Seoul service date and returns computed re
   const pool = {
     query: async (sql: string, params?: unknown[]) => {
       calls.push({ sql, params });
-      if (sql.includes('AS today')) return { rows: [{ today: '2024-01-03' }] };
       if (sql.includes('FROM sets'))
         return {
           rows: [
@@ -300,25 +299,28 @@ test('analysis API limits sets to the Seoul service date and returns computed re
       return { rows: [{ exercise: 'squat', body_part: '하체-앞' }] };
     },
   } as unknown as Pool;
-  await withServer(pool, async (base) => {
-    const response = await fetch(`${base}/analysis?from=2024-01-01&to=2024-01-07`);
-    assert.equal(response.status, 200);
-    const data = await response.json();
-    assert.equal(data.today, '2024-01-03');
-    assert.equal(data.exercises[0].exercise, 'squat');
-    assert.deepEqual(data.exercises[0].body_parts, ['하체-앞']);
-    assert.equal(data.exercises[0].prs.estimated_1rm.value, 107.2);
-    assert.equal(
-      data.weeks[0].parts.find((p: { body_part: string }) => p.body_part === '하체-앞').sets,
-      2,
-    );
-    assert.equal(data.weeks[0].volume, 471);
-  });
+  await withServer(
+    pool,
+    async (base) => {
+      const response = await fetch(`${base}/analysis?from=2024-01-01&to=2024-01-07`);
+      assert.equal(response.status, 200);
+      const data = await response.json();
+      assert.equal(data.today, '2024-01-03');
+      assert.equal(data.exercises[0].exercise, 'squat');
+      assert.deepEqual(data.exercises[0].body_parts, ['하체-앞']);
+      assert.equal(data.exercises[0].prs.estimated_1rm.value, 107.2);
+      assert.equal(
+        data.weeks[0].parts.find((p: { body_part: string }) => p.body_part === '하체-앞').sets,
+        2,
+      );
+      assert.equal(data.weeks[0].volume, 471);
+    },
+    () => '2024-01-03',
+  );
   const sets = calls.find((c) => c.sql.includes('FROM sets'))!;
   assert.match(sets.sql, /w\.date <= \$1/);
   assert.deepEqual(sets.params, ['2024-01-03']);
   assert.match(sets.sql, /lower\(trim\(s\.exercise\)\)/);
-  assert.match(calls[0].sql, /Asia\/Seoul/);
 });
 
 test('a legacy 팔 mapping is still counted and listed next to Biceps and Triceps (#88)', () => {

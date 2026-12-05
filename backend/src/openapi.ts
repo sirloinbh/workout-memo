@@ -203,6 +203,11 @@ const baseOperations: Record<string, Operation> = {
     body: ['WeightStep', weightStepSchema],
     status: [200, 400],
   },
+  // #1344: real-use Web Vitals beacon (central module standard/vitals.ts). The body is read by the module itself.
+  'POST /api/vitals': {
+    summary: "Store one page view's LCP, INP and CLS from the browser (no user data) → 204",
+    status: [204, 400, 413],
+  },
   // #260: Web Push subscriptions; see docs/api.md.
   'GET /api/push/config': {
     summary: 'Whether Web Push is set up on the server and its public VAPID key (#260)',

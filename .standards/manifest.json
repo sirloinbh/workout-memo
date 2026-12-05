@@ -1,5 +1,5 @@
 {
-  "centralSha": "9c004348ffb4860436f795765ed55cd85fb25ed1",
+  "centralSha": "01d245df38ab957b6d19eef3ce360de796cf97f6",
   "profile": "app",
   "project": "workout-memo",
   "files": {
@@ -378,6 +378,11 @@
       "mode": "full",
       "sha256": "a495d8224ba162ac906d743ad39cfa210f2e618356f6b54d27e7e6960ae75a15",
       "source": "templates/app/backend/src/standard/tools.ts"
+    },
+    "backend/src/standard/vitals.ts": {
+      "mode": "full",
+      "sha256": "c4295fc00e97f8155ef4475e29cef73f12f7af806d78b9b2ee640f6dabb2792a",
+      "source": "templates/vitals/backend/src/standard/vitals.ts"
     },
     "backend/test/standard-api.test.ts": {
       "mode": "full",
@@ -1473,6 +1478,11 @@
       "mode": "full",
       "sha256": "64b70ad49d2250c9a3b8d9f8617228a044ea97c5bb49ce82a5c13f21551797c4",
       "source": "design-system/delivery/ui/frontend/src/lib/utils.ts"
+    },
+    "frontend/src/lib/vitals.ts": {
+      "mode": "full",
+      "sha256": "a1b5899bcd61c276f53e41579b7bea473eea70ecfc3df1e2f15cbfbd299be525",
+      "source": "templates/vitals/frontend/src/lib/vitals.ts"
     },
     "frontend/src/main.tsx": {
       "mode": "full",

@@ -15,6 +15,7 @@ import { dateTitle } from './date';
 import { candidateNames, type ExerciseName } from './exercise-name-match';
 import { AddIcon, DashboardIcon, DayLogIcon, SettingsIcon } from './lib/icons';
 import { createQueryClient, useApiQuery } from './lib/query';
+import { reportWebVitals } from './lib/vitals';
 import { SyncBadge, SyncStatus } from './offline/sync-status';
 import { useOfflineSync } from './offline/use-offline-sync';
 import {
@@ -68,6 +69,8 @@ const pageFallback = (
 );
 
 export function App() {
+  // #1344: LCP, INP and CLS from this browser go to the app's own /api/vitals when the page is hidden (main.tsx is managed, so it starts here).
+  useEffect(() => reportWebVitals(), []);
   // One client per mounted app keeps browser tabs and tests independent. Retries and
   // focus refetches stay off: failures are shown with an explicit reconnect button.
   // Other pages load in the background once the first one is up, so later visits do not wait.

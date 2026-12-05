@@ -24,6 +24,7 @@ import { errorHandler, notFound, requestLog } from './standard/http.js';
 import { registerLevelRoutes } from './standard/level.js';
 import { apiRateLimit } from './standard/rate-limit.js';
 import { registerToolRoutes } from './standard/tools.js';
+import { registerVitalsRoutes } from './standard/vitals.js';
 import { createPushService, type PushService } from './web-push.js';
 import { createWeeklySummary, type WeeklySummary } from './weekly-summary.js';
 // BIGINT values (row_number(), audit_log ids) come back as numbers, and a value above 2^53 throws (ADR-0025).
@@ -78,6 +79,8 @@ export function createApp(
   // #260: without VAPID keys the service is disabled and the routes say so.
   const push = options.push ?? createPushService(pool, { config: null });
   registerPushRoutes(app, push, options.weeklySummary ?? createWeeklySummary(pool, push));
+  // #1344: real-use Web Vitals from the owner's browser, behind the same sign-in as the rest of /api.
+  registerVitalsRoutes(app, { db: pool });
   // AI tools for shared-ai on /internal/tools: outside /api, so nginx never forwards them and the
   // signed call token, not the session, is the check.
   // #822: shared-ai signs the tool and jti claims (project-standards#670), so the app requires them.

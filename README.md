@@ -10,12 +10,12 @@ I wanted one place that answers "am I actually progressing?" without a spreadshe
 
 Taken by CI from fake seed data (desktop 1280 px and phone, dark theme); no real records appear in them.
 
-| Dashboard | Workout journal |
-| --- | --- |
+| Dashboard                                                 | Workout journal                                       |
+| --------------------------------------------------------- | ----------------------------------------------------- |
 | ![Dashboard](docs/screenshots/dashboard-desktop-dark.png) | ![Journal](docs/screenshots/journal-desktop-dark.png) |
 
-| Routines | Goals | Analysis |
-| --- | --- | --- |
+| Routines                                                | Goals                                             | Analysis                                                |
+| ------------------------------------------------------- | ------------------------------------------------- | ------------------------------------------------------- |
 | ![Routines](docs/screenshots/routines-desktop-dark.png) | ![Goals](docs/screenshots/goals-desktop-dark.png) | ![Analysis](docs/screenshots/analysis-desktop-dark.png) |
 
 On a phone: [dashboard](docs/screenshots/dashboard-phone-dark.png), [journal](docs/screenshots/journal-phone-dark.png), [routines](docs/screenshots/routines-phone-dark.png).

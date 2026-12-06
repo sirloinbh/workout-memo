@@ -367,12 +367,15 @@ export function BodyMeasurements({
   );
 }
 
+// "3/4" for "2024-03-04": the chart's x labels are one row of nowrap text, so full dates would widen it past a phone.
+const shortDate = (date: string) => `${Number(date.slice(5, 7))}/${Number(date.slice(8, 10))}`;
+
 // Drawn only for a metric with at least one value in the period (#123). The shared line chart (#588) shows a
 // tooltip with the date and value and keeps the same values as a table for screen readers. Every record is a
 // point on the axis; a record without this metric is a gap that breaks the line, never a 0.
 function Trend({ metric, rows }: { metric: (typeof metrics)[number]; rows: BodyRecord[] }) {
   const sorted = [...rows].sort((a, b) => a.date.localeCompare(b.date));
-  const data = sorted.map((row) => ({ label: row.date.slice(0, 10), value: row[metric.key] }));
+  const data = sorted.map((row) => ({ label: shortDate(row.date), value: row[metric.key] }));
   const values = data.flatMap((p) => (p.value === null ? [] : [p.value]));
   const low = Math.min(...values),
     high = Math.max(...values);
@@ -382,7 +385,7 @@ function Trend({ metric, rows }: { metric: (typeof metrics)[number]; rows: BodyR
   return (
     <div
       data-slot="body-trend"
-      className="flex flex-col gap-2 rounded-xl border bg-card p-4 text-card-foreground"
+      className="flex min-w-0 flex-col gap-2 rounded-xl border bg-card p-4 text-card-foreground"
     >
       <p className="text-right text-meta text-muted-foreground">
         {change === null

@@ -217,13 +217,13 @@ test('body page reuses the selected period and plots only recorded values withou
   expect(weight.points).toBe(3);
   // Only 3/6→3/7 is connected.
   expect(weight.lines).toBe(1);
-  expect(weight.label).toMatch(/2024-03-04 70\.5/);
-  expect(weight.label).toMatch(/2024-03-07 70(?:\D|$)/);
+  expect(weight.label).toMatch(/3\/4 70\.5/);
+  expect(weight.label).toMatch(/3\/7 70(?:\D|$)/);
   // Missing weight is a gap, not a 0.
-  expect(weight.label).not.toMatch(/2024-03-05/);
-  expect(weight.figure.textContent).toMatch(/2024-03-05—/);
+  expect(weight.label).not.toMatch(/3\/5/);
+  expect(weight.figure.textContent).toMatch(/3\/5—/);
   // Out-of-range records are excluded.
-  expect(weight.label).not.toMatch(/2024-03-03|99/);
+  expect(weight.label).not.toMatch(/3\/3|99/);
   const fat = ui.chart('Body fat');
   expect(fat.points).toBe(2);
   expect(fat.lines).toBe(1);
@@ -349,7 +349,7 @@ test('edit sends a full replacement via PUT and delete removes the record', asyn
   await waitFor(() => expect(ui.requests.filter((r) => r.method === 'DELETE')).toHaveLength(1));
   const del = ui.requests.filter((r) => r.method === 'DELETE').at(-1);
   expect(del?.path).toBe('/api/body-measurements/4');
-  await waitFor(() => expect(ui.chart('Weight').label).not.toMatch(/2024-03-06/));
+  await waitFor(() => expect(ui.chart('Weight').label).not.toMatch(/3\/6/));
   expect(ui.chart('Weight').points).toBe(3);
 });
 
@@ -404,7 +404,7 @@ test('a trend chart is a named figure with its values as a table', async () => {
   expect(screen.getAllByRole('figure', { name: 'Weight (kg)' })).toHaveLength(1);
   expect(within(weight.figure).getByRole('table')).toBeInTheDocument();
   expect(weight.text).toMatch(/Weight \(kg\)/);
-  expect(weight.text).toMatch(/2024-03-04/);
+  expect(weight.text).toMatch(/3\/4/);
   // The drawing is hidden from screen readers so values are not read twice.
   expect(weight.figure.querySelector('[aria-hidden=true] svg')).not.toBeNull();
 });
@@ -416,7 +416,7 @@ test('hovering a record in a trend chart shows its date and value', async () => 
   const hits = ui.chart('Weight').figure.querySelectorAll('[data-slot=chart-hit]');
   fireEvent.pointerEnter(hits[0]);
   expect(
-    within(ui.chart('Weight').figure).getByText('2024-03-04', {
+    within(ui.chart('Weight').figure).getByText('3/4', {
       selector: '[data-slot=chart-tooltip] *',
     }),
   ).toBeInTheDocument();

@@ -343,7 +343,11 @@ function PaceTrend({ sessions }: { sessions: readonly CardioSession[] }) {
       <LineChart
         title="Running pace (faster is higher)"
         valueLabel="Pace"
-        data={points.map((p) => ({ label: p.date, value: -p.pace }))}
+        // "11/3" for "2026-11-03": full dates would widen the label row past a phone.
+        data={points.map((p) => ({
+          label: `${Number(p.date.slice(5, 7))}/${Number(p.date.slice(8, 10))}`,
+          value: -p.pace,
+        }))}
         min={min}
         max={max}
         format={(v) => formatPace(Math.abs(v)) ?? ''}

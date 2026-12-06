@@ -107,7 +107,7 @@ test('running pace trend skips sessions without distance', () => {
     [...figure.querySelectorAll('tbody tr')].map(
       (tr) => `${tr.querySelector('th')!.textContent} ${tr.querySelector('td')!.textContent}`,
     ),
-  ).toEqual(['2026-11-03 6:05/km', '2026-11-09 5:00/km']);
+  ).toEqual(['11/3 6:05/km', '11/9 5:00/km']);
   expect(screen.getByText('Fastest 5:00/km')).toBeInTheDocument();
 });
 

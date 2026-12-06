@@ -41,7 +41,10 @@ test('the machine library lists machines answered by the contract mock', async (
   const user = userEvent.setup();
   render(<App />);
   await openFromSettings('Machine Library', user);
-  expect(await screen.findByText(/My Chest Press/)).toBeInTheDocument();
+  // #641: the first visit lazy-loads the route; the default 1 s wait failed once on a loaded CI runner.
+  expect(
+    await screen.findByText(/My Chest Press/, undefined, { timeout: 5000 }),
+  ).toBeInTheDocument();
   expect(document.querySelector('[data-slot="machine-row"]')?.textContent).toMatch(
     /Hammer Strength/,
   );

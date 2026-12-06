@@ -8,7 +8,13 @@ import { cancelDelete, confirmDelete } from './test/confirm';
 import { openPage } from './test/nav';
 
 // #102: the goal list on the common Card and Badge. Today is 2026-10-15 in Seoul.
-const goal = (id: number, exercise: string, deadline: string, achieved: boolean) => ({
+const goal = (
+  id: number,
+  exercise: string,
+  deadline: string,
+  achieved: boolean,
+  best_weight: number | null = null,
+) => ({
   id,
   exercise,
   target_weight: 100,
@@ -16,6 +22,7 @@ const goal = (id: number, exercise: string, deadline: string, achieved: boolean)
   start_date: '2026-10-01',
   deadline,
   achieved,
+  best_weight,
 });
 
 function mount(goals: ReturnType<typeof goal>[]) {
@@ -89,4 +96,44 @@ test('without goals the empty state shows the title', async () => {
     level: 2,
     name: 'Set a goal for your next workout',
   });
+});
+
+// #644: the best weight so far against the target, on the Goals page and the Dashboard.
+test('a strength goal shows its best weight against the target as a bullet chart', async () => {
+  const ui = mount([
+    goal(1, 'Benchpress', '2026-12-31', false, 90),
+    goal(2, 'Squat', '2026-12-31', false, null),
+    goal(3, 'Leg Press', '2026-10-10', true, 120),
+  ]);
+  render(<App />);
+  await openPage('My Goals', ui.user);
+  await screen.findByRole('heading', { level: 2, name: 'Benchpress' });
+  const bench = within(card('Benchpress')).getByRole('meter', { name: 'Best weight at 10+ reps' });
+  expect(bench).toHaveAttribute('aria-valuenow', '90');
+  expect(bench).toHaveAttribute('aria-valuetext', '90 / 100 kg');
+  expect(
+    within(card('Squat')).getByRole('meter', { name: 'Best weight at 10+ reps' }),
+  ).toHaveAttribute('aria-valuetext', 'No qualifying set yet');
+  expect(
+    within(card('Leg Press')).getByRole('meter', { name: 'Best weight at 10+ reps' }),
+  ).toHaveAttribute('aria-valuetext', '120 / 100 kg');
+});
+
+test('the dashboard lists only goals that are still open', async () => {
+  fixClock();
+  window.history.replaceState(null, '', '/dashboard');
+  mockApi(({ url }) =>
+    url.pathname === '/api/goals'
+      ? [
+          goal(1, 'Benchpress', '2026-12-31', false, 90),
+          goal(2, 'Squat', '2026-10-10', false, 50),
+          goal(3, 'Leg Press', '2026-12-31', true, 120),
+        ]
+      : [],
+  );
+  render(<App />);
+  const section = await screen.findByRole('heading', { level: 2, name: 'Goal progress' });
+  const list = section.closest<HTMLElement>('[data-slot="goal-progress"]')!;
+  expect(within(list).getAllByRole('meter')).toHaveLength(1);
+  expect(within(list).getByText('Benchpress')).toBeInTheDocument();
 });

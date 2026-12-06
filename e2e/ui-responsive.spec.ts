@@ -36,7 +36,8 @@ function covered(page: Page) {
       return found;
     };
     window.scrollTo(0, 0);
-    const top = check(pinned());
+    // #583: at the top, only bars in the top half count; the bottom tab bar covers what is below the fold until scrolled.
+    const top = check(pinned().filter((bar) => bar.getBoundingClientRect().top <= innerHeight / 2));
     window.scrollTo(0, document.documentElement.scrollHeight);
     await new Promise(requestAnimationFrame);
     const bottom = check(

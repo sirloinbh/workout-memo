@@ -20,3 +20,7 @@
 
 - Only sets with at least the target reps count, so a heavier set with fewer reps does not move the bar; the label says "Best weight at N+ reps".
 - Visual baselines for the dashboard and goals screens change; they are regenerated from the CI `visual-baselines` artifact.
+
+## Visual baselines
+
+12 files under `e2e/__screenshots__/ui-visual.spec.ts/` were updated from the CI `visual-baselines` artifact: `dashboard`, `goals` and `goal-editor` at 360, 390, 768 and 1280. The goals and dashboard screens gain the bullet charts (the goal editor modal shows the goals page behind it). The e2e goal fixtures in `e2e/support/ui-fixtures.ts` now carry `best_weight`.

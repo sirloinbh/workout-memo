@@ -105,7 +105,7 @@ const baseOperations: Record<string, Operation> = {
     status: [200, 400, 404],
   },
   'GET /api/goals': {
-    summary: 'Goal list with the server-evaluated achieved',
+    summary: 'Goal list with the server-evaluated achieved and best_weight',
     status: [200],
   },
   'POST /api/goals': {

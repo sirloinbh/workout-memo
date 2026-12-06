@@ -285,6 +285,7 @@ const goals = [
     start_date: '2026-10-01',
     deadline: '2026-12-31',
     achieved: false,
+    best_weight: 100,
   },
   {
     id: 1,
@@ -294,6 +295,7 @@ const goals = [
     start_date: '2026-09-01',
     deadline: '2026-10-31',
     achieved: true,
+    best_weight: 180,
   },
 ];
 const bodyParts = [

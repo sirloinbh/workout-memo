@@ -1,4 +1,5 @@
 import { type Exercise, fmt, type Week } from './analysis-model';
+import { BarChart } from './components/chart/chart';
 import {
   Table,
   TableBody,
@@ -34,34 +35,26 @@ export function PartTable({ rows }: { rows: Week['parts'] }) {
     </Table>
   );
 }
+// #653: the best weight per training date on the shared bar chart: a tooltip and a table for screen readers. Max reps and
+// the estimated 1RM ride along as the point's note. The wrapper scrolls inside the card, so the label row can never widen the page.
 export function Trend({ exercise }: { exercise: Exercise }) {
   if (!exercise.trend.length)
     return (
       <p className="mt-3 text-body-sm text-muted-foreground">No records in the selected period</p>
     );
-  const max = Math.max(1, ...exercise.trend.map((t) => t.max_weight ?? 0));
   return (
-    <div
-      data-slot="trend"
-      className="mt-3 flex min-h-[100px] items-end gap-2 overflow-x-auto"
-      role="img"
-      aria-label={`${exercise.exercise} period trend: ${exercise.trend
-        .map(
-          (t) =>
-            `${t.date} best weight ${t.max_weight === null ? 'none' : fmt(t.max_weight) + 'kg'}, max reps ${t.max_reps}, est. 1RM ${t.estimated_1rm === null ? 'excluded' : fmt(t.estimated_1rm) + 'kg'}`,
-        )
-        .join('; ')}`}
-    >
-      {exercise.trend.map((t) => (
-        <div className="flex flex-col items-center text-meta text-muted-foreground" key={t.date}>
-          <div
-            className="w-4 rounded-t-sm bg-primary"
-            style={{ height: Math.max(t.max_weight ? 3 : 0, ((t.max_weight ?? 0) / max) * 80) }}
-            title={`${t.date}: ${fmt(t.max_weight ?? 0)}kg`}
-          />
-          <span>{t.date.slice(5)}</span>
-        </div>
-      ))}
+    <div data-slot="trend" className="mt-3 max-w-full min-w-0 overflow-x-auto">
+      <BarChart
+        title={`${exercise.exercise} best weight by date`}
+        valueLabel="Best weight (kg)"
+        data={exercise.trend.map((t) => ({
+          label: `${Number(t.date.slice(5, 7))}/${Number(t.date.slice(8, 10))}`,
+          value: t.max_weight,
+          note: `${t.date}, max reps ${t.max_reps}, est. 1RM ${t.estimated_1rm === null ? 'excluded' : fmt(t.estimated_1rm) + ' kg'}`,
+        }))}
+        min={0}
+        format={(v) => `${fmt(v)} kg`}
+      />
     </div>
   );
 }

@@ -160,9 +160,12 @@ test('PRs show ties, exclusions and trends; mapping and journal changes recomput
   );
   expect(text).toMatch(/1 set at 0kg is included only in rep PRs/);
   expect(text).toMatch(/Body parts: Unclassified/);
-  const trend = bench.querySelector('[role="img"]')!.getAttribute('aria-label')!;
-  expect(trend).toMatch(/2026-10-12 best weight 100kg, max reps 5, est\. 1RM 116\.67kg/);
-  expect(trend).toMatch(/2026-10-14 best weight 60kg, max reps 1, est\. 1RM excluded/);
+  // #653: the trend is the shared bar chart; its table carries the best weight with the reps and 1RM as a note.
+  const trend = [...bench.querySelectorAll('[data-slot=trend] tbody tr')].map(
+    (tr) => tr.textContent,
+  );
+  expect(trend).toContain('10/12100 kg (2026-10-12, max reps 5, est. 1RM 116.67 kg)');
+  expect(trend).toContain('10/1460 kg (2026-10-14, max reps 1, est. 1RM excluded)');
   expect(partRow('2026-10-12', '미분류')).toBe('Unclassified5 sets1,700kg');
 
   await ui.user.click(screen.getByRole('button', { name: 'Set body part for Bench Press' }));

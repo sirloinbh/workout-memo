@@ -14,7 +14,7 @@ The Routine Builder began with an `h2` and had no h1, while the other pages use 
 ## Notes
 
 - The old heading text "Routine Builder · 12-week plan" is now the title plus a short description; the step `h3` and all form behavior are unchanged.
-- Screens that render Routine Builder in the visual baselines (`ui-visual.spec.ts`) change by the header; CI shows the diff and the baselines are refreshed from the `visual-baselines` artifact if only this screen changed.
+- Visual baselines: 4 files (`routines-360/390/768/1280.png` in `e2e/__screenshots__/ui-visual.spec.ts/`) were refreshed from the `visual-baselines` artifact of the CI container run; only the Routine Builder screens differed, by the new header.
 
 ## Verification
 

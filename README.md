@@ -8,11 +8,17 @@ I wanted one place that answers "am I actually progressing?" without a spreadshe
 
 ## Screenshots
 
-The images below are the visual-regression baselines of the e2e suite (1280 px wide). Product screenshots arrive with [project-standards#1304](https://github.com/sirloinbh/project-standards/issues/1304).
+Taken by CI from fake seed data (desktop 1280 px and phone, dark theme); no real records appear in them.
 
-| Dashboard                                                              | Workout journal                                                    |
-| ---------------------------------------------------------------------- | ------------------------------------------------------------------ |
-| ![Dashboard](e2e/__screenshots__/ui-visual.spec.ts/dashboard-1280.png) | ![Journal](e2e/__screenshots__/ui-visual.spec.ts/journal-1280.png) |
+| Dashboard                                                 | Workout journal                                       |
+| --------------------------------------------------------- | ----------------------------------------------------- |
+| ![Dashboard](docs/screenshots/dashboard-desktop-dark.png) | ![Journal](docs/screenshots/journal-desktop-dark.png) |
+
+| Routines                                                | Goals                                             | Analysis                                                |
+| ------------------------------------------------------- | ------------------------------------------------- | ------------------------------------------------------- |
+| ![Routines](docs/screenshots/routines-desktop-dark.png) | ![Goals](docs/screenshots/goals-desktop-dark.png) | ![Analysis](docs/screenshots/analysis-desktop-dark.png) |
+
+On a phone: [dashboard](docs/screenshots/dashboard-phone-dark.png), [journal](docs/screenshots/journal-phone-dark.png), [routines](docs/screenshots/routines-phone-dark.png).
 
 ## Demo
 

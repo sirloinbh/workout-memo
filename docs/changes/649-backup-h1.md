@@ -13,3 +13,7 @@
 ## Verification
 
 `backup.test.tsx` and `routing.test.tsx` pass locally; lint, typecheck, format and the standards check pass; the full frontend run is left to CI.
+
+## Baselines
+
+4 files updated (`backup-360/390/768/1280.png`) from the `visual-baselines` artifact of the CI run; only the Backup screen changed (the larger `h1` title).

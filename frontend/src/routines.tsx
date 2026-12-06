@@ -6,6 +6,7 @@ import { Button } from './components/ui/button';
 import { Card } from './components/ui/card';
 import { ConfirmDialog } from './components/ui/confirm-dialog';
 import { Notice } from './components/ui/notice';
+import { PageHeader } from './components/ui/page-header';
 import { SkeletonList } from './components/ui/skeleton';
 import { Spinner } from './components/ui/spinner';
 import { RequestError, requestJson } from './lib/api';
@@ -130,7 +131,11 @@ export function Routines({ exerciseNames = [] }: { exerciseNames?: readonly stri
   };
   return (
     <section data-slot="routine-page">
-      <h2 className="mb-2 text-body font-semibold">Routine Builder · 12-week plan</h2>
+      <PageHeader
+        className="mb-6 md:mb-9"
+        title="Routine Builder"
+        description="Plan your next 12 weeks."
+      />
       {/* An open form shows its error beside its buttons, on whichever step it is. */}
       {error && !draft && <AlertBanner className="mb-5">{error}</AlertBanner>}
       <Notice

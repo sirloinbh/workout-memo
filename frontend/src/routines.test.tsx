@@ -811,3 +811,12 @@ test('changing the split count keeps a split whose body parts were customised (#
   // A new split gets its default parts.
   expect(names(2)).toEqual(['가슴', '어깨', '삼두'].map(bodyPartLabel));
 });
+
+// #646: the page starts with the shared page header, one h1, like the other pages.
+test('the Routine Builder page has a single h1 from the page header', async () => {
+  mount();
+  await openRoutines();
+  const h1 = screen.getAllByRole('heading', { level: 1 });
+  expect(h1).toHaveLength(1);
+  expect(h1[0]).toHaveTextContent('Routine Builder');
+});

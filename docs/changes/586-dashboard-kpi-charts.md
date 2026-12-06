@@ -21,3 +21,7 @@ The dashboard stat cards showed only a number, the volume chart was hand-drawn w
 - Strength goals only carry `achieved`, with no numeric progress from the API, so they have no bullet chart. A progress value would need a backend change; not done here.
 - The shared bar chart has no "highlight the latest bar" and thins x labels itself, so the old label tiers and last-bar highlight are gone.
 - Visual baselines of the dashboard and goals screens change; they are regenerated from the CI `visual-baselines` artifact.
+
+## Visual baselines
+
+10 files under `e2e/__screenshots__/ui-visual.spec.ts/` were updated from the CI `visual-baselines` artifact: `dashboard` (360, 390, 768, 1280), `goals` (360, 390, 768, 1280) and `goal-editor` (768, 1280). The changes are the KPI cards, the shared bar chart and the bullet chart; no other screen differed.

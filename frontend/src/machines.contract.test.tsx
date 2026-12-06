@@ -1,4 +1,4 @@
-import { render, screen } from '@testing-library/react';
+import { render, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { expect, test } from 'vitest';
 
@@ -41,11 +41,10 @@ test('the machine library lists machines answered by the contract mock', async (
   const user = userEvent.setup();
   render(<App />);
   await openFromSettings('Machine Library', user);
-  // #641: the first visit lazy-loads the route; the default 1 s wait failed once on a loaded CI runner.
-  expect(
-    await screen.findByText(/My Chest Press/, undefined, { timeout: 5000 }),
-  ).toBeInTheDocument();
-  expect(document.querySelector('[data-slot="machine-row"]')?.textContent).toMatch(
-    /Hammer Strength/,
-  );
+  // #648: assert on a fresh query. A node found earlier can be replaced by a re-render before it is asserted.
+  await waitFor(() => {
+    const row = document.querySelector('[data-slot="machine-row"]');
+    expect(row).toHaveTextContent('My Chest Press');
+    expect(row).toHaveTextContent('Hammer Strength');
+  });
 });

@@ -114,6 +114,7 @@ export function CardioEditor({
                     className={touchText}
                     required
                     type="number"
+                    inputMode="numeric"
                     min={key === 'repeats' ? 1 : key === 'work_sec' ? 5 : 0}
                     max={key === 'repeats' ? 50 : 3600}
                     value={c.interval![key]}
@@ -152,6 +153,7 @@ export function CardioEditor({
                       className={touchText}
                       required
                       type="number"
+                      inputMode="numeric"
                       min={1}
                       max={600}
                       value={c.minutes}
@@ -165,6 +167,7 @@ export function CardioEditor({
                       className={touchText}
                       required
                       type="number"
+                      inputMode="decimal"
                       min={0.1}
                       max={500}
                       step={0.1}

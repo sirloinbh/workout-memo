@@ -184,6 +184,7 @@ export function MachineEditor({
           <CommonInput
             className={touchText}
             type="number"
+            inputMode="decimal"
             min="0"
             max="99999"
             step="0.25"

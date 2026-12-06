@@ -82,6 +82,7 @@ export function ScheduleStep({ draft, setDraft }: { draft: Plan; setDraft: (plan
                 className={touchText}
                 required
                 type="number"
+                inputMode="numeric"
                 min={1}
                 max={7}
                 value={draft.cycle?.train_days ?? ''}
@@ -99,6 +100,7 @@ export function ScheduleStep({ draft, setDraft }: { draft: Plan; setDraft: (plan
                 className={touchText}
                 required
                 type="number"
+                inputMode="numeric"
                 min={0}
                 max={7}
                 value={draft.cycle?.rest_days ?? ''}
@@ -118,6 +120,7 @@ export function ScheduleStep({ draft, setDraft }: { draft: Plan; setDraft: (plan
               className={touchText}
               required
               type="number"
+              inputMode="numeric"
               min={1}
               max={7}
               value={draft.weekly_workouts || ''}
@@ -217,6 +220,9 @@ export function WeeklyGoals({ draft, setDraft }: { draft: Plan; setDraft: (plan:
               className={touchText}
               required
               type="number"
+              inputMode={
+                w.kind === 'increase_weight' || w.deload_metric === 'weight' ? 'decimal' : 'numeric'
+              }
               min={w.kind === 'increase_weight' || w.deload_metric === 'weight' ? '0.000001' : 1}
               max={
                 w.deload_metric === 'sets'

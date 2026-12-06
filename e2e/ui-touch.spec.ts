@@ -208,7 +208,7 @@ test.describe('Touch navigation', () => {
     page,
   }) => {
     await openPage(page, '/goals');
-    await page.getByRole('button', { name: 'Open menu' }).click();
+    await page.getByRole('button', { name: 'More' }).click();
     const menu = page.getByRole('dialog').getByRole('navigation', { name: 'Main menu' });
     await expect(menu.getByRole('link', { name: 'My Goals' })).toHaveAttribute(
       'aria-current',
@@ -216,6 +216,26 @@ test.describe('Touch navigation', () => {
     );
     await menu.getByRole('link', { name: 'Day log' }).click();
     await expect(page).toHaveURL(/^[^?]*\/$/);
+  });
+
+  test('The bottom tab bar shows four pages and More, and marks the current page (#583)', async ({
+    page,
+  }) => {
+    await openPage(page, '/goals');
+    const bar = page
+      .getByRole('navigation', { name: 'Main menu' })
+      .and(page.locator('[data-slot="bottom-tab-bar"]'));
+    await expect(bar.getByRole('link')).toHaveText([
+      'Day log',
+      'My Goals',
+      'Exercise Analysis',
+      'Dashboard',
+    ]);
+    await expect(bar.getByRole('link', { name: 'My Goals' })).toHaveAttribute(
+      'aria-current',
+      'page',
+    );
+    await expect(bar.getByRole('button', { name: 'More' })).toBeVisible();
   });
 });
 

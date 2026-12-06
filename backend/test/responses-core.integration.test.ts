@@ -242,6 +242,14 @@ test('a response that does not match its schema is reported', () => {
     [],
     'a missing field fails',
   );
+  assert.deepEqual(
+    responseProblems(operations, route, {
+      status: 200,
+      data: [{ ...goal, achieved: false, best_weight: null }],
+    }),
+    [],
+    'best_weight may be null',
+  );
   assert.notDeepEqual(
     responseProblems(operations, route, {
       status: 200,

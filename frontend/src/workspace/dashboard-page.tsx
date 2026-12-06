@@ -3,7 +3,8 @@ import type React from 'react';
 import type { CardioSession } from '../cardio/api';
 import { Card, CardAction, CardHeader, CardTitle } from '../components/ui/card';
 import { ActivityCalendar } from './activity-calendar';
-import type { Goal, Page } from './model';
+import { GoalProgress } from './goal-progress';
+import { cleanDate, type Goal, type Page, today } from './model';
 import { StatsGrid } from './stats-grid';
 import { VolumeChart } from './volume-chart';
 import { type RecordsProps, WorkoutRecords } from './workout-records';
@@ -29,6 +30,8 @@ export function DashboardPage({
   setPage: (page: Page) => void;
 }) {
   const { workouts } = recordsProps;
+  // #644: goals still open (not achieved, period not over), the nearest deadline first, at most three.
+  const open = goals.filter((g) => !g.achieved && cleanDate(g.deadline) >= today()).slice(0, 3);
   return (
     <>
       {periodControls}
@@ -54,6 +57,24 @@ export function DashboardPage({
           <VolumeChart workouts={workouts} from={from} to={to} custom={custom} />
         </Card>
       </div>
+      {open.length > 0 && (
+        <Card
+          data-slot="goal-progress"
+          className="mb-6 gap-4 px-4 py-5 shadow-none md:px-6 md:py-6"
+        >
+          <CardTitle asHeading="h2" className="text-body font-semibold">
+            Goal progress
+          </CardTitle>
+          <ul className="m-0 grid list-none gap-5 p-0 md:grid-cols-3">
+            {open.map((g) => (
+              <li key={g.id} className="flex min-w-0 flex-col gap-1">
+                <span className="text-body-sm font-medium">{g.exercise}</span>
+                <GoalProgress goal={g} />
+              </li>
+            ))}
+          </ul>
+        </Card>
+      )}
       <ActivityCalendar />
       <WorkoutRecords {...recordsProps} onAll={() => setPage('journal')} />
     </>

@@ -13,6 +13,7 @@ import { useConfirmDelete } from '../components/use-confirm-delete';
 import { AddIcon } from '../lib/icons';
 import { api, changed } from './api';
 import { GoalForm } from './goal-form';
+import { GoalProgress } from './goal-progress';
 import { cleanDate, type Goal, today } from './model';
 import { useWrite } from './use-write';
 
@@ -76,6 +77,7 @@ export function GoalsPage({
                   {g.target_reps}
                   <small className="text-body-sm text-muted-foreground"> reps</small>
                 </div>
+                <GoalProgress goal={g} className="mt-4 w-full" />
                 <p className="mt-3 text-body-sm text-muted-foreground">
                   {cleanDate(g.start_date)} — {cleanDate(g.deadline)}
                 </p>

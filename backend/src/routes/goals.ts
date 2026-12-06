@@ -8,12 +8,16 @@ import { parseId, sendError } from '../standard/http.js';
 const goalColumns =
   'id, exercise, target_weight::float8 AS target_weight, target_reps, start_date, deadline';
 
+// #644: the heaviest completed set of the goal's exercise with at least the target reps inside the goal period (up to today).
+// A goal is achieved once that weight reaches the target; no qualifying set gives null.
+const bestWeight = `LEFT JOIN LATERAL (SELECT max(s.weight)::float8 AS best FROM sets s JOIN workouts w ON w.id=s.workout_id WHERE s.completed AND ${exerciseKeySql('s.exercise')}=${exerciseKeySql('g.exercise')} AND s.reps>=g.target_reps AND w.date BETWEEN g.start_date AND LEAST(g.deadline,$1::date)) b ON true`;
+
 export function registerGoalRoutes(app: express.Express, pool: Pool, today: () => string) {
   app.get('/api/goals', async (_req, res) =>
     res.json(
       (
         await pool.query(
-          `SELECT g.id, g.exercise, g.target_weight::float8 AS target_weight, g.target_reps, g.start_date, g.deadline, EXISTS(SELECT 1 FROM sets s JOIN workouts w ON w.id=s.workout_id WHERE s.completed AND ${exerciseKeySql('s.exercise')}=${exerciseKeySql('g.exercise')} AND s.weight>=g.target_weight AND s.reps>=g.target_reps AND w.date BETWEEN g.start_date AND LEAST(g.deadline,$1::date)) achieved FROM goals g ORDER BY g.deadline,g.id DESC`,
+          `SELECT g.id, g.exercise, g.target_weight::float8 AS target_weight, g.target_reps, g.start_date, g.deadline, COALESCE(b.best >= g.target_weight, false) achieved, b.best AS best_weight FROM goals g ${bestWeight} ORDER BY g.deadline,g.id DESC`,
           [today()],
         )
       ).rows,

@@ -108,7 +108,11 @@ const goalSchema = z.object({
   start_date: dateText,
   deadline: dateText,
 });
-const goalListItemSchema = goalSchema.extend({ achieved: z.boolean() });
+// #644: best_weight is the heaviest qualifying set, null when there is none.
+const goalListItemSchema = goalSchema.extend({
+  achieved: z.boolean(),
+  best_weight: z.number().nullable(),
+});
 
 const bodyMeasurementSchema = z.object({
   id: z.number().int(),

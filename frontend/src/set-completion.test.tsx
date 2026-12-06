@@ -84,10 +84,13 @@ const content = () => document.body.textContent ?? '';
 const stat = (label: string) => {
   const card = screen
     .getAllByText(
-      (_, el) => el?.getAttribute('data-slot') === 'stat' && el.textContent.startsWith(label),
+      (_, el) =>
+        el !== null &&
+        ['stat', 'kpi-card'].includes(el.getAttribute('data-slot') ?? '') &&
+        el.textContent.startsWith(label),
     )
     .at(0)!;
-  return card.querySelector('[data-slot=stat-value]')!.textContent;
+  return card.querySelector('[data-slot=stat-value], [data-slot=kpi-value]')!.textContent;
 };
 async function submit(ui: UI) {
   const before = ui.mutations().length;

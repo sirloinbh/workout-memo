@@ -56,9 +56,9 @@ for (const width of [320, 390])
         `${path} scrollWidth; past the edge: ${offenders.join(' | ')}`,
       ).toBeLessThanOrEqual(width);
     }
-    // #159: on a phone the main menu opens as a sheet from the top bar. Every menu link
+    // #583: on a phone the main menu opens as a sheet from the bottom bar's More tab. Every menu link
     // stays visible and inside the viewport.
-    await page.getByRole('button', { name: 'Open menu' }).click();
+    await page.getByRole('button', { name: 'More' }).click();
     const sheet = page.getByRole('dialog');
     // Measure after the sheet has slid in.
     await sheet.evaluate((el) => Promise.all(el.getAnimations().map((a) => a.finished)));

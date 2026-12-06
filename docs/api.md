@@ -44,7 +44,7 @@ Error handling is done by the centrally managed file `backend/src/standard/http.
 | POST   | `/api/workouts`                    | Save a log → 201 `{ id, version, records }`. `Idempotency-Key` optional                                                                                                                                   |
 | PUT    | `/api/workouts/:id`                | Replace a whole log → `{ id, version, records }`. `version` required                                                                                                                                      |
 | DELETE | `/api/workouts/:id`                | Delete a log and its sets → `{ ok: true }`                                                                                                                                                                |
-| GET    | `/api/goals`                       | Goal list with the server-evaluated `achieved`                                                                                                                                                            |
+| GET    | `/api/goals`                       | Goal list with the server-evaluated `achieved` and `best_weight`                                                                                                                                          |
 | POST   | `/api/goals`                       | Create a goal → 201                                                                                                                                                                                       |
 | DELETE | `/api/goals/:id`                   | Delete a goal → `{ ok }`                                                                                                                                                                                  |
 | GET    | `/api/routines`                    | Saved routines with the 84-day schedule (`schedule`)                                                                                                                                                      |
@@ -147,7 +147,7 @@ The Level routes come from the central module `backend/src/standard/level.ts` (p
 
 `{ "exercise": "벤치프레스", "target_weight": 80, "target_reps": 5, "start_date": "2026-10-01", "deadline": "2026-12-31" }` (`벤치프레스` is "Bench Press")
 
-- `deadline` cannot be earlier than `start_date`. `achieved` is `true` when one completed set of the same exercise within the period (dates after today excluded) meets both the weight and the reps.
+- `deadline` cannot be earlier than `start_date`. `best_weight` (#644) is the heaviest completed set of the same exercise with at least the target reps within the period (dates after today excluded), or `null` when there is none; `achieved` is `true` when `best_weight` reaches the target weight, which is the same as one completed set meeting both the weight and the reps.
 
 ### Exercise name candidates `GET /api/exercise-names` (#124)
 

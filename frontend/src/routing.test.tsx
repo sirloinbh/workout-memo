@@ -124,7 +124,7 @@ test('Settings is the last menu item; Backup & Export and Machine Library are re
   expect(labels).not.toContain('Machine Library');
   await openPage('Settings', ui.user);
   expect(window.location.pathname).toBe('/settings');
-  await ui.user.click(screen.getByRole('link', { name: 'Machine Library' }));
+  await ui.user.click(screen.getByRole('link', { name: 'Open Machine Library' }));
   await waitFor(() => expect(window.location.pathname).toBe('/machines'));
 });
 

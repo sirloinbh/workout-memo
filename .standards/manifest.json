@@ -1,5 +1,5 @@
 {
-  "centralSha": "ed45da743e942e77de7724e98503105731ec7e1f",
+  "centralSha": "731d60c6ae9dbc7a6ec08524276782d5975dc0ba",
   "profile": "app",
   "project": "workout-memo",
   "files": {
@@ -304,7 +304,7 @@
         "packageManager": "npm@11.19.0",
         "engines.node": "24.21.0",
         "engines.npm": "11.19.0",
-        "dependencies.@sirloinbh/auth-client": "1.1.0",
+        "dependencies.@sirloinbh/auth-client": "1.1.1",
         "dependencies.@sirloinbh/goal-levels": "1.0.0",
         "devDependencies.@sirloinbh/tsconfig": "1.1.0",
         "dependencies.express": "5.3.0",
@@ -580,7 +580,7 @@
         "packageManager": "npm@11.19.0",
         "engines.node": "24.21.0",
         "engines.npm": "11.19.0",
-        "dependencies.@sirloinbh/auth-client": "1.1.0",
+        "dependencies.@sirloinbh/auth-client": "1.1.1",
         "dependencies.@sirloinbh/design-tokens": "1.1.1",
         "dependencies.@sirloinbh/goal-levels": "1.0.0",
         "devDependencies.@sirloinbh/tsconfig": "1.1.0",
@@ -1760,7 +1760,7 @@
     "@sirloinbh/prettier-config": "1.0.0",
     "@sirloinbh/tsconfig": "1.1.0",
     "@sirloinbh/design-tokens": "1.1.1",
-    "@sirloinbh/auth-client": "1.1.0",
+    "@sirloinbh/auth-client": "1.1.1",
     "@sirloinbh/goal-levels": "1.0.0"
   },
   "registry": {

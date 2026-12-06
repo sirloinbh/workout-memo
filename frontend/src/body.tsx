@@ -2,7 +2,7 @@ import { keepPreviousData, useMutation, useQuery, useQueryClient } from '@tansta
 import { Scale } from 'lucide-react';
 import React, { useEffect, useState } from 'react';
 
-import { ChartDot } from './chart-dot';
+import { LineChart } from './components/chart/chart';
 import { fieldLabel, formHint as hint, touchText } from './components/form-styles';
 import { List, ListItem } from './components/list';
 import { AlertBanner } from './components/ui/alert-banner';
@@ -50,8 +50,6 @@ const metrics: { key: MetricKey; label: string; unit: string; min: string; max: 
   },
 ];
 const fmt = (n: number) => new Intl.NumberFormat('en-US', { maximumFractionDigits: 2 }).format(n);
-const day = (value: string) => new Date(value.slice(0, 10) + 'T12:00:00Z');
-const days = (from: string, to: string) => Math.round((+day(to) - +day(from)) / 86400000);
 
 const request = <T,>(path: string, method = 'GET', body?: unknown) =>
   requestJson<T>('/api/body-measurements' + path, { method, body, timeoutMs: 15000 });
@@ -278,7 +276,7 @@ export function BodyMeasurements({
       {charted.length > 0 && (
         <div className="mt-4 grid gap-4 md:grid-cols-3">
           {charted.map((m) => (
-            <Trend key={m.key} metric={m} rows={rows} from={from} to={to} />
+            <Trend key={m.key} metric={m} rows={rows} />
           ))}
         </div>
       )}
@@ -369,86 +367,36 @@ export function BodyMeasurements({
   );
 }
 
-// Drawn only for a metric with at least one value in the period (#123).
-function Trend({
-  metric,
-  rows,
-  from,
-  to,
-}: {
-  metric: (typeof metrics)[number];
-  rows: BodyRecord[];
-  from: string;
-  to: string;
-}) {
-  const width = 300,
-    height = 120,
-    pad = 10;
-  const span = Math.max(days(from, to), 1);
-  // A record without this metric breaks the line; missing values are never drawn as 0.
-  const segments: { date: string; value: number }[][] = [[]];
-  for (const row of [...rows].sort((a, b) => a.date.localeCompare(b.date))) {
-    const value = row[metric.key];
-    if (value === null) {
-      if (segments.at(-1)!.length) segments.push([]);
-    } else segments.at(-1)!.push({ date: row.date.slice(0, 10), value });
-  }
-  const points = segments.flat();
-  const values = points.map((p) => p.value);
+// Drawn only for a metric with at least one value in the period (#123). The shared line chart (#588) shows a
+// tooltip with the date and value and keeps the same values as a table for screen readers. Every record is a
+// point on the axis; a record without this metric is a gap that breaks the line, never a 0.
+function Trend({ metric, rows }: { metric: (typeof metrics)[number]; rows: BodyRecord[] }) {
+  const sorted = [...rows].sort((a, b) => a.date.localeCompare(b.date));
+  const data = sorted.map((row) => ({ label: row.date.slice(0, 10), value: row[metric.key] }));
+  const values = data.flatMap((p) => (p.value === null ? [] : [p.value]));
   const low = Math.min(...values),
     high = Math.max(...values);
-  const [min, max] = low === high ? [low - 1, high + 1] : [low, high];
-  const x = (date: string) => pad + (days(from, date) / span) * (width - pad * 2);
-  const y = (value: number) => height - pad - ((value - min) / (max - min)) * (height - pad * 2);
-  const change = points.length > 1 ? points.at(-1)!.value - points[0].value : null;
+  // A flat series still gets a visible axis; otherwise the line sits 10% inside the extremes.
+  const pad = low === high ? 1 : (high - low) * 0.1;
+  const change = values.length > 1 ? values.at(-1)! - values[0] : null;
   return (
-    <figure
+    <div
       data-slot="body-trend"
-      className="m-0 rounded-xl border bg-card p-4 text-card-foreground"
+      className="flex flex-col gap-2 rounded-xl border bg-card p-4 text-card-foreground"
     >
-      <figcaption className="mb-2 flex justify-between gap-2 text-meta text-muted-foreground">
-        <strong className="font-semibold text-foreground">
-          {metric.label} ({metric.unit})
-        </strong>
-        <span>
-          {change === null
-            ? `${fmt(points[0].value)} ${metric.unit}`
-            : `${change > 0 ? '+' : ''}${fmt(change)} ${metric.unit} vs first record`}
-        </span>
-      </figcaption>
-      <svg
-        className="block h-30 w-full border-y border-dashed"
-        viewBox={`0 0 ${width} ${height}`}
-        preserveAspectRatio="none"
-        // Only the drawing is an image: the caption and range around it stay readable text (#384).
-        role="img"
-        aria-label={`${metric.label} trend (${metric.unit}): ${points
-          .map((p) => `${p.date} ${fmt(p.value)}`)
-          .join(', ')}`}
-      >
-        {segments
-          .filter((s) => s.length > 1)
-          .map((s, i) => (
-            <polyline
-              key={i}
-              className="stroke-primary stroke-2 [vector-effect:non-scaling-stroke]"
-              fill="none"
-              points={s.map((p) => `${x(p.date)},${y(p.value)}`).join(' ')}
-            />
-          ))}
-        {points.map((p) => (
-          <ChartDot key={p.date} x={x(p.date)} y={y(p.value)}>
-            <title>{`${p.date} ${fmt(p.value)} ${metric.unit}`}</title>
-          </ChartDot>
-        ))}
-      </svg>
-      <div className="mt-2 flex justify-between gap-2 text-meta text-muted-foreground">
-        <span>{from}</span>
-        <span>
-          {fmt(low)}–{fmt(high)} {metric.unit}
-        </span>
-        <span>{to}</span>
-      </div>
-    </figure>
+      <p className="text-right text-meta text-muted-foreground">
+        {change === null
+          ? `${fmt(values[0])} ${metric.unit}`
+          : `${change > 0 ? '+' : ''}${fmt(change)} ${metric.unit} vs first record`}
+      </p>
+      <LineChart
+        title={`${metric.label} (${metric.unit})`}
+        valueLabel={metric.unit}
+        data={data}
+        min={Math.floor(low - pad)}
+        max={Math.ceil(high + pad)}
+        format={fmt}
+      />
+    </div>
   );
 }

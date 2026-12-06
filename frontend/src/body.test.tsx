@@ -153,18 +153,25 @@ function mount(now?: string) {
   async function submit() {
     await user.click(screen.getByRole('button', { name: 'Save body record' }));
   }
+  // #588: a trend is the shared line chart; its table carries one row per record, '—' for a gap.
   const chart = (label: string) => {
-    const found = [...document.querySelectorAll('[aria-label]')].find((e) =>
-      e.getAttribute('aria-label')!.startsWith(label + ' trend'),
+    const figure = [...document.querySelectorAll<HTMLElement>('[data-slot=line-chart]')].find((f) =>
+      f.querySelector('figcaption')?.textContent?.startsWith(label + ' ('),
     );
-    expect(found, `${label} trend chart exists`).toBeDefined();
+    expect(figure, `${label} trend chart exists`).toBeDefined();
+    const rows = [...figure!.querySelectorAll('tbody tr')].map((tr) => ({
+      date: tr.querySelector('th')!.textContent,
+      value: tr.querySelector('td')!.textContent,
+    }));
+    const filled = rows.filter((r) => r.value !== '—');
     return {
-      label: found!.getAttribute('aria-label')!,
-      points: found!.querySelectorAll('[data-slot="chart-dot"]').length,
-      lines: found!.querySelectorAll('polyline').length,
-      text: found!.closest('figure')!.textContent,
-      figure: found!.closest('figure')!,
-      role: found!.getAttribute('role'),
+      label: filled.map((r) => `${r.date} ${r.value}`).join(', '),
+      points: filled.length,
+      lines: [...figure!.querySelectorAll('svg path[fill=none]')].filter((path) =>
+        path.getAttribute('d')!.includes('L'),
+      ).length,
+      text: figure!.closest('[data-slot=body-trend]')!.textContent,
+      figure: figure!,
     };
   };
   return {
@@ -210,12 +217,13 @@ test('body page reuses the selected period and plots only recorded values withou
   expect(weight.points).toBe(3);
   // Only 3/6→3/7 is connected.
   expect(weight.lines).toBe(1);
-  expect(weight.label).toMatch(/2024-03-04 70\.5/);
-  expect(weight.label).toMatch(/2024-03-07 70(?:\D|$)/);
-  // Missing weight is not plotted as 0.
-  expect(weight.label).not.toMatch(/2024-03-05/);
+  expect(weight.label).toMatch(/3\/4 70\.5/);
+  expect(weight.label).toMatch(/3\/7 70(?:\D|$)/);
+  // Missing weight is a gap, not a 0.
+  expect(weight.label).not.toMatch(/3\/5/);
+  expect(weight.figure.textContent).toMatch(/3\/5—/);
   // Out-of-range records are excluded.
-  expect(weight.label).not.toMatch(/2024-03-03|99/);
+  expect(weight.label).not.toMatch(/3\/3|99/);
   const fat = ui.chart('Body fat');
   expect(fat.points).toBe(2);
   expect(fat.lines).toBe(1);
@@ -341,7 +349,7 @@ test('edit sends a full replacement via PUT and delete removes the record', asyn
   await waitFor(() => expect(ui.requests.filter((r) => r.method === 'DELETE')).toHaveLength(1));
   const del = ui.requests.filter((r) => r.method === 'DELETE').at(-1);
   expect(del?.path).toBe('/api/body-measurements/4');
-  await waitFor(() => expect(ui.chart('Weight').label).not.toMatch(/2024-03-06/));
+  await waitFor(() => expect(ui.chart('Weight').label).not.toMatch(/3\/6/));
   expect(ui.chart('Weight').points).toBe(3);
 });
 
@@ -388,15 +396,31 @@ test('the record form, its messages and the list are named for assistive technol
   expect(ui.requests.filter((r) => r.method === 'POST')).toHaveLength(1);
 });
 
-// #384: only the drawing is an image; the figure's caption and range stay readable text.
-test('a trend chart names only its drawing as an image and keeps the caption readable', async () => {
+// #588: the trend is a named figure; its values are a table for screen readers, the drawing is hidden.
+test('a trend chart is a named figure with its values as a table', async () => {
   const ui = await openWeek();
   await waitFor(() => expect(page()).toMatch(/1,002\.5/));
   const weight = ui.chart('Weight');
-  expect(weight.role).toBe('img');
-  expect(weight.figure).not.toHaveAttribute('role');
-  expect(weight.figure).not.toHaveAttribute('aria-label');
+  expect(screen.getAllByRole('figure', { name: 'Weight (kg)' })).toHaveLength(1);
+  expect(within(weight.figure).getByRole('table')).toBeInTheDocument();
   expect(weight.text).toMatch(/Weight \(kg\)/);
-  expect(weight.text).toMatch(/2024-03-04/);
-  expect(screen.getAllByRole('img', { name: /Weight trend \(kg\)/ })).toHaveLength(1);
+  expect(weight.text).toMatch(/3\/4/);
+  // The drawing is hidden from screen readers so values are not read twice.
+  expect(weight.figure.querySelector('[aria-hidden=true] svg')).not.toBeNull();
+});
+
+// #588: pointing at a record shows its date and value.
+test('hovering a record in a trend chart shows its date and value', async () => {
+  const ui = await openWeek();
+  await waitFor(() => expect(page()).toMatch(/1,002\.5/));
+  const hits = ui.chart('Weight').figure.querySelectorAll('[data-slot=chart-hit]');
+  fireEvent.pointerEnter(hits[0]);
+  expect(
+    within(ui.chart('Weight').figure).getByText('3/4', {
+      selector: '[data-slot=chart-tooltip] *',
+    }),
+  ).toBeInTheDocument();
+  expect(ui.chart('Weight').figure.querySelector('[data-slot=chart-tooltip]')).toHaveTextContent(
+    '70.5',
+  );
 });

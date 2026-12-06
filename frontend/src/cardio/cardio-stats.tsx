@@ -2,7 +2,7 @@ import { ChartLine } from 'lucide-react';
 import { useState } from 'react';
 
 import type { CardioKind } from '../../../shared/contract';
-import { ChartDot } from '../chart-dot';
+import { LineChart } from '../components/chart/chart';
 import {
   Table,
   TableBody,
@@ -326,57 +326,32 @@ function PaceTrend({ sessions }: { sessions: readonly CardioSession[] }) {
         </p>
       </div>
     );
-  const width = 300,
-    height = 120,
-    pad = 10;
   const paces = points.map((p) => p.pace);
   const low = Math.min(...paces),
     high = Math.max(...paces);
-  const [min, max] = low === high ? [low - 30, high + 30] : [low, high];
-  const x = (i: number) =>
-    points.length === 1 ? width / 2 : pad + (i / (points.length - 1)) * (width - pad * 2);
-  // A lower pace (faster) sits higher.
-  const y = (pace: number) => pad + ((pace - min) / (max - min)) * (height - pad * 2);
+  // The shared line chart draws a bigger value higher, and a faster (smaller) pace should sit higher, so the
+  // pace is plotted negated and shown positive in the axis, the tooltip and the table (#588).
+  const half = 30;
+  const min = -(Math.ceil(high / half) * half) - (low === high ? half : 0);
+  const max = -(Math.floor(low / half) * half);
   return (
-    <figure className="m-0">
-      <figcaption className="mb-2 flex justify-between gap-2 text-meta text-muted-foreground">
+    <div data-slot="cardio-pace" className="flex flex-col gap-2">
+      <div className="flex justify-between gap-2 text-meta text-muted-foreground">
         {heading}
         <span>Fastest {formatPace(low)}</span>
-      </figcaption>
-      {/* The heading stays outside role="img", which would hide it from screen readers. */}
-      <svg
-        data-slot="cardio-pace"
-        className="block h-30 w-full border-y border-dashed"
-        viewBox={`0 0 ${width} ${height}`}
-        preserveAspectRatio="none"
-        role="img"
-        aria-label={`Running pace trend (higher is faster): ${points
-          .map((p) => `${p.date} ${formatPace(p.pace)}`)
-          .join(', ')}`}
-      >
-        {points.length > 1 && (
-          <polyline
-            className="stroke-primary stroke-2 [vector-effect:non-scaling-stroke]"
-            fill="none"
-            points={points.map((p, i) => `${x(i)},${y(p.pace)}`).join(' ')}
-          />
-        )}
-        {points.map((p, i) => (
-          <ChartDot key={p.id} x={x(i)} y={y(p.pace)}>
-            <title>{`${p.date} ${formatPace(p.pace)}`}</title>
-          </ChartDot>
-        ))}
-      </svg>
-      <div
-        className="mt-2 flex justify-between gap-2 text-meta text-muted-foreground"
-        aria-hidden="true"
-      >
-        <span>{points[0].date}</span>
-        <span>
-          {formatPace(low)}–{formatPace(high)}
-        </span>
-        <span>{points.at(-1)!.date}</span>
       </div>
-    </figure>
+      <LineChart
+        title="Running pace (faster is higher)"
+        valueLabel="Pace"
+        // "11/3" for "2026-11-03": full dates would widen the label row past a phone.
+        data={points.map((p) => ({
+          label: `${Number(p.date.slice(5, 7))}/${Number(p.date.slice(8, 10))}`,
+          value: -p.pace,
+        }))}
+        min={min}
+        max={max}
+        format={(v) => formatPace(Math.abs(v)) ?? ''}
+      />
+    </div>
   );
 }

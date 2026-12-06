@@ -102,16 +102,13 @@ test('monthly view and the per-kind table', async () => {
 test('running pace trend skips sessions without distance', () => {
   renderStats();
   // 1830 s / 5.02 km = 6:05/km, 1500 s / 5 km = 5:00/km; the 600 s run has no distance.
-  expect(chart(/^Running pace/)).toHaveAttribute(
-    'aria-label',
-    'Running pace trend (higher is faster): 2026-11-03 6:05/km, 2026-11-09 5:00/km',
-  );
+  const figure = screen.getByRole('figure', { name: /^Running pace/ });
+  expect(
+    [...figure.querySelectorAll('tbody tr')].map(
+      (tr) => `${tr.querySelector('th')!.textContent} ${tr.querySelector('td')!.textContent}`,
+    ),
+  ).toEqual(['11/3 6:05/km', '11/9 5:00/km']);
   expect(screen.getByText('Fastest 5:00/km')).toBeInTheDocument();
-  // The SVG stretches with the width; the dots use a non-scaling stroke so they stay round (#263).
-  const dots = chart(/^Running pace/).querySelectorAll('[data-slot="chart-dot"]');
-  expect(dots).toHaveLength(2);
-  expect(chart(/^Running pace/).querySelector('circle')).toBeNull();
-  for (const dot of dots) expect(dot).toHaveClass('[vector-effect:non-scaling-stroke]');
 });
 
 test('one kind only: no per-kind charts; no running distance: a pace note instead of a chart', () => {

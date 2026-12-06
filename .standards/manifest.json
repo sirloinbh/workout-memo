@@ -1,5 +1,5 @@
 {
-  "centralSha": "731d60c6ae9dbc7a6ec08524276782d5975dc0ba",
+  "centralSha": "27a62cbd272912468eed83b5e1aea3b8a463f805",
   "profile": "app",
   "project": "workout-memo",
   "files": {
@@ -240,7 +240,7 @@
     },
     ".standards/lib/render.mjs": {
       "mode": "full",
-      "sha256": "4d6e68367c0d24b2d5771cd5cfad0bcb6e28a9d16efa975b01be7517f2ae1a93",
+      "sha256": "79c6a253da66075d2343b7b11e9ad7030d50ea51937c4029216614233a4ad7f0",
       "source": "scripts/lib/render.mjs"
     },
     ".standards/lib/screen-checks.mjs": {

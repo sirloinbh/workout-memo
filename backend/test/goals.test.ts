@@ -58,7 +58,7 @@ type ApiCall = (
   method?: string,
   body?: unknown,
 ) => Promise<{ status: number; data: unknown }>;
-type SavedGoal = typeof goal & { id: number; achieved: boolean };
+type SavedGoal = typeof goal & { id: number; achieved: boolean; best_weight: number | null };
 
 test('goal API rejects invalid names, periods and numeric targets before persistence', async (t) => {
   let writes = 0;
@@ -110,6 +110,7 @@ test(
         assert.equal(saved.start_date, input.start_date);
         assert.equal(saved.deadline, input.deadline);
         assert.equal(saved.achieved, false);
+        assert.equal(saved.best_weight, null, 'No qualifying set gives null');
 
         const set = { exercise, weight: 100, reps: 10 };
         const createdWorkout = await call('/workouts', 'POST', {
@@ -121,12 +122,23 @@ test(
         const workoutId = (createdWorkout.data as { id: number }).id;
         workoutIds.push(workoutId);
         const cases = [
-          { name: 'equal targets on start date', date: '2000-01-10', sets: [set], achieved: true },
+          {
+            name: 'equal targets on start date',
+            date: '2000-01-10',
+            sets: [set],
+            achieved: true,
+            best: 100,
+          },
           { name: 'equal targets on end date', date: '2000-01-20', sets: [set], achieved: true },
-          { name: 'before start', date: '2000-01-09', sets: [set], achieved: false },
+          { name: 'before start', date: '2000-01-09', sets: [set], achieved: false, best: null },
           { name: 'after end', date: '2000-01-21', sets: [set], achieved: false },
-          { name: 'weight below target', sets: [{ ...set, weight: 99.99 }], achieved: false },
-          { name: 'reps below target', sets: [{ ...set, reps: 9 }], achieved: false },
+          {
+            name: 'weight below target',
+            sets: [{ ...set, weight: 99.99 }],
+            achieved: false,
+            best: 99.99,
+          },
+          { name: 'reps below target', sets: [{ ...set, reps: 9 }], achieved: false, best: null },
           {
             name: 'targets split across sets do not combine',
             sets: [
@@ -134,6 +146,7 @@ test(
               { ...set, weight: 99 },
             ],
             achieved: false,
+            best: 99,
           },
           {
             name: 'different exercise',
@@ -173,7 +186,9 @@ test(
               sets: scenario.sets,
             });
             assert.equal(response.status, 200);
-            assert.equal((await readGoal()).achieved, scenario.achieved);
+            const read = await readGoal();
+            assert.equal(read.achieved, scenario.achieved);
+            if ('best' in scenario) assert.equal(read.best_weight, scenario.best);
           });
         }
         assert.equal((await call(`/workouts/${workoutId}`, 'DELETE')).status, 200);

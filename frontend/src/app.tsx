@@ -230,9 +230,10 @@ function Workspace() {
     ['journal', 'Day log', DayLogIcon],
     ['goals', 'My Goals', Target],
     ['analysis', 'Exercise Analysis', Trophy],
+    // #583: the first four are the phone's bottom tabs; the rest open from the "More" tab.
+    ['overview', 'Dashboard', DashboardIcon],
     ['routines', 'Routine Builder', ListChecks],
     ['body', 'Body records', Scale],
-    ['overview', 'Dashboard', DashboardIcon],
     ['level', 'Level', Milestone],
     // #504: the settings page goes last. Backup & Export and the Machine Library are reached from it (#508).
     ['settings', 'Settings', SettingsIcon],
@@ -317,6 +318,7 @@ function Workspace() {
       <AppShell
         appName="FORM · My Workout Log"
         nav={navItems}
+        navigation="adaptive"
         searchContent={searchContent}
         actions={
           <>

@@ -446,7 +446,7 @@ export function WorkoutEditor({
           </label>
           <div
             data-slot="editor-footer"
-            className="sticky bottom-0 z-10 border-t bg-background pt-3 pb-[max(0.75rem,env(safe-area-inset-bottom))]"
+            className="sticky bottom-0 z-10 border-t bg-background pt-3 pb-[max(0.75rem,env(safe-area-inset-bottom))] max-md:bottom-[calc(env(safe-area-inset-bottom)+3.5rem+1px)] max-md:pb-3"
           >
             <Button type="submit" className="w-full" disabled={saving}>
               {saving && <Spinner size="sm" aria-hidden />}

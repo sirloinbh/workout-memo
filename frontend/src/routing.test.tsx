@@ -5,7 +5,7 @@ import { expect, test } from 'vitest';
 import { App } from './app';
 import { fixClock, json, mockApi } from './test/api';
 import { findLive, queryLive } from './test/live';
-import { openPage } from './test/nav';
+import { fullMenu, openPage } from './test/nav';
 
 // #62: pages are URLs and journal data comes from TanStack Query.
 function mount(path = '/dashboard', failWorkouts = false) {
@@ -33,7 +33,7 @@ function mount(path = '/dashboard', failWorkouts = false) {
       ).length,
   };
 }
-const menu = () => screen.getByRole('navigation', { name: 'Main menu' });
+const menu = () => fullMenu();
 const current = () =>
   within(menu())
     .getAllByRole('link')

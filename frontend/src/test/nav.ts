@@ -5,8 +5,16 @@ import { expect } from 'vitest';
 type User = ReturnType<typeof userEvent.setup>;
 
 // Pages are links in the main menu (#62); the current one is aria-current="page".
+// #583: the shell renders a bottom tab bar, a rail and a sidebar, so the full sidebar (the last "Main menu") is used.
+export const fullMenu = () =>
+  screen
+    .getAllByRole('navigation', { name: 'Main menu' })
+    .reduce((a, b) =>
+      within(b).queryAllByRole('link').length > within(a).queryAllByRole('link').length ? b : a,
+    );
+
 export async function openPage(label: string, user: User = userEvent.setup()) {
-  const menu = screen.getByRole('navigation', { name: 'Main menu' });
+  const menu = fullMenu();
   await user.click(within(menu).getByRole('link', { name: label }));
   await waitFor(() =>
     expect(within(menu).getByRole('link', { name: label })).toHaveAttribute('aria-current', 'page'),

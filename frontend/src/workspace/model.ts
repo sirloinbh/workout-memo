@@ -159,6 +159,8 @@ export type Goal = {
   start_date: string;
   deadline: string;
   achieved: boolean;
+  /** #644: the heaviest completed set with at least the target reps in the period; null if none. */
+  best_weight: number | null;
 };
 export const iso = (d: Date) =>
   `${d.getUTCFullYear()}-${String(d.getUTCMonth() + 1).padStart(2, '0')}-${String(d.getUTCDate()).padStart(2, '0')}`;

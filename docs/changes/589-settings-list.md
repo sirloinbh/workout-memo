@@ -14,3 +14,8 @@ Settings was a short page of cards and links, and the weekly summary switch gave
 ## Verification
 
 Run in the PR description.
+
+## Verification result
+
+- `npm run format:check`, `lint`, `typecheck`, `test:skills`, `test:docs`, `build` and `.standards/check.mjs` pass locally. The full frontend run hit load timeouts in a few files (they pass alone with a longer timeout); `push.test.tsx` needed the priming step and was updated (9/9).
+- Visual baselines: 4 files updated (`settings-360/390/768/1280.png`), from the `visual-baselines` artifact of the CI run. Only the Settings screen changed, to the grouped Data rows.

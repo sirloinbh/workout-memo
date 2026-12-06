@@ -44,11 +44,20 @@ const field = (label: string) => within(form()).getByLabelText(label);
 const stat = (label: string) =>
   screen
     .getAllByText(
-      (_, el) => el?.getAttribute('data-slot') === 'stat' && el.textContent.startsWith(label),
+      (_, el) =>
+        el !== null &&
+        ['stat', 'kpi-card'].includes(el.getAttribute('data-slot') ?? '') &&
+        el.textContent.startsWith(label),
     )
     .at(0)!
-    .querySelector('[data-slot=stat-value]')!.textContent;
-const chart = () => screen.getByRole('img').getAttribute('aria-label') ?? '';
+    .querySelector('[data-slot=stat-value], [data-slot=kpi-value]')!.textContent;
+const chart = () =>
+  `Volume by period: ${[...document.querySelectorAll('[data-slot=volume-chart] tbody tr')]
+    .map(
+      (tr) =>
+        `${tr.querySelector('th')!.textContent} ${tr.querySelector('td')!.textContent.replace(' kg', 'kg')}`,
+    )
+    .join(', ')}`;
 async function choose(ui: ReturnType<typeof mount>, from: string, to: string) {
   await ui.user.click(screen.getByRole('radio', { name: 'Custom' }));
   fireEvent.change(field('Start date'), { target: { value: from } });
@@ -122,32 +131,14 @@ test('a broken range in the address falls back to the default period with a noti
   expect(ui.workoutQueries()[0]).toBe('/api/workouts?from=2026-10-12&to=2026-10-18');
 });
 
-// #101: 31 daily bars label every 3rd day and thin those out further on a narrow plot.
-test('a 31-day range labels every third day in width tiers', async () => {
+// #101, #586: 31 daily bars, one table row per day.
+test('a 31-day range charts one bar per day', async () => {
   const ui = mount();
   await choose(ui, '2026-10-01', '2026-10-31');
-  await waitFor(() => expect(document.querySelectorAll('[data-slot=volume-bar]')).toHaveLength(31));
-  const labels = [...document.querySelectorAll('[data-slot=volume-label]')];
-  expect(labels.map((l) => l.textContent)).toEqual(
-    [1, 4, 7, 10, 13, 16, 19, 22, 25, 28, 31].map((d) => `10/${d}`),
+  await waitFor(() =>
+    expect(document.querySelectorAll('[data-slot=volume-chart] tbody tr')).toHaveLength(31),
   );
-  const tier = (l: Element) =>
-    l.classList.contains('@min-[480px]:inline')
-      ? 'wide'
-      : l.classList.contains('@min-[200px]:inline')
-        ? 'medium'
-        : 'always';
-  expect(labels.map(tier)).toEqual([
-    'always',
-    'wide',
-    'medium',
-    'wide',
-    'always',
-    'wide',
-    'medium',
-    'wide',
-    'always',
-    'wide',
-    'medium',
-  ]);
+  const rows = [...document.querySelectorAll('[data-slot=volume-chart] tbody th')];
+  expect(rows[0].textContent).toBe('10/1');
+  expect(rows.at(-1)!.textContent).toBe('10/31');
 });

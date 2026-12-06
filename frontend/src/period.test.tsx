@@ -39,7 +39,8 @@ function mount(initial: Workout[] = []) {
       records = records.map((w) => (w.id === id ? { ...(body as Workout), id } : w));
     else if (method === 'DELETE') records = records.filter((w) => w.id !== id);
     if (url.pathname !== '/api/workouts') return [];
-    if (method === 'GET') {
+    // The previous-period read for the cards (`view=compare`) never takes the hold.
+    if (method === 'GET' && !url.searchParams.has('view')) {
       const pending = holdWorkouts;
       holdWorkouts = undefined;
       await pending;
@@ -88,12 +89,21 @@ function mount(initial: Workout[] = []) {
 const stat = (label: string) => {
   const card = screen
     .getAllByText(
-      (_, el) => el?.getAttribute('data-slot') === 'stat' && el.textContent.startsWith(label),
+      (_, el) =>
+        el !== null &&
+        ['stat', 'kpi-card'].includes(el.getAttribute('data-slot') ?? '') &&
+        el.textContent.startsWith(label),
     )
     .at(0)!;
-  return card.querySelector('[data-slot=stat-value]')!.textContent;
+  return card.querySelector('[data-slot=stat-value], [data-slot=kpi-value]')!.textContent;
 };
-const chart = () => screen.getByRole('img').getAttribute('aria-label') ?? '';
+const chart = () =>
+  `Volume by period: ${[...document.querySelectorAll('[data-slot=volume-chart] tbody tr')]
+    .map(
+      (tr) =>
+        `${tr.querySelector('th')!.textContent} ${tr.querySelector('td')!.textContent.replace(' kg', 'kg')}`,
+    )
+    .join(', ')}`;
 const rows = () => [...document.querySelectorAll('[data-slot=workout-row]')];
 const loaded = () => waitFor(() => expect(screen.queryByText('Loading records…')).toBeNull());
 
@@ -304,57 +314,56 @@ test('a delayed edit keeps the page blocked until it finishes, then the new peri
   expect(queryLive('alert')).toBeNull();
 });
 
-// #101: bars are sized against the largest bucket and the latest bucket is highlighted.
-test('volume chart sizes bars against the largest bucket and highlights the latest', async () => {
+// #586: the volume chart is the shared bar chart; its table carries one value per bucket.
+test('volume chart lists one bar per day of the week with its volume and no hint once there are records', async () => {
   const ui = mount([workout(1, '2024-02-26', 100), workout(2, '2024-02-28', 200)]);
   await loaded();
   await ui.select('1 week', '2024-02-29');
   await waitFor(() => expect(stat('Total volume')).toBe('3,000kg'));
-  const bars = [...document.querySelectorAll<HTMLElement>('[data-slot=volume-bar]')];
-  expect(bars.map((bar) => bar.style.height)).toEqual([
-    '50%',
-    '0%',
-    '100%',
-    '0%',
-    '0%',
-    '0%',
-    '0%',
+  const table = document.querySelector('[data-slot=volume-chart] table')!;
+  expect([...table.querySelectorAll('tbody tr')].map((tr) => tr.textContent)).toEqual([
+    'Mon1,000 kg',
+    'Tue0 kg',
+    'Wed2,000 kg',
+    'Thu0 kg',
+    'Fri0 kg',
+    'Sat0 kg',
+    'Sun0 kg',
   ]);
-  expect(bars.map((bar) => bar.title)).toEqual([
-    'Mon: 1,000kg',
-    'Tue: 0kg',
-    'Wed: 2,000kg',
-    'Thu: 0kg',
-    'Fri: 0kg',
-    'Sat: 0kg',
-    'Sun: 0kg',
-  ]);
-  expect(bars.at(-1)).toHaveClass('bg-primary');
-  expect(bars.filter((bar) => bar.classList.contains('bg-primary'))).toHaveLength(1);
   expect(screen.queryByText('The chart fills in from your first record')).toBeNull();
 });
 
-// Labels thin out by the plot's width: every 4th always, every 2nd from 200px, all from 480px.
-const labelTiers = () =>
-  [...document.querySelectorAll('[data-slot=volume-label]')].map((label) =>
-    label.classList.contains('@min-[480px]:inline')
-      ? 'wide'
-      : label.classList.contains('@min-[200px]:inline')
-        ? 'medium'
-        : 'always',
-  );
-
-test('volume chart thins date labels by the plot width past a week', async () => {
+test('volume chart shows 12 weekly bars for 12 weeks and a hint while empty', async () => {
   const ui = mount();
   await loaded();
   expect(screen.getByText('The chart fills in from your first record')).toBeInTheDocument();
-  // A week of weekday labels is short enough to show them all.
-  expect(labelTiers()).toEqual(Array(7).fill('always'));
   await ui.select('12 weeks', '2025-01-05');
   await loaded();
-  await waitFor(() => expect(document.querySelectorAll('[data-slot=volume-bar]')).toHaveLength(12));
-  const quarter = ['always', 'wide', 'medium', 'wide'];
-  expect(labelTiers()).toEqual([...quarter, ...quarter, ...quarter]);
+  await waitFor(() =>
+    expect(document.querySelectorAll('[data-slot=volume-chart] tbody tr')).toHaveLength(12),
+  );
+});
+
+// #586: the previous period of the same length feeds the change on the cards.
+test('volume card shows the change from the previous period with a sparkline', async () => {
+  const ui = mount([workout(1, '2024-02-21', 100), workout(2, '2024-02-28', 200)]);
+  await loaded();
+  await ui.select('1 week', '2024-02-29');
+  await waitFor(() => expect(stat('Total volume')).toBe('2,000kg'));
+  const card = screen
+    .getAllByText(
+      (_, el) =>
+        el?.getAttribute('data-slot') === 'kpi-card' && /Total volume/.test(el.textContent),
+    )
+    .at(0)!;
+  await waitFor(() =>
+    expect(card.querySelector('[data-slot=kpi-change]')?.textContent).toBe(
+      '▲Up: 100% vs previous period',
+    ),
+  );
+  expect(card.querySelector('[data-slot=sparkline]')).toHaveAccessibleName(
+    'Volume by period, 7 points',
+  );
 });
 
 // #101: the workout list card moved to the common Card, Badge and EmptyState.

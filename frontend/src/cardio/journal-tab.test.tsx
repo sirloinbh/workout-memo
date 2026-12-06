@@ -79,7 +79,10 @@ const kind = (name: string) => within(kinds()).getByRole('radio', { name });
 const statCard = (label: string) =>
   screen
     .queryAllByText(
-      (_, el) => el?.getAttribute('data-slot') === 'stat' && el.textContent.startsWith(label),
+      (_, el) =>
+        el !== null &&
+        ['stat', 'kpi-card'].includes(el.getAttribute('data-slot') ?? '') &&
+        el.textContent.startsWith(label),
     )
     .at(0);
 
@@ -173,9 +176,12 @@ test('the dashboard shows one cardio card only when the period has a session', a
   ]);
   await waitFor(() => expect(statCard('Cardio')).toBeDefined());
   const card = statCard('Cardio')!;
-  expect(card.querySelector('[data-slot=stat-value]')).toHaveTextContent('8.2km');
+  expect(card.querySelector('[data-slot=stat-value], [data-slot=kpi-value]')).toHaveTextContent(
+    '8.2km',
+  );
   expect(card).toHaveTextContent('2 sessions · 1:32:05');
-  expect(ui.gets('/api/cardio-sessions')).toHaveLength(1);
+  // The period and the previous period of the same length (#586).
+  expect(ui.gets('/api/cardio-sessions')).toHaveLength(2);
 
   // The day alone (10/15) has none: the card goes away.
   await ui.user.click(screen.getByRole('radio', { name: '1 day' }));

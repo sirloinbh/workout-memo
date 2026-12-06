@@ -32,7 +32,14 @@ export function DashboardPage({
   return (
     <>
       {periodControls}
-      <StatsGrid workouts={workouts} goals={goals} cardioSessions={cardioSessions} />
+      <StatsGrid
+        workouts={workouts}
+        goals={goals}
+        cardioSessions={cardioSessions}
+        from={from}
+        to={to}
+        custom={custom}
+      />
       <div className="mb-6">
         <Card className="gap-0 py-0 shadow-none">
           <CardHeader className="px-4 pt-5 md:px-6 md:pt-6">

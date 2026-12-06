@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react';
 
 import { formatDuration } from '../cardio/format';
+import { BulletChart } from '../components/chart/goal-chart';
 import { Badge } from '../components/ui/badge';
 import { Button } from '../components/ui/button';
 import { Card, CardDescription, CardTitle } from '../components/ui/card';
@@ -9,7 +10,6 @@ import {
   distanceOf,
   type GoalShape,
   goalTitle,
-  percentOf,
   request,
   type StoredGoal,
   targetOf,
@@ -72,28 +72,16 @@ export function GoalCard({
       <CardDescription className="mt-1 text-caption">{typeLabels[goal.goal_type]}</CardDescription>
       {p.kind === 'period' ? (
         <>
+          {/* #586: a bullet chart (role="meter") shows this period against the target tick. */}
           {p.current && (
-            <>
-              <p className="mt-5 text-body-sm">
-                This {unit} {amount(goal, p.current.value)}{' '}
-                <span className="text-muted-foreground">/ {amount(goal, targetOf(goal))}</span>
-              </p>
-              <div
-                role="progressbar"
-                aria-label={`${title} progress this ${unit}`}
-                aria-valuemin={0}
-                aria-valuemax={100}
-                aria-valuenow={Math.round(percentOf(p.current.value, targetOf(goal)))}
-                className="mt-2 h-2 w-full overflow-hidden rounded-full bg-muted"
-              >
-                <div
-                  className="h-full rounded-full bg-primary"
-                  style={{
-                    width: `${percentOf(p.current.value, targetOf(goal))}%`,
-                  }}
-                />
-              </div>
-            </>
+            <BulletChart
+              className="mt-5 w-full"
+              label={`This ${unit}`}
+              value={p.current.value}
+              {...(targetOf(goal) > 0 ? { target: targetOf(goal), max: targetOf(goal) } : {})}
+              valueText={`${amount(goal, p.current.value)} / ${amount(goal, targetOf(goal))}`}
+              tone={goal.achieved ? 'success' : 'primary'}
+            />
           )}
           <p className="mt-3 text-body-sm text-muted-foreground">
             {unit === 'week' ? 'Weeks' : 'Months'} achieved {p.periods_achieved} /{' '}

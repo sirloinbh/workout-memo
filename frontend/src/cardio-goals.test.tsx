@@ -87,10 +87,9 @@ test('cardio goals show the current period, achieved periods and records', async
 
   const week = card('Weekly running 15 km');
   expect(within(week).getByText('In progress')).toHaveAttribute('data-slot', 'badge');
-  expect(week.textContent).toMatch(/This week 9\.5 km \/ 15 km/);
-  expect(
-    within(week).getByRole('progressbar', { name: 'Weekly running 15 km progress this week' }),
-  ).toHaveAttribute('aria-valuenow', '63');
+  const meter = within(week).getByRole('meter', { name: 'This week' });
+  expect(meter).toHaveAttribute('aria-valuenow', '9.5');
+  expect(meter).toHaveAttribute('aria-valuetext', '9.5 km / 15 km');
   expect(week.textContent).toMatch(/Weeks achieved 1 \/ 3 total/);
 
   const record = card('Running 5 km within 30:00');
@@ -100,7 +99,7 @@ test('cardio goals show the current period, achieved periods and records', async
   // After the deadline there is no current period: Period ended with the period summary only.
   const over = card('Weekly cardio 3 sessions');
   expect(within(over).getByText('Period ended')).toBeInTheDocument();
-  expect(within(over).queryByRole('progressbar')).toBeNull();
+  expect(within(over).queryByRole('meter')).toBeNull();
   expect(over.textContent).toMatch(/Weeks achieved 1 \/ 1 total/);
 });
 
@@ -304,13 +303,13 @@ test('an achieved goal offers its next goal and fills the add form with it', asy
   await waitFor(() => expect(posted).toEqual([next]));
 });
 
-// #386: a goal whose target is 0 has a 0% bar, never NaN.
-test('a progress bar with a zero target reads 0, not NaN', async () => {
+// #386: a goal whose target is 0 draws an empty bullet chart, never NaN.
+test('a bullet chart with a zero target reads 0, not NaN', async () => {
   const ui = mount([{ ...weekly, target_distance_km: 0 }]);
   render(<App />);
   await openPage('My Goals', ui.user);
-  await within(section()).findByRole('progressbar');
-  const bar = within(section()).getByRole('progressbar');
-  expect(bar).toHaveAttribute('aria-valuenow', '0');
+  await within(section()).findByRole('meter');
+  const bar = within(section()).getByRole('meter');
+  expect(bar).toHaveAttribute('aria-valuemin', '0');
   expect(section().innerHTML).not.toMatch(/NaN|Infinity/);
 });

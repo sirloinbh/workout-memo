@@ -43,7 +43,7 @@ test('it starts off and turning it on and off is saved on the server', async () 
   const mock = api();
   const user = userEvent.setup();
   render(<WeeklySummaryToggle />);
-  const toggle = await screen.findByRole('switch', { name: /weekly summary on Sunday at 21:00/ });
+  const toggle = await screen.findByRole('switch', { name: /weekly summary/i });
   expect(toggle.getAttribute('aria-checked')).toBe('false');
   await user.click(toggle);
   await waitFor(() => expect(toggle.getAttribute('aria-checked')).toBe('true'));
@@ -66,6 +66,49 @@ test('turning it on asks for notification permission first, and a refusal leaves
   expect(await screen.findByText(/Notifications are blocked for this site/)).toBeTruthy();
   expect(toggle.getAttribute('aria-checked')).toBe('false');
   expect(mock.requests.some((r) => r.method === 'PUT')).toBe(false);
+});
+
+test('before the browser prompt a priming message explains the push, and "Not now" leaves the prompt unused', async () => {
+  vi.stubGlobal('Notification', { permission: 'default' });
+  try {
+    loadPushStatus.mockResolvedValue({ status: 'off', publicKey: 'key' });
+    enablePush.mockResolvedValue('on');
+    const mock = api();
+    const user = userEvent.setup();
+    render(<WeeklySummaryToggle />);
+    await user.click(await screen.findByRole('switch', { name: /weekly summary/i }));
+    expect(
+      await screen.findByRole('heading', { name: 'Turn on the weekly summary?' }),
+    ).toBeTruthy();
+    expect(enablePush).not.toHaveBeenCalled();
+    await user.click(screen.getByRole('button', { name: 'Not now' }));
+    expect(screen.queryByRole('heading', { name: 'Turn on the weekly summary?' })).toBeNull();
+    expect(enablePush).not.toHaveBeenCalled();
+    await user.click(screen.getByRole('switch', { name: /weekly summary/i }));
+    await user.click(await screen.findByRole('button', { name: 'Turn on' }));
+    expect(enablePush).toHaveBeenCalledWith('key');
+    await waitFor(() =>
+      expect(mock.requests.at(-1)).toMatchObject({ method: 'PUT', body: { enabled: true } }),
+    );
+  } finally {
+    vi.unstubAllGlobals();
+  }
+});
+
+test('when the browser blocks notifications the switch is off and a recovery card can check again', async () => {
+  loadPushStatus.mockResolvedValueOnce({ status: 'denied', publicKey: 'key' });
+  loadPushStatus.mockResolvedValueOnce({ status: 'on', publicKey: 'key' });
+  api();
+  const user = userEvent.setup();
+  render(<WeeklySummaryToggle />);
+  const toggle = await screen.findByRole('switch', { name: /weekly summary/i });
+  expect(toggle).toBeDisabled();
+  expect(screen.getByRole('heading', { name: 'Notifications are blocked' })).toBeTruthy();
+  await user.click(screen.getByRole('button', { name: 'Check again' }));
+  await waitFor(() =>
+    expect(screen.queryByRole('heading', { name: 'Notifications are blocked' })).toBeNull(),
+  );
+  expect(screen.getByRole('switch', { name: /weekly summary/i })).toBeEnabled();
 });
 
 test('a server error is shown and the switch stays as it was', async () => {

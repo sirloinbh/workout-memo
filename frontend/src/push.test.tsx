@@ -209,7 +209,7 @@ async function openSettings(ui: ReturnType<typeof mount>) {
   await openPage('Settings', ui.user);
   return within(screen.getByRole('main'));
 }
-const toggleName = 'Send me a weekly summary on Sunday at 21:00';
+const toggleName = /weekly summary/i;
 
 test('Settings has no rest-over switch and, without server keys, no weekly summary switch', async () => {
   browser('default');
@@ -228,6 +228,9 @@ test('turning on the weekly summary asks for permission, subscribes and saves th
   expect(dialog.queryByLabelText(/when rest ends/)).toBeNull();
   expect(toggle).toHaveAttribute('aria-checked', 'false');
   await ui.user.click(toggle);
+  // #589: the app explains the push before the browser asks.
+  expect(b.requestPermission).not.toHaveBeenCalled();
+  await ui.user.click(await dialog.findByRole('button', { name: 'Turn on' }));
   await waitFor(() => expect(toggle).toHaveAttribute('aria-checked', 'true'));
   expect(b.requestPermission).toHaveBeenCalledTimes(1);
   expect(b.serviceWorker.register).toHaveBeenCalledWith('/push/sw.js', { scope: '/push/' });
@@ -258,6 +261,7 @@ test('if the server cannot save the subscription, nothing is left half-enabled',
   const dialog = within(screen.getByRole('main'));
   const toggle = await dialog.findByLabelText(toggleName);
   await user.click(toggle);
+  await user.click(await dialog.findByRole('button', { name: 'Turn on' }));
   expect(
     await screen.findByText('Push notifications are not set up on the server'),
   ).toBeInTheDocument();

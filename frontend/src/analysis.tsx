@@ -24,6 +24,7 @@ import { Button } from './components/ui/button';
 import { Card, CardContent, CardHeader, CardTitle } from './components/ui/card';
 import { DateStepper, RangeSummary } from './components/ui/date-stepper';
 import { EmptyState } from './components/ui/empty-state';
+import { PageHeader } from './components/ui/page-header';
 import { SegmentedControl } from './components/ui/segmented-control';
 import { SkeletonCard } from './components/ui/skeleton';
 import { Spinner } from './components/ui/spinner';
@@ -117,9 +118,12 @@ export function Analysis() {
   }
   return (
     <section data-slot="analysis-page">
-      <h2 className="mb-3 text-body font-semibold">
-        Exercise Analysis · PRs and weekly volume by body part
-      </h2>
+      {/* #652: the page's h1 like the other pages. */}
+      <PageHeader
+        className="mb-6 md:mb-9"
+        title="Exercise Analysis"
+        description="PRs and weekly volume by body part"
+      />
       {/* #224's period controls; like the dashboard, the date wraps under the tabs on phones. */}
       <div className="flex flex-wrap items-center justify-between gap-3">
         <SegmentedControl

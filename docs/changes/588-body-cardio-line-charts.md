@@ -20,4 +20,4 @@
 - Points sit one per record, evenly spaced, not by calendar day as before.
 - **Not done: drag-to-select range (chart-brushing).** The shared `BrushChart` is bar-only and the managed chart code cannot be edited here; the period selector still narrows the range. Raised with the coordinator.
 - No min/max band: body records have no reference range to draw, so `AreaChart` is not used.
-- Visual baselines: see the PR for the number of files regenerated from the CI artifact.
+- Visual baselines: 4 files (`body` at 360, 390, 768 and 1280) were regenerated from the CI `visual-baselines` artifact; no other screen differed.

@@ -62,6 +62,20 @@ import { type RecordsProps } from './workspace/workout-records';
 
 // #561: the Level menu's goal in plain words; the goal values themselves are entered on the page.
 const levelGoal = 'Strength and running';
+// #645: the browser tab, history and app switcher name the page. Backup and Machines are reached from Settings, so
+// they are not in the menu.
+const pageTitles: Record<Page, string> = {
+  journal: 'Day log',
+  overview: 'Dashboard',
+  goals: 'My Goals',
+  analysis: 'Exercise Analysis',
+  routines: 'Routine Builder',
+  body: 'Body records',
+  machines: 'Machine Library',
+  level: 'Level',
+  backup: 'Backup & Export',
+  settings: 'Settings',
+};
 const pageFallback = (
   <div role="status" aria-busy="true" aria-label="Loading page" className="mt-4">
     <SkeletonCard />
@@ -111,6 +125,9 @@ function Workspace() {
   const setPage = (next: Page) => void navigate(pages[next]);
   // #528: drop the browser keys of a removed feature once.
   useEffect(clearLegacyStorage, []);
+  useEffect(() => {
+    document.title = pageTitles[page] + ' · FORM';
+  }, [page]);
   const queryClient = useQueryClient();
   const range = usePeriodRange(page);
   const { customRange, journalTab, setJournalTab, from, to } = range;

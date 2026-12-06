@@ -80,6 +80,7 @@ export function GoalForm({
           <CommonInput
             className={touchText}
             type="number"
+            inputMode="decimal"
             min="0"
             max="99999"
             step="0.25"
@@ -92,6 +93,7 @@ export function GoalForm({
           <CommonInput
             className={touchText}
             type="number"
+            inputMode="numeric"
             min="1"
             max="1000"
             {...register('target_reps', { valueAsNumber: true })}
@@ -220,6 +222,7 @@ export function GoalSuggestion({
           <CommonInput
             className={touchText}
             type="number"
+            inputMode="decimal"
             min="0.01"
             max="100"
             step="0.01"

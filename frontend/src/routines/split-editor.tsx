@@ -148,6 +148,7 @@ export function SplitEditor({
                 className={touchText}
                 required
                 type="number"
+                inputMode={key === 'weight' ? 'decimal' : 'numeric'}
                 min={key === 'weight' ? 0 : 1}
                 max={key === 'weight' ? 99999 : key === 'sets' ? 200 : 1000}
                 step={key === 'weight' ? 'any' : 1}

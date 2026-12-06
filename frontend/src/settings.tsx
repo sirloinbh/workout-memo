@@ -1,52 +1,45 @@
 import { ArrowRight } from 'lucide-react';
 import { Link } from 'react-router';
 
-import { Card, CardContent, CardHeader, CardTitle } from './components/ui/card';
+import { SettingsGroup, SettingsRow } from './components/settings/settings-list';
+import { ThemeSwitcher } from './components/settings/theme-switcher';
 import { PageHeader } from './components/ui/page-header';
+import { DARK_ONLY } from './lib/theme-config';
 import { pages } from './workspace/model';
 import { WeeklySummaryToggle } from './workspace/weekly-summary-toggle';
 
+const rowLink =
+  'inline-flex min-h-9 items-center gap-1 text-foreground underline-offset-4 hover:underline pointer-coarse:min-h-11';
+
 /**
- * #508: every preference in one place. The weekly summary notification switch, and the
- * links to the data pages (Backup & Export, Machine Library) that used to sit in the main menu.
+ * #508, #589: every preference in one place, as grouped rows (Atlas settings-list): Data (links to
+ * Backup & Export and the Machine Library), Notifications (the weekly summary push) and Appearance
+ * (the theme, mirroring the header menu; a dark-only app has no theme choice, so no group).
  */
 export function Settings() {
   return (
     <div className="flex flex-col gap-6">
       <PageHeader title="Settings" />
-      <Card>
-        <CardHeader>
-          <CardTitle className="text-body font-semibold">Notifications</CardTitle>
-        </CardHeader>
-        <CardContent className="flex flex-col gap-4">
-          <WeeklySummaryToggle />
-        </CardContent>
-      </Card>
-      <Card>
-        <CardHeader>
-          <CardTitle className="text-body font-semibold">Data</CardTitle>
-        </CardHeader>
-        <CardContent>
-          <ul className="flex flex-col gap-2 text-body-sm">
-            <li>
-              <Link
-                to={pages.backup}
-                className="inline-flex min-h-9 items-center gap-1 underline-offset-4 hover:underline pointer-coarse:min-h-11"
-              >
-                Backup &amp; Export <ArrowRight className="size-4" aria-hidden />
-              </Link>
-            </li>
-            <li>
-              <Link
-                to={pages.machines}
-                className="inline-flex min-h-9 items-center gap-1 underline-offset-4 hover:underline pointer-coarse:min-h-11"
-              >
-                Machine Library <ArrowRight className="size-4" aria-hidden />
-              </Link>
-            </li>
-          </ul>
-        </CardContent>
-      </Card>
+      <SettingsGroup title="Data">
+        <SettingsRow label="Backup & Export" description="Download or restore your workouts.">
+          <Link to={pages.backup} className={rowLink} aria-label="Open Backup & Export">
+            Open <ArrowRight className="size-4" aria-hidden />
+          </Link>
+        </SettingsRow>
+        <SettingsRow label="Machine Library" description="Base weights of the machines you use.">
+          <Link to={pages.machines} className={rowLink} aria-label="Open Machine Library">
+            Open <ArrowRight className="size-4" aria-hidden />
+          </Link>
+        </SettingsRow>
+      </SettingsGroup>
+      <WeeklySummaryToggle />
+      {DARK_ONLY ? null : (
+        <SettingsGroup title="Appearance">
+          <SettingsRow label="Theme" description="Follows the header menu.">
+            <ThemeSwitcher />
+          </SettingsRow>
+        </SettingsGroup>
+      )}
     </div>
   );
 }

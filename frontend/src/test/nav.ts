@@ -16,7 +16,7 @@ export async function openPage(label: string, user: User = userEvent.setup()) {
 // #508: Backup & Export and the Machine Library are reached from Settings, not the main menu.
 export async function openFromSettings(label: string, user: User = userEvent.setup()) {
   await openPage('Settings', user);
-  await user.click(await screen.findByRole('link', { name: label }));
+  await user.click(await screen.findByRole('link', { name: `Open ${label}` }));
   await waitFor(() =>
     expect(window.location.pathname).toBe(label === 'Backup & Export' ? '/backup' : '/machines'),
   );

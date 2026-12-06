@@ -16,7 +16,7 @@ On a phone every page change took two taps (header menu button, then the page). 
 ## Notes
 
 - The menu opened from More is the kit's side sheet, not a bottom sheet; the kit has no bottom-sheet menu for navigation.
-- Visual baselines for the phone shell change and are refreshed by CI/container.
+- Visual baselines: 46 files in `e2e/__screenshots__/ui-visual.spec.ts/` (11 at 360, 11 at 390, 12 at 768, 12 at 1280) were refreshed from the `visual-baselines` artifact of the CI container run, because every screen now shows the bottom tab bar (phone), the rail (768) or the reordered sidebar (1280).
 
 ## Verification
 

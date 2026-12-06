@@ -400,3 +400,14 @@ test('double-clicking the delete confirmation sends one DELETE', async () => {
   expect(ui.requests.filter((r) => r.method === 'DELETE')).toHaveLength(1);
   expect(queryLive('alert')).toBeNull();
 });
+
+// #655: the card shows its title once and has no legend for a single series.
+test('the volume card has one visible title and no legend', async () => {
+  mount([workout(1, '2024-02-26', 100)]);
+  await loaded();
+  const card = screen
+    .getByRole('heading', { level: 2, name: 'Training volume' })
+    .closest('[data-slot=card]')!;
+  expect(card.querySelector('[data-slot=card-action]')).toBeNull();
+  expect(card.querySelector('figure')).toHaveClass('[&_figcaption]:sr-only');
+});

@@ -1,7 +1,7 @@
 import type React from 'react';
 
 import type { CardioSession } from '../cardio/api';
-import { Card, CardAction, CardHeader, CardTitle } from '../components/ui/card';
+import { Card, CardHeader, CardTitle } from '../components/ui/card';
 import { ActivityCalendar } from './activity-calendar';
 import type { Goal, Page } from './model';
 import { StatsGrid } from './stats-grid';
@@ -46,10 +46,6 @@ export function DashboardPage({
             <CardTitle asHeading="h2" className="text-body font-semibold">
               Training volume
             </CardTitle>
-            <CardAction className="flex items-center gap-2 text-meta whitespace-nowrap">
-              <i aria-hidden className="size-2 rounded-xs bg-primary" />
-              Volume (kg)
-            </CardAction>
           </CardHeader>
           <VolumeChart workouts={workouts} from={from} to={to} custom={custom} />
         </Card>

@@ -2269,7 +2269,7 @@
     },
     "/api/goals": {
       "get": {
-        "summary": "Goal list with the server-evaluated achieved",
+        "summary": "Goal list with the server-evaluated achieved and best_weight",
         "responses": {
           "200": {
             "description": "Success",

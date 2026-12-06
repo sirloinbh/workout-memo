@@ -16,6 +16,25 @@ function mount(path = '/dashboard', failWorkouts = false) {
     if (url.pathname === '/api/workouts' && fail)
       return json({ error: 'Storage connection failed' }, 500);
     if (url.pathname === '/api/routine-progress') return { today: '2026-10-15', routine: null };
+    // #645: the title tests open every page, so the pages that read an object get an empty one.
+    if (url.pathname === '/api/analysis') return { exercises: [], weeks: [], today: '2026-10-15' };
+    if (url.pathname === '/api/level')
+      return {
+        today: '2026-10-15',
+        fixed: false,
+        fixedOn: null,
+        lv0Start: '2026-10-01',
+        lv1Start: '2027-01-01',
+        currentLevel: 0,
+        version: 0,
+        metrics: [],
+        plan: [],
+        ladder: [],
+        results: [],
+        revisions: [],
+        subGoals: [],
+        links: [],
+      };
     return [];
   });
   const user = userEvent.setup();
@@ -132,4 +151,28 @@ test('the old Backup and Machine Library addresses still open their pages (#508)
   mount('/backup');
   expect(await screen.findByRole('heading', { name: 'Backup & Export' })).toBeInTheDocument();
   expect(window.location.pathname).toBe('/backup');
+});
+
+// #645: every page names itself in the browser tab.
+test.each([
+  ['/', 'Day log'],
+  ['/dashboard', 'Dashboard'],
+  ['/goals', 'My Goals'],
+  ['/analysis', 'Exercise Analysis'],
+  ['/routines', 'Routine Builder'],
+  ['/body', 'Body records'],
+  ['/machines', 'Machine Library'],
+  ['/level', 'Level'],
+  ['/backup', 'Backup & Export'],
+  ['/settings', 'Settings'],
+])('%s sets the tab title to "%s · FORM"', async (path, name) => {
+  mount(path);
+  await waitFor(() => expect(document.title).toBe(name + ' · FORM'));
+});
+
+test('moving to another page changes the tab title', async () => {
+  const ui = mount('/dashboard');
+  await waitFor(() => expect(document.title).toBe('Dashboard · FORM'));
+  await ui.user.click(within(menu()).getByRole('link', { name: 'My Goals' }));
+  await waitFor(() => expect(document.title).toBe('My Goals · FORM'));
 });

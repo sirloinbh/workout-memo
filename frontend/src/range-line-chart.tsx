@@ -30,15 +30,20 @@ export function RangeLineChart({
   const shown = range ? data.slice(range.start, range.end + 1) : data;
   return (
     <div data-slot="range-line-chart" className="flex flex-col gap-3">
-      <BrushChart
-        title={`Pick a period: ${typeof title === 'string' ? title : 'chart'}`}
-        data={overview ?? data}
-        range={range}
-        onRangeChange={setPicked}
-        variant="line"
-        showTotal={false}
-        format={overviewFormat ?? line.format}
-      />
+      {/* Each point stays a 44px tap target (#104): a long series scrolls sideways, and the title and the
+          status line stay in view (sticky, one container wide). */}
+      <div className="@container overflow-x-auto">
+        <BrushChart
+          title={`Pick a period: ${typeof title === 'string' ? title : 'chart'}`}
+          data={overview ?? data}
+          range={range}
+          onRangeChange={setPicked}
+          variant="line"
+          showTotal={false}
+          format={overviewFormat ?? line.format}
+          className="w-max min-w-full [&_button]:min-w-11 [&>div:last-child]:sticky [&>div:last-child]:left-0 [&>div:last-child]:w-[100cqw] [&>div[aria-hidden=true]>span]:min-w-11 [&>figcaption]:sticky [&>figcaption]:left-0"
+        />
+      </div>
       <LineChart title={title} data={shown} {...line} />
     </div>
   );

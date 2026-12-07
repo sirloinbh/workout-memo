@@ -11,9 +11,9 @@ type Result = { title: string; href: string; kind: string; snippet: string };
 // #550: the search against the real tables. Skipped (not passed) without TEST_DATABASE_URL.
 test(
   'a word from a saved workout and goal finds it; % matches literally',
-  { skip: !process.env.TEST_DATABASE_URL },
+  { skip: !process.env['TEST_DATABASE_URL'] },
   async () => {
-    const pool = new Pool({ connectionString: process.env.TEST_DATABASE_URL });
+    const pool = new Pool({ connectionString: process.env['TEST_DATABASE_URL'] });
     const marker = 'zzsearch550';
     const server = await listenApp(createApp(pool));
     const ids: { workout?: number; goal?: number } = {};

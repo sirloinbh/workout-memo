@@ -5,6 +5,7 @@ import { test } from 'node:test';
 import { Pool } from 'pg';
 
 import { workoutSchema } from '../src/domain.js';
+import { at } from './at.js';
 
 test('set notes are optional for older clients and bounded like journal notes', () => {
   const workout = {
@@ -12,7 +13,7 @@ test('set notes are optional for older clients and bounded like journal notes', 
     title: 'Lower body',
     sets: [{ exercise: 'Squat', weight: 20, reps: 10 }],
   };
-  assert.equal(workoutSchema.parse(workout).sets[0].notes, '');
+  assert.equal(at(workoutSchema.parse(workout).sets, 0).notes, '');
   for (const notes of [null, 123, 'x'.repeat(4001)]) {
     assert.equal(
       workoutSchema.safeParse({ ...workout, sets: [{ ...workout.sets[0], notes }] }).success,
@@ -29,10 +30,10 @@ test('set notes are optional for older clients and bounded like journal notes', 
 test(
   'set notes migration preserves older rows and can be reapplied',
   {
-    skip: !process.env.TEST_DATABASE_URL,
+    skip: !process.env['TEST_DATABASE_URL'],
   },
   async () => {
-    const pool = new Pool({ connectionString: process.env.TEST_DATABASE_URL });
+    const pool = new Pool({ connectionString: process.env['TEST_DATABASE_URL'] });
     const client = await pool.connect();
     try {
       await client.query('BEGIN');

@@ -10,9 +10,9 @@ import { listenApp } from './listen.js';
 // #579: backup file names, analysis, goal judgment and weight steps all read the clock createApp was given.
 test(
   'PostgreSQL: every date path uses the injected today',
-  { skip: !process.env.TEST_DATABASE_URL },
+  { skip: !process.env['TEST_DATABASE_URL'] },
   async () => {
-    const pool = new Pool({ connectionString: process.env.TEST_DATABASE_URL });
+    const pool = new Pool({ connectionString: process.env['TEST_DATABASE_URL'] });
     const pinned = '1986-04-10';
     // A second app on the same database with a later clock may save what the pinned clock calls the future.
     const later = await listenApp(createApp(pool, { today: () => '1986-12-31' }));

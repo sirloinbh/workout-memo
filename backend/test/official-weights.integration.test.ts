@@ -6,6 +6,7 @@ import { test } from 'node:test';
 import { Pool } from 'pg';
 
 import { createApp } from '../src/app.js';
+import { at } from './at.js';
 import { listenApp } from './listen.js';
 
 const migration = readFileSync(
@@ -20,9 +21,9 @@ const followup = readFileSync(
 
 test(
   'official references are read with sources and never overwrite user weights or past totals',
-  { skip: !process.env.TEST_DATABASE_URL },
+  { skip: !process.env['TEST_DATABASE_URL'] },
   async (t) => {
-    const pool = new Pool({ connectionString: process.env.TEST_DATABASE_URL });
+    const pool = new Pool({ connectionString: process.env['TEST_DATABASE_URL'] });
     const server = await listenApp(createApp(pool));
     const machineIds: number[] = [];
     let workoutId: number | undefined;
@@ -195,7 +196,7 @@ test(
       await t.test('omitting official_weight_id on update keeps the stored link', async () => {
         const updated = await call(`/machines/${machineIds[2]}`, 'PUT', editBody);
         assert.equal(updated.status, 200);
-        assert.equal(await linkOf(machineIds[2]), bench.id);
+        assert.equal(await linkOf(at(machineIds, 2)), bench.id);
         assert.deepEqual(await snapshot(), before);
       });
       await t.test('switching and explicit null unlink keep base weight and totals', async () => {
@@ -205,7 +206,7 @@ test(
             official_weight_id,
           });
           assert.equal(updated.status, 200);
-          assert.equal(await linkOf(machineIds[2]), official_weight_id);
+          assert.equal(await linkOf(at(machineIds, 2)), official_weight_id);
           assert.deepEqual(await snapshot(), before);
         }
       });
@@ -230,7 +231,7 @@ test(
           (await pool.query('SELECT 1 FROM machines WHERE name=$1', [`${name}-unknown`])).rowCount,
           0,
         );
-        assert.equal(await linkOf(machineIds[1]), bench.id, 'Rejected update keeps the link');
+        assert.equal(await linkOf(at(machineIds, 1)), bench.id, 'Rejected update keeps the link');
         assert.deepEqual(await snapshot(), before);
       });
     } finally {

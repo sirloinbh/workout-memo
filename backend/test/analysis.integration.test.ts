@@ -5,6 +5,7 @@ import { test } from 'node:test';
 import { Pool } from 'pg';
 
 import { createApp } from '../src/app.js';
+import { at } from './at.js';
 import { listenApp } from './listen.js';
 
 type PR = { value: number; date: string; ties: number } | null;
@@ -25,9 +26,9 @@ type Week = {
 
 test(
   'PostgreSQL exercise analysis: normalized identity, mapping, future exclusion, edit/delete recompute',
-  { skip: !process.env.TEST_DATABASE_URL },
+  { skip: !process.env['TEST_DATABASE_URL'] },
   async () => {
-    const pool = new Pool({ connectionString: process.env.TEST_DATABASE_URL });
+    const pool = new Pool({ connectionString: process.env['TEST_DATABASE_URL'] });
     const server = await listenApp(createApp(pool));
     const address = server.address();
     assert.ok(address && typeof address !== 'string');
@@ -139,12 +140,12 @@ test(
       const r = own.find((x) => x.key === row.toLowerCase())!;
       assert.deepEqual(r.body_parts, []);
       assert.equal(weeks.length, 1);
-      assert.equal(weeks[0].week_start, '1987-03-02');
-      assert.equal(weeks[0].sets, 3);
-      assert.equal(weeks[0].volume, 1640);
-      assert.deepEqual(part(weeks[0], '가슴'), { body_part: '가슴', sets: 2, volume: 1000 });
-      assert.deepEqual(part(weeks[0], '어깨'), { body_part: '어깨', sets: 2, volume: 1000 });
-      assert.deepEqual(part(weeks[0], '미분류'), { body_part: '미분류', sets: 1, volume: 640 });
+      assert.equal(at(weeks, 0).week_start, '1987-03-02');
+      assert.equal(at(weeks, 0).sets, 3);
+      assert.equal(at(weeks, 0).volume, 1640);
+      assert.deepEqual(part(at(weeks, 0), '가슴'), { body_part: '가슴', sets: 2, volume: 1000 });
+      assert.deepEqual(part(at(weeks, 0), '어깨'), { body_part: '어깨', sets: 2, volume: 1000 });
+      assert.deepEqual(part(at(weeks, 0), '미분류'), { body_part: '미분류', sets: 1, volume: 640 });
 
       // Goals share the same identity rule.
       const goal = await call(
@@ -183,15 +184,15 @@ test(
         [100, '1987-03-08', 1],
       );
       assert.equal(own.length, 1, 'The deleted row exercise disappears');
-      assert.equal(weeks[0].sets, 1);
-      assert.equal(part(weeks[0], '미분류').sets, 0);
+      assert.equal(at(weeks, 0).sets, 1);
+      assert.equal(part(at(weeks, 0), '미분류').sets, 0);
 
       // Clearing the mapping moves the exercise to 미분류.
       await call('/exercise-body-parts', 'PUT', { exercise: bench, body_parts: [] });
       ({ own, weeks } = await analysis());
-      assert.deepEqual(own[0].body_parts, []);
-      assert.deepEqual(part(weeks[0], '미분류'), { body_part: '미분류', sets: 1, volume: 500 });
-      assert.equal(part(weeks[0], '가슴').sets, 0);
+      assert.deepEqual(at(own, 0).body_parts, []);
+      assert.deepEqual(part(at(weeks, 0), '미분류'), { body_part: '미분류', sets: 1, volume: 500 });
+      assert.equal(part(at(weeks, 0), '가슴').sets, 0);
     } finally {
       for (const id of workoutIds) await pool.query('DELETE FROM workouts WHERE id=$1', [id]);
       for (const id of goalIds) await pool.query('DELETE FROM goals WHERE id=$1', [id]);

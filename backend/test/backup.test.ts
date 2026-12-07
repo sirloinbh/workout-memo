@@ -9,6 +9,7 @@ import {
   parseBackup,
   toCsv,
 } from '../src/backup.js';
+import { at } from './at.js';
 import { parseCsv } from './csv-reader.js';
 import { routineInput } from './routine-fixture.js';
 
@@ -35,7 +36,7 @@ test('CSV neutralizes values a spreadsheet would run as formulas', () => {
     assert.equal(read, "'" + value, `${JSON.stringify(value)} starts with an apostrophe`);
   }
   // Ordinary text and numeric columns are not altered.
-  assert.equal(parseCsv(toCsv([['Squat -5kg']]))[0][0], 'Squat -5kg');
+  assert.equal(at(parseCsv(toCsv([['Squat -5kg']])), 0)[0], 'Squat -5kg');
   assert.equal(csvCell(100.25), '100.25');
   assert.equal(csvCell(0), '0');
 });
@@ -130,15 +131,15 @@ function validBackup() {
 
 test('a v4 backup carries set completion, RPE and the v4 lists; older files get defaults (#359)', () => {
   const backup = validBackup();
-  Object.assign(backup.data.workouts[0].sets[0], { completed: false, rpe: 8.5 });
-  const sets = parseBackup(backup).data.workouts[0].sets;
-  assert.equal(sets[0].completed, false);
-  assert.equal(sets[0].rpe, 8.5);
+  Object.assign(at(at(backup.data.workouts, 0).sets, 0), { completed: false, rpe: 8.5 });
+  const sets = at(parseBackup(backup).data.workouts, 0).sets;
+  assert.equal(at(sets, 0).completed, false);
+  assert.equal(at(sets, 0).rpe, 8.5);
   // A set without the fields is a performed set with no RPE.
-  const plain = parseBackup(validBackup()).data.workouts[0].sets[0];
+  const plain = at(at(parseBackup(validBackup()).data.workouts, 0).sets, 0);
   assert.equal(plain.completed, true);
   assert.equal(plain.rpe, null);
-  assert.equal(parseBackup(validBackup()).data.machines[0].official_weight_id, null);
+  assert.equal(at(parseBackup(validBackup()).data.machines, 0).official_weight_id, null);
   // Every v4 list is required in v4, and all missing ones are reported together.
   rejects((b) => {
     delete (b.data as Partial<typeof b.data>).body_measurements;
@@ -165,20 +166,20 @@ test('a v4 backup carries set completion, RPE and the v4 lists; older files get 
 
 test('backup validation rejects bad v4 values (#359)', () => {
   rejects((b) => {
-    b.data.workouts[0].sets[0] = { ...b.data.workouts[0].sets[0], rpe: 8.3 } as never;
+    at(b.data.workouts, 0).sets[0] = { ...at(b.data.workouts, 0).sets[0], rpe: 8.3 } as never;
   }, /rpe/);
   rejects((b) => {
-    b.data.body_measurements[0].body_weight_kg = null;
-    b.data.body_measurements[0].skeletal_muscle_kg = null;
+    at(b.data.body_measurements, 0).body_weight_kg = null;
+    at(b.data.body_measurements, 0).skeletal_muscle_kg = null;
   }, /at least one value/);
   rejects((b) => {
     b.data.body_measurements.push({ ...b.data.body_measurements[0], id: 9 });
   }, /Body record date is duplicated|body_measurements: duplicate/);
   rejects((b) => {
-    b.data.routine_rests[0].routine_id = 99;
+    at(b.data.routine_rests, 0).routine_id = 99;
   }, /references routine 99/);
   rejects((b) => {
-    b.data.exercise_body_parts[0].body_part = 'nope';
+    at(b.data.exercise_body_parts, 0).body_part = 'nope';
   }, /exercise_body_parts/);
 });
 
@@ -195,7 +196,7 @@ test('a v2 backup carries cardio sessions; a v1 backup restores as one without a
   const parsed = parseBackup({ ...validBackup(), version: 2 });
   assert.equal(parsed.version, 2);
   assert.equal(parsed.data.cardio_sessions.length, 1);
-  assert.equal(parsed.data.cardio_sessions[0].distance_km, 5.25);
+  assert.equal(at(parsed.data.cardio_sessions, 0).distance_km, 5.25);
   // v1 predates cardio: no field is fine, and anything there is ignored.
   const { cardio_sessions: _cardio, ...v1Data } = validBackup().data;
   const v1 = parseBackup({ ...validBackup(), version: 1, data: v1Data });
@@ -229,7 +230,7 @@ test('a v2 backup carries cardio sessions; a v1 backup restores as one without a
 
 test('backup validation checks cardio values, links and external ids (#114)', () => {
   rejects((b) => {
-    b.data.cardio_sessions[0].workout_id = 404;
+    at(b.data.cardio_sessions, 0).workout_id = 404;
   }, /cardio_sessions\[0\].*workout 404/);
   rejects((b) => {
     b.data.cardio_sessions.push({ ...b.data.cardio_sessions[0], id: 5 });
@@ -238,16 +239,16 @@ test('backup validation checks cardio values, links and external ids (#114)', ()
     b.data.cardio_sessions.push({ ...b.data.cardio_sessions[0] });
   }, /cardio_sessions.*duplicate id 4/);
   rejects((b) => {
-    b.data.cardio_sessions[0].duration_sec = 0;
+    at(b.data.cardio_sessions, 0).duration_sec = 0;
   }, /cardio_sessions\.0\.duration_sec/);
   rejects((b) => {
-    b.data.cardio_sessions[0].max_heart_rate = 120;
+    at(b.data.cardio_sessions, 0).max_heart_rate = 120;
   }, /Max heart rate cannot be lower than average/);
   rejects((b) => {
-    b.data.cardio_sessions[0].source = 'manual';
+    at(b.data.cardio_sessions, 0).source = 'manual';
   }, /external ID.*manual/);
   rejects((b) => {
-    b.data.cardio_sessions[0].kind = 'skiing';
+    at(b.data.cardio_sessions, 0).kind = 'skiing';
   }, /cardio_sessions\.0\.kind/);
   // Two manual sessions without external ids are not duplicates.
   const backup = validBackup();
@@ -258,23 +259,23 @@ test('backup validation checks cardio values, links and external ids (#114)', ()
 
 test('backup validation accepts a well-formed backup', () => {
   const parsed = parseBackup(validBackup());
-  assert.equal(parsed.data.workouts[0].sets[0].weight, 100.25);
-  assert.equal(parsed.data.machines[0].base_weight, null);
+  assert.equal(at(at(parsed.data.workouts, 0).sets, 0).weight, 100.25);
+  assert.equal(at(parsed.data.machines, 0).base_weight, null);
 });
 
 test('backups without workout feedback stay valid and keep it null (#83)', () => {
   const parsed = parseBackup(validBackup());
-  assert.equal(parsed.data.workouts[0].feedback, null);
+  assert.equal(at(parsed.data.workouts, 0).feedback, null);
   const backup = validBackup();
   (backup.data.workouts[0] as { feedback?: string }).feedback = 'easy';
-  assert.equal(parseBackup(backup).data.workouts[0].feedback, 'easy');
+  assert.equal(at(parseBackup(backup).data.workouts, 0).feedback, 'easy');
   rejects((b) => {
     (b.data.workouts[0] as { feedback?: string }).feedback = 'tired';
   }, /workouts\.0\.feedback/);
 });
 
 test('backups without the single-joint flag restore machines as not single-joint (#84)', () => {
-  assert.equal(parseBackup(validBackup()).data.machines[0].single_joint, false);
+  assert.equal(at(parseBackup(validBackup()).data.machines, 0).single_joint, false);
   rejects((b) => {
     (b.data.machines[0] as { single_joint?: unknown }).single_joint = 'yes';
   }, /machines\.0\.single_joint/);
@@ -293,10 +294,10 @@ test('backup validation rejects other files and unsupported versions first', () 
 
 test('backup validation rejects broken references, duplicate ids and invalid values', () => {
   rejects((b) => {
-    b.data.machines[0].brand_id = 77;
+    at(b.data.machines, 0).brand_id = 77;
   }, /machines\[0\].*brand 77/);
   rejects((b) => {
-    b.data.workouts[0].sets[0].machine_id = 404;
+    at(at(b.data.workouts, 0).sets, 0).machine_id = 404;
   }, /workouts\[0\]\.sets\[0\].*machine 404/);
   rejects((b) => {
     b.data.workouts.push({ ...b.data.workouts[0] });
@@ -308,30 +309,36 @@ test('backup validation rejects broken references, duplicate ids and invalid val
     b.data.machines.push({ ...b.data.machines[0], id: 6 });
   }, /Duplicate machine name within the same brand/);
   rejects((b) => {
-    b.data.workouts[0].date = '2024-02-30';
+    at(b.data.workouts, 0).date = '2024-02-30';
   }, /workouts\.0\.date/);
   rejects((b) => {
-    b.data.workouts[0].sets[0].reps = 0;
+    at(at(b.data.workouts, 0).sets, 0).reps = 0;
   }, /reps/);
   rejects((b) => {
-    b.data.goals[0].deadline = '2024-01-01';
+    at(b.data.goals, 0).deadline = '2024-01-01';
   }, /goal end date/);
   rejects((b) => {
-    (b.data.routines[0].plan as { split_count: number }).split_count = 4;
+    (at(b.data.routines, 0).plan as { split_count: number }).split_count = 4;
   }, /number of splits/);
   rejects((b) => {
     delete (b.data as Partial<typeof b.data>).goals;
   }, /data\.goals/);
   // #82: a routine plan may name a machine, which must be in the same backup.
   rejects((b) => {
-    (b.data.routines[0].plan.splits[0].exercises[0] as { machine_id?: number }).machine_id = 404;
+    (at(at(b.data.routines, 0).plan.splits, 0).exercises[0] as { machine_id?: number }).machine_id =
+      404;
   }, /routines\[0\].*machine 404/);
 });
 
 test('backup validation accepts a routine that names a machine in the backup (#82)', () => {
   const backup = validBackup();
-  (backup.data.routines[0].plan.splits[0].exercises[0] as { machine_id?: number }).machine_id = 5;
-  assert.equal(parseBackup(backup).data.routines[0].plan.splits[0].exercises[0].machine_id, 5);
+  (
+    at(at(backup.data.routines, 0).plan.splits, 0).exercises[0] as { machine_id?: number }
+  ).machine_id = 5;
+  assert.equal(
+    at(at(at(parseBackup(backup).data.routines, 0).plan.splits, 0).exercises, 0).machine_id,
+    5,
+  );
 });
 
 test('a v3 backup carries cardio goals; v1 and v2 backups restore as ones without any (#253)', () => {
@@ -377,14 +384,14 @@ test('backup validation checks cardio goals with the API rules and unique ids (#
     };
   }, /cardio_goals\.0\.kind: Choose one exercise type for a record goal/);
   rejects((b) => {
-    b.data.cardio_goals[0].period = null;
+    at(b.data.cardio_goals, 0).period = null;
   }, /cardio_goals\.0\.period/);
   rejects((b) => {
-    b.data.cardio_goals[0].target_count = 3;
+    at(b.data.cardio_goals, 0).target_count = 3;
   }, /cardio_goals\.0\.target_count/);
   // The five-year span of the API also holds in a backup.
   rejects((b) => {
-    b.data.cardio_goals[0].deadline = '2029-02-06';
+    at(b.data.cardio_goals, 0).deadline = '2029-02-06';
   }, /cardio_goals\.0\.deadline: Keep the goal period to 5 years/);
   rejects((b) => {
     b.data.cardio_goals.push({ ...b.data.cardio_goals[0] });
@@ -394,7 +401,7 @@ test('backup validation checks cardio goals with the API rules and unique ids (#
 // #529: backups made while supersets existed still restore; the old field is ignored.
 test('a backup whose sets carry a superset group still parses, without the field', () => {
   const backup = validBackup();
-  Object.assign(backup.data.workouts[0].sets[0], { superset: 2 });
-  const set = parseBackup(backup).data.workouts[0].sets[0];
+  Object.assign(at(at(backup.data.workouts, 0).sets, 0), { superset: 2 });
+  const set = at(at(parseBackup(backup).data.workouts, 0).sets, 0);
   assert.ok(!('superset' in set));
 });

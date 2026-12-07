@@ -2,6 +2,7 @@ import assert from 'node:assert/strict';
 import test from 'node:test';
 
 import { deloadSuggestion, findStalls } from '../src/stalls.js';
+import { at } from './at.js';
 
 type Result = 'achieved' | 'missed' | null;
 // One dated, non-deload session per result, in plan order; every session asks for 100 kg x 8.
@@ -35,14 +36,14 @@ test('a hit resets the count', () => {
     [],
   );
   assert.equal(
-    findStalls(sessions(['missed', 'achieved', 'missed', 'missed', 'missed']), {})[0].misses,
+    at(findStalls(sessions(['missed', 'achieved', 'missed', 'missed', 'missed']), {}), 0).misses,
     3,
   );
 });
 
 test('open sessions and deload sessions neither add to nor break the run', () => {
   const open = sessions(['missed', 'missed', null, 'missed']);
-  assert.equal(findStalls(open, {})[0].misses, 3);
+  assert.equal(at(findStalls(open, {}), 0).misses, 3);
   assert.deepEqual(findStalls(sessions(['missed', 'missed', 'missed'], 'Bench', true), {}), []);
 });
 
@@ -53,7 +54,7 @@ test('exercises are counted separately, ignoring case and outer spaces', () => {
   ];
   const stalls = findStalls(mixed, {});
   assert.equal(stalls.length, 1);
-  assert.equal(stalls[0].misses, 4);
+  assert.equal(at(stalls, 0).misses, 4);
 });
 
 test('the deload is 10% off rounded to the step and always lower', () => {

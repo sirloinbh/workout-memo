@@ -21,7 +21,7 @@ async function answer(call: Call, route: string, path: string, body?: unknown, e
 
 test(
   'core routes answer what their response schemas describe',
-  { skip: !process.env.TEST_DATABASE_URL },
+  { skip: !process.env['TEST_DATABASE_URL'] },
   async () => {
     await withApp(async (call) => {
       // /api/me needs the shared sign-in, which the test app runs without.

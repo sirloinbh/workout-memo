@@ -6,15 +6,16 @@ import { Pool } from 'pg';
 
 import { createApp } from '../src/app.js';
 import { exerciseNameLimit, listExerciseNames } from '../src/routes/exercise-names.js';
+import { at } from './at.js';
 import { listenApp } from './listen.js';
 
 // #124: autocomplete candidates from journals, goals, routines and machines. The rows are
 // written inside a transaction that is rolled back, so other test files never see them.
 test(
   'exercise names group spellings, count uses once per record and sort recent then frequent',
-  { skip: !process.env.TEST_DATABASE_URL },
+  { skip: !process.env['TEST_DATABASE_URL'] },
   async () => {
-    const pool = new Pool({ connectionString: process.env.TEST_DATABASE_URL });
+    const pool = new Pool({ connectionString: process.env['TEST_DATABASE_URL'] });
     const db = await pool.connect();
     const p = `N124-${randomUUID().slice(0, 8)}`;
     try {
@@ -70,7 +71,7 @@ test(
       const machine = rows.find((r) => r.name === `${p} press machine`);
       if (machine) {
         assert.deepEqual(machine, { name: `${p} press machine`, uses: 0, last_used: null });
-        assert.ok(rows.indexOf(machine) > rows.indexOf(mine[0]));
+        assert.ok(rows.indexOf(machine) > rows.indexOf(at(mine, 0)));
       }
     } finally {
       await db.query('ROLLBACK');

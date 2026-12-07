@@ -12,6 +12,7 @@ import {
   migrationStatus,
   readMigrations,
 } from '../src/standard/migrations.js';
+import { at } from './at.js';
 
 // The runner takes the app's advisory lock key; tests use their own.
 const lockKey = 581_900;
@@ -22,7 +23,7 @@ const repoMigrations = fileURLToPath(new URL('../../database/migrations/', impor
 
 // Every case runs in its own schema so the shared test database's tables are untouched.
 async function inSchema(run: (client: PoolClient, schema: string) => Promise<void>) {
-  const pool = new Pool({ connectionString: process.env.TEST_DATABASE_URL });
+  const pool = new Pool({ connectionString: process.env['TEST_DATABASE_URL'] });
   const client = await pool.connect();
   const schema = `migrate_test_${randomUUID().replace(/-/g, '')}`;
   try {
@@ -42,7 +43,7 @@ const history = async (client: PoolClient) =>
 
 test(
   'db:migrate builds an empty schema once and records every file',
-  { skip: !process.env.TEST_DATABASE_URL },
+  { skip: !process.env['TEST_DATABASE_URL'] },
   async () => {
     const files = await readMigrations(repoMigrations);
     await inSchema(async (client, schema) => {
@@ -101,7 +102,7 @@ test(
 
 test(
   'an existing database without history is baselined and keeps its records',
-  { skip: !process.env.TEST_DATABASE_URL },
+  { skip: !process.env['TEST_DATABASE_URL'] },
   async () => {
     const files = await readMigrations(repoMigrations);
     await inSchema(async (client) => {
@@ -149,7 +150,7 @@ test(
 
 test(
   'a changed applied file or a failing file stops without partial history',
-  { skip: !process.env.TEST_DATABASE_URL },
+  { skip: !process.env['TEST_DATABASE_URL'] },
   async () => {
     const files = await readMigrations(repoMigrations);
     await inSchema(async (client, schema) => {
@@ -159,7 +160,10 @@ test(
           ? { ...f, sql: f.sql + '\n-- edited', checksum: checksum(f.sql + '\n-- edited') }
           : f,
       );
-      await assert.rejects(migrate(client, edited), new RegExp(`was changed: ${files[1].name}`));
+      await assert.rejects(
+        migrate(client, edited),
+        new RegExp(`was changed: ${at(files, 1).name}`),
+      );
       const broken: Migration = {
         name: '999_broken.sql',
         sql: 'CREATE TABLE half_applied(id integer); SELECT 1/0;',
@@ -172,7 +176,7 @@ test(
       );
       assert.ok(!(await history(client)).includes('999_broken.sql'));
       // The session is usable and the advisory lock was released after the failure.
-      const other = new Pool({ connectionString: process.env.TEST_DATABASE_URL });
+      const other = new Pool({ connectionString: process.env['TEST_DATABASE_URL'] });
       const session = await other.connect();
       try {
         const locked = await session.query('SELECT pg_try_advisory_lock(581900) ok');

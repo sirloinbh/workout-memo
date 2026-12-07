@@ -2,6 +2,7 @@ import assert from 'node:assert/strict';
 import test from 'node:test';
 
 import { findNewRecords, recordBoard, type RecordRow } from '../src/records.js';
+import { at } from './at.js';
 
 let position = 0;
 const set = (
@@ -27,8 +28,8 @@ test('the first estimate of an exercise has nothing to beat', () => {
 test('a set above every earlier estimated 1RM is a record', () => {
   const records = findNewRecords([set(1, 100, 5), set(2, 105, 5)], 2);
   assert.equal(records.length, 1);
-  assert.equal(records[0].estimated_1rm, 122.5);
-  assert.equal(records[0].previous_best, 116.67);
+  assert.equal(at(records, 0).estimated_1rm, 122.5);
+  assert.equal(at(records, 0).previous_best, 116.67);
 });
 
 test('a tie is not a record', () => {
@@ -96,7 +97,7 @@ test('the board lists best estimated 1RM and heaviest set per exercise with date
     result.map((r) => r.exercise),
     ['Squat', 'Bench'],
   );
-  const bench = result[1];
+  const bench = at(result, 1);
   assert.equal(bench.max_weight?.value, 110);
   assert.equal(bench.max_weight?.date, '2040-01-08');
   assert.equal(bench.estimated_1rm?.value, 121);

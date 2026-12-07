@@ -6,13 +6,14 @@ import { test } from 'node:test';
 import { Pool } from 'pg';
 
 import { createApp } from '../src/app.js';
+import { at } from './at.js';
 import { listenApp } from './listen.js';
 
 test(
   'retry migration preserves existing rows and retained keys when reapplied',
-  { skip: !process.env.TEST_DATABASE_URL },
+  { skip: !process.env['TEST_DATABASE_URL'] },
   async () => {
-    const pool = new Pool({ connectionString: process.env.TEST_DATABASE_URL });
+    const pool = new Pool({ connectionString: process.env['TEST_DATABASE_URL'] });
     const client = await pool.connect();
     try {
       await client.query('BEGIN');
@@ -64,9 +65,9 @@ test(
 // API scenarios check persisted outcomes; migration/expiry setup uses dedicated DB fixtures.
 test(
   'safe workout retries and concurrent edits',
-  { skip: !process.env.TEST_DATABASE_URL },
+  { skip: !process.env['TEST_DATABASE_URL'] },
   async (t) => {
-    const pool = new Pool({ connectionString: process.env.TEST_DATABASE_URL });
+    const pool = new Pool({ connectionString: process.env['TEST_DATABASE_URL'] });
     const server = await listenApp(createApp(pool));
     const address = server.address();
     assert.ok(address && typeof address !== 'string');
@@ -114,9 +115,9 @@ test(
           assert.ok([200, 201].includes(replay.status));
           const records = await read();
           assert.equal(records.length, 1);
-          assert.equal(replay.data.id, records[0].id);
-          assert.equal(records[0].sets.length, 2);
-          assert.equal(Number(records[0].sets[0].weight), 100.25);
+          assert.equal(replay.data.id, at(records, 0).id);
+          assert.equal(at(records, 0).sets.length, 2);
+          assert.equal(Number(at(at(records, 0).sets, 0).weight), 100.25);
         },
       );
       await t.test('simultaneous identical requests commit only one journal', async () => {
@@ -127,7 +128,7 @@ test(
         assert.equal(responses[0].data.id, responses[1].data.id);
         const own = (await read()).filter((w) => w.title === body.title);
         assert.equal(own.length, 1);
-        assert.equal(own[0].sets.length, 2);
+        assert.equal(at(own, 0).sets.length, 2);
       });
       await t.test('same key cannot silently accept changed request content', async () => {
         const key = randomUUID();
@@ -241,7 +242,7 @@ test(
         const saved = (await read()).find((w) => w.id === created.data.id)!;
         assert.equal(saved.version, 2);
         assert.equal(saved.sets.length, 1);
-        assert.equal(Number(saved.sets[0].weight), replies[0].status === 200 ? 125 : 150);
+        assert.equal(Number(at(saved.sets, 0).weight), replies[0].status === 200 ? 125 : 150);
       });
       await t.test('a retry key is bound to its HTTP method and workout target', async () => {
         const createKey = randomUUID();
@@ -278,7 +279,7 @@ test(
         assert.equal((await call('POST', body, key)).status, 201);
         const records = (await read()).filter((w) => w.title === body.title);
         assert.equal(records.length, 1);
-        assert.equal(records[0].sets.length, 2);
+        assert.equal(at(records, 0).sets.length, 2);
       });
     } finally {
       try {

@@ -6,6 +6,7 @@ import { Pool } from 'pg';
 
 import { createApp } from '../src/app.js';
 import { weightStepSchema } from '../src/domain.js';
+import { at } from './at.js';
 import { listenApp } from './listen.js';
 import { autoRoutineInput } from './routine-fixture.js';
 
@@ -23,9 +24,9 @@ test('increments are positive, at most 100 kg and two decimals; null resets', ()
 
 test(
   'increments drive goal suggestions and auto routine targets, including saved routines',
-  { skip: !process.env.TEST_DATABASE_URL },
+  { skip: !process.env['TEST_DATABASE_URL'] },
   async () => {
-    const pool = new Pool({ connectionString: process.env.TEST_DATABASE_URL });
+    const pool = new Pool({ connectionString: process.env['TEST_DATABASE_URL'] });
     const prefix = `Step86-${randomUUID()}`;
     const bench = `${prefix}-Bench`;
     const today = '2097-03-04';
@@ -103,7 +104,7 @@ test(
       const input = autoRoutineInput();
       input.name = prefix;
       input.start_date = '2097-03-04';
-      input.splits[0].exercises = [
+      at(input.splits, 0).exercises = [
         { exercise: bench, sets: 3, weight: 100, reps: 12, rep_min: 8, rep_max: 12 },
       ];
       const created = await call('/routines', 'POST', input);
@@ -113,7 +114,13 @@ test(
         const days = (await call('/routine-progress')).data.days as {
           target: { exercises: { weight: number; reps: number }[] } | null;
         }[];
-        const e = days.filter((d) => d.target)[1].target!.exercises[0];
+        const e = at(
+          at(
+            days.filter((d) => d.target),
+            1,
+          ).target!.exercises,
+          0,
+        );
         return [e.weight, e.reps];
       };
       assert.deepEqual(await second(), [102.5, 8], 'session 2 adds the 2.5 kg increment');

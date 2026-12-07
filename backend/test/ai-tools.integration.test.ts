@@ -22,9 +22,9 @@ function token(scope: string, tool: string, key = privateKey) {
 
 test(
   'AI tools: list and add workouts with scopes, signatures and audit rows',
-  { skip: !process.env.TEST_DATABASE_URL },
+  { skip: !process.env['TEST_DATABASE_URL'] },
   async () => {
-    const pool = new Pool({ connectionString: process.env.TEST_DATABASE_URL });
+    const pool = new Pool({ connectionString: process.env['TEST_DATABASE_URL'] });
     const toolsPublicKey = publicKey.export({ type: 'spki', format: 'pem' }).toString();
     const server = await listenApp(createApp(pool, { toolsPublicKey }));
     const address = server.address();
@@ -138,9 +138,9 @@ test(
 
 test(
   'AI tools are off without the shared-ai public key',
-  { skip: !process.env.TEST_DATABASE_URL },
+  { skip: !process.env['TEST_DATABASE_URL'] },
   async () => {
-    const pool = new Pool({ connectionString: process.env.TEST_DATABASE_URL });
+    const pool = new Pool({ connectionString: process.env['TEST_DATABASE_URL'] });
     const server = await listenApp(createApp(pool));
     const address = server.address();
     assert.ok(address && typeof address !== 'string');
@@ -156,9 +156,9 @@ test(
 // #362: a retried add_workout call with the same idempotency key adds one journal, not two.
 test(
   'add_workout with the same idempotency key adds one journal',
-  { skip: !process.env.TEST_DATABASE_URL },
+  { skip: !process.env['TEST_DATABASE_URL'] },
   async () => {
-    const pool = new Pool({ connectionString: process.env.TEST_DATABASE_URL });
+    const pool = new Pool({ connectionString: process.env['TEST_DATABASE_URL'] });
     const toolsPublicKey = publicKey.export({ type: 'spki', format: 'pem' }).toString();
     const server = await listenApp(createApp(pool, { toolsPublicKey }));
     const address = server.address();

@@ -5,6 +5,7 @@ import { test } from 'node:test';
 import { Pool } from 'pg';
 
 import { createApp } from '../src/app.js';
+import { at } from './at.js';
 import { listenApp } from './listen.js';
 
 const goal = {
@@ -82,9 +83,9 @@ test('goal API rejects invalid names, periods and numeric targets before persist
 
 test(
   'goal API persists targets and re-evaluates achievement across boundaries and workout edits',
-  { skip: !process.env.TEST_DATABASE_URL },
+  { skip: !process.env['TEST_DATABASE_URL'] },
   async (t) => {
-    const pool = new Pool({ connectionString: process.env.TEST_DATABASE_URL });
+    const pool = new Pool({ connectionString: process.env['TEST_DATABASE_URL'] });
     const workoutIds: number[] = [];
     let goalId: number | undefined;
     try {
@@ -210,14 +211,14 @@ test(
 
 test(
   'achievement uses today in Asia/Seoul independently of the PostgreSQL session timezone',
-  { skip: !process.env.TEST_DATABASE_URL },
+  { skip: !process.env['TEST_DATABASE_URL'] },
   async (t) => {
     // These sessions straddle Seoul's date at every hour of the day. CURRENT_DATE
     // therefore gives the wrong cutoff in at least one session, regardless of CI time.
     for (const timezone of ['Etc/GMT+12', 'Etc/GMT-14']) {
       await t.test(timezone, async (t) => {
         const pool = new Pool({
-          connectionString: process.env.TEST_DATABASE_URL,
+          connectionString: process.env['TEST_DATABASE_URL'],
           options: `-c timezone=${timezone}`,
           max: 1,
         });
@@ -225,12 +226,15 @@ test(
         const workoutIds: number[] = [];
         try {
           await withApi(pool, async (call) => {
-            const dates = (
-              await pool.query<{ today: string; tomorrow: string }>(
-                `SELECT (clock_timestamp() AT TIME ZONE 'Asia/Seoul')::date::text today,
+            const dates = at(
+              (
+                await pool.query<{ today: string; tomorrow: string }>(
+                  `SELECT (clock_timestamp() AT TIME ZONE 'Asia/Seoul')::date::text today,
                  ((clock_timestamp() AT TIME ZONE 'Asia/Seoul')::date + 1)::text tomorrow`,
-              )
-            ).rows[0];
+                )
+              ).rows,
+              0,
+            );
             for (const [name, date, achieved] of [
               ['today is included', dates.today, true],
               ['tomorrow is excluded', dates.tomorrow, false],

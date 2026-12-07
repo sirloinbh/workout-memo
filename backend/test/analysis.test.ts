@@ -10,6 +10,7 @@ import {
   estimatedOneRepMax,
 } from '../src/analysis.js';
 import { createApp } from '../src/app.js';
+import { at } from './at.js';
 import { listenApp } from './listen.js';
 
 let nextId = 1;
@@ -42,7 +43,7 @@ test('empty records produce no PRs and zero Monday-start weeks for every part', 
     ],
   );
   assert.deepEqual(
-    result.weeks[0].parts.map((p) => p.body_part),
+    at(result.weeks, 0).parts.map((p) => p.body_part),
     // #88: 이두·삼두 replace 팔, which is listed only while some exercise uses it.
     ['가슴', '등', '어깨', '이두', '삼두', '하체-앞', '하체-뒤', '복근', '미분류'],
   );
@@ -111,16 +112,19 @@ test('PRs tie on the earliest date, group normalized names and separate actual f
     ties: 1,
   });
 
-  const tied = analyze(
-    [
-      set('2024-02-05', 'Row', 80, 8),
-      set('2024-02-01', 'Row', 80, 8),
-      set('2024-02-03', 'Row', 70, 8),
-    ],
-    [],
-    '2024-02-01',
-    '2024-02-29',
-  ).exercises[0];
+  const tied = at(
+    analyze(
+      [
+        set('2024-02-05', 'Row', 80, 8),
+        set('2024-02-01', 'Row', 80, 8),
+        set('2024-02-03', 'Row', 70, 8),
+      ],
+      [],
+      '2024-02-01',
+      '2024-02-29',
+    ).exercises,
+    0,
+  );
   for (const pr of [tied.prs.max_weight, tied.prs.max_set_volume, tied.prs.estimated_1rm]) {
     assert.equal(pr?.date, '2024-02-01', 'A tied PR keeps the first achievement date');
     assert.equal(pr?.ties, 2);
@@ -181,8 +185,8 @@ test('trends and weeks include both period ends and exclude adjacent dates; PRs 
   ]);
   assert.equal(squat.prs.max_weight?.value, 500, 'All-time PR is not limited to the period');
   assert.equal(result.weeks.length, 1);
-  assert.equal(result.weeks[0].sets, 3);
-  assert.equal(result.weeks[0].volume, 1910);
+  assert.equal(at(result.weeks, 0).sets, 3);
+  assert.equal(at(result.weeks, 0).volume, 1910);
 });
 
 test('each mapped part counts a multi-part set fully and unmapped sets are 미분류', () => {
@@ -217,16 +221,16 @@ test('each mapped part counts a multi-part set fully and unmapped sets are 미�
 test('recomputes from the current rows after an edit or delete', () => {
   const rows = [set('2024-04-01', 'Deadlift', 140, 5), set('2024-04-02', 'Deadlift', 150, 5)];
   assert.equal(
-    analyze(rows, [], '2024-04-01', '2024-04-07').exercises[0].prs.max_weight?.value,
+    at(analyze(rows, [], '2024-04-01', '2024-04-07').exercises, 0).prs.max_weight?.value,
     150,
   );
   const edited = rows.map((r) => (r.date === '2024-04-02' ? { ...r, weight: 130 } : r));
   const afterEdit = analyze(edited, [], '2024-04-01', '2024-04-07');
-  assert.equal(afterEdit.exercises[0].prs.max_weight?.value, 140);
-  assert.equal(afterEdit.weeks[0].volume, 1350);
+  assert.equal(at(afterEdit.exercises, 0).prs.max_weight?.value, 140);
+  assert.equal(at(afterEdit.weeks, 0).volume, 1350);
   const afterDelete = analyze([], [], '2024-04-01', '2024-04-07');
   assert.deepEqual(afterDelete.exercises, []);
-  assert.equal(afterDelete.weeks[0].sets, 0);
+  assert.equal(at(afterDelete.weeks, 0).sets, 0);
 });
 
 async function withServer(pool: Pool, run: (base: string) => Promise<void>, today?: () => string) {
@@ -333,11 +337,11 @@ test('a legacy 팔 mapping is still counted and listed next to Biceps and Tricep
     '2025-01-06',
     '2025-01-12',
   );
-  assert.deepEqual(result.exercises[0].body_parts, ['팔', '이두']);
-  const names = result.weeks[0].parts.map((p) => p.body_part);
+  assert.deepEqual(at(result.exercises, 0).body_parts, ['팔', '이두']);
+  const names = at(result.weeks, 0).parts.map((p) => p.body_part);
   assert.deepEqual(names.slice(3, 6), ['팔', '이두', '삼두']);
   for (const name of ['팔', '이두'])
-    assert.equal(result.weeks[0].parts.find((p) => p.body_part === name)!.sets, 1);
+    assert.equal(at(result.weeks, 0).parts.find((p) => p.body_part === name)!.sets, 1);
 });
 
 test('body part mappings accept Biceps, Triceps and the legacy 팔 (#88)', () => {

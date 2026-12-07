@@ -85,7 +85,7 @@ async function withApi(
   const auth = createAuthMiddleware({
     authUrl: 'http://shared-auth-api:3110',
     fetch: async (_url, init) => {
-      const cookie = (init?.headers as Record<string, string> | undefined)?.cookie ?? '';
+      const cookie = (init?.['headers'] as Record<string, string> | undefined)?.['cookie'] ?? '';
       return {
         ok: true,
         status: 200,

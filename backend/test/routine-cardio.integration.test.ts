@@ -16,9 +16,9 @@ const start = '2099-03-02';
 
 test(
   'routine progress marks cardio items from saved cardio records and sums them up',
-  { skip: !process.env.TEST_DATABASE_URL },
+  { skip: !process.env['TEST_DATABASE_URL'] },
   async () => {
-    const pool = new Pool({ connectionString: process.env.TEST_DATABASE_URL });
+    const pool = new Pool({ connectionString: process.env['TEST_DATABASE_URL'] });
     const memo = `Routine117-${randomUUID()}`;
     let routineId: number | undefined;
     const server = await listenApp(createApp(pool, { today: () => '2099-03-04' }));

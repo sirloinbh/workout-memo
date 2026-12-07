@@ -9,9 +9,9 @@ import { listenApp } from './listen.js';
 
 test(
   'workout persistence and atomic edits',
-  { skip: !process.env.TEST_DATABASE_URL },
+  { skip: !process.env['TEST_DATABASE_URL'] },
   async (t) => {
-    let pool = new Pool({ connectionString: process.env.TEST_DATABASE_URL });
+    let pool = new Pool({ connectionString: process.env['TEST_DATABASE_URL'] });
     let server = await listenApp(createApp(pool));
     const close = () =>
       new Promise<void>((resolve, reject) => server.close((e) => (e ? reject(e) : resolve())));
@@ -145,7 +145,7 @@ test(
         const before = await read(edited.date);
         await close();
         await pool.end();
-        pool = new Pool({ connectionString: process.env.TEST_DATABASE_URL });
+        pool = new Pool({ connectionString: process.env['TEST_DATABASE_URL'] });
         server = await listenApp(createApp(pool));
         assert.deepEqual(await read(edited.date), before);
         assertRecord(await read(edited.date), edited);

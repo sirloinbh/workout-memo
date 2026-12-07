@@ -22,10 +22,11 @@ test(
     const input = autoRoutineInput();
     input.name = prefix;
     input.start_date = '2096-03-05';
-    const [bench, pullUp, curl] = at(input.splits, 0).exercises.map((e) => {
+    const names = at(input.splits, 0).exercises.map((e) => {
       e.exercise = `${prefix}-${e.exercise}`;
       return e.exercise;
     });
+    const [bench, pullUp, curl] = [at(names, 0), at(names, 1), at(names, 2)];
     const slots = routineSchedule(input as unknown as RoutinePlan);
     const third = at(slots, 2).date; // week 1, session 3
     let today = at(slots, 0).date;
@@ -36,7 +37,7 @@ test(
       const response = await fetch(`http://127.0.0.1:${address.port}/api${path}`, {
         method,
         headers: { 'Content-Type': 'application/json' },
-        body: body === undefined ? undefined : JSON.stringify(body),
+        ...(body === undefined ? {} : { body: JSON.stringify(body) }),
       });
       return { status: response.status, data: await response.json() };
     };

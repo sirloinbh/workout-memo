@@ -21,7 +21,7 @@ export async function withApp(fn: (call: Call, pool: Pool) => Promise<void>) {
       const response = await fetch(`http://127.0.0.1:${address.port}/api${path}`, {
         method,
         headers: { 'Content-Type': 'application/json' },
-        body: body === undefined ? undefined : JSON.stringify(body),
+        ...(body === undefined ? {} : { body: JSON.stringify(body) }),
       });
       const text = await response.text();
       return { status: response.status, data: text ? JSON.parse(text) : null };

@@ -6,6 +6,7 @@ import { Pool } from 'pg';
 
 import { createApp } from '../src/app.js';
 import { workoutSchema } from '../src/domain.js';
+import { at } from './at.js';
 import { listenApp } from './listen.js';
 
 // #83: one feedback level per workout (hard · medium · easy); missing stays NULL.
@@ -23,7 +24,7 @@ test('a missing feedback stays null and only the three levels are accepted', () 
   for (const feedback of invalid) {
     const parsed = workoutSchema.safeParse({ ...workout, feedback });
     assert.equal(parsed.success, false, `feedback ${String(feedback)}`);
-    assert.match(parsed.error!.issues[0].message, /hard, medium, or easy/);
+    assert.match(at(parsed.error!.issues, 0).message, /hard, medium, or easy/);
   }
 });
 
@@ -36,7 +37,7 @@ async function listen(pool: Pool) {
       const response = await fetch(`http://127.0.0.1:${address.port}/api${path}`, {
         method,
         headers: { 'Content-Type': 'application/json' },
-        body: body === undefined ? undefined : JSON.stringify(body),
+        ...(body === undefined ? {} : { body: JSON.stringify(body) }),
       });
       return { status: response.status, data: await response.json() };
     },
@@ -63,7 +64,7 @@ test('invalid feedback is rejected by the API before any write', async () => {
       for (const [method, path] of [
         ['POST', '/workouts'],
         ['PUT', '/workouts/1'],
-      ]) {
+      ] satisfies [string, string][]) {
         const response = await api.call(path, method, { ...workout, version: 1, feedback });
         assert.equal(response.status, 400, `${method} feedback ${String(feedback)}`);
       }

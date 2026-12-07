@@ -4,7 +4,7 @@ import { test } from 'node:test';
 import { cardioWeeklyTargets } from '../src/contract.js';
 import { type RoutinePlan, routineSchema } from '../src/domain.js';
 import { arrangeTargets, planEndDate, routineProgress, weekCardio } from '../src/progress.js';
-import { at } from './at.js';
+import { at, defined } from './at.js';
 import { autoRoutineInput, routineInput } from './routine-fixture.js';
 
 // #117 (2026-11-16 decision): +10% a week compounded from week 1, shown rounded to 1 minute
@@ -84,9 +84,9 @@ test("a session target carries its split's cardio with that week's time or dista
       interval: { repeats: 8, work_sec: 60, recovery_sec: 90 },
     },
   ]);
-  assert.equal(weekCardio(plan, 0, 4)![0].minutes, 29, 'week 4 is a deload');
+  assert.equal(at(weekCardio(plan, 0, 4)!, 0).minutes, 29, 'week 4 is a deload');
   assert.equal(weekCardio(plan, 1, 3), undefined, 'a split without cardio has none');
-  assert.equal(at(plan.splits, 0).cardio![0].minutes, 30, 'the plan itself is not changed');
+  assert.equal(at(at(plan.splits, 0).cardio!, 0).minutes, 30, 'the plan itself is not changed');
 
   const { days } = arrangeTargets(plan, []);
   for (const day of days.filter((d) => d.target)) {
@@ -105,7 +105,7 @@ test('a rest moves a session with the cardio of its planned week, and auto routi
     (d) => d.target?.order === lastOfWeek1.target!.order,
   )!;
   assert.equal(moved.week, 2);
-  assert.equal(moved.target!.cardio![0].minutes, 30, 'still week 1 cardio');
+  assert.equal(at(moved.target!.cardio!, 0).minutes, 30, 'still week 1 cardio');
 
   const auto = withCardio(autoRoutineInput());
   const progress = routineProgress(auto, [], auto.start_date);
@@ -178,7 +178,7 @@ test('cardio items are judged against saved records in their session window', ()
   ]);
   // Sessions on or before today: 3 sessions × 3 items, 4 done.
   assert.deepEqual(progress.cardio_summary, { done: 4, planned: 9 });
-  assert.equal(progress.today_plan?.target?.cardio?.[0].result, 'achieved');
+  assert.equal(at(defined(progress.today_plan?.target?.cardio, 'cardio'), 0).result, 'achieved');
   // The 12-week table shows the same judged targets.
   assert.deepEqual(
     at(at(progress.weeks, 0).entries, 1).target.cardio?.map((c) => c.result),
@@ -203,15 +203,17 @@ test("a record on the next session's date belongs to that session, and deload ta
     distance_km: null,
   });
   const early = routineProgress(plan, [], '2098-03-05', [], [run(1, '2098-03-05', 30)]);
-  const [first, second] = early.days.filter((d) => d.target);
-  assert.equal(first.target!.cardio![0].result, 'missed', 'its window closed on 03-05');
-  assert.equal(second.target!.cardio![0].result, 'achieved');
+  const [firstItem, secondItem] = early.days.filter((d) => d.target);
+  const first = defined(firstItem, 'first');
+  const second = defined(secondItem, 'second');
+  assert.equal(at(first.target!.cardio!, 0).result, 'missed', 'its window closed on 03-05');
+  assert.equal(at(second.target!.cardio!, 0).result, 'achieved');
 
   // Week 4 is a deload at 80% of week 3 (36 → 29 min): 29 minutes meets it.
   const week4 = routineProgress(plan, [], '2098-03-24', [], [run(1, '2098-03-24', 29)]);
   assert.equal(week4.today_plan?.week, 4);
-  assert.equal(week4.today_plan?.target?.cardio?.[0].minutes, 29);
-  assert.equal(week4.today_plan?.target?.cardio?.[0].result, 'achieved');
+  assert.equal(at(defined(week4.today_plan?.target?.cardio, 'cardio'), 0).minutes, 29);
+  assert.equal(at(defined(week4.today_plan?.target?.cardio, 'cardio'), 0).result, 'achieved');
 });
 
 test('a routine without cardio has no cardio summary and unchanged targets', () => {
@@ -290,11 +292,15 @@ test('the last window runs to the plan end, rests move windows, and excluded ite
   const lastOf = (p: ReturnType<typeof routineProgress>) => p.days.filter((d) => d.target).at(-1)!;
   // A walk on the plan's last day counts for the last session.
   const onEnd = routineProgress(plan, [], end, [], [walk(1, end)]);
-  assert.equal(lastOf(onEnd).target!.cardio![0].result, 'achieved');
+  assert.equal(at(lastOf(onEnd).target!.cardio!, 0).result, 'achieved');
   assert.equal(
-    routineProgress(plan, [], end, [], [])
-      .days.filter((d) => d.target)
-      .at(-1)!.target!.cardio![0].result,
+    at(
+      at(
+        routineProgress(plan, [], end, [], []).days.filter((d) => d.target),
+        -1,
+      ).target!.cardio!,
+      0,
+    ).result,
     null,
     'still open on the last day',
   );
@@ -303,13 +309,13 @@ test('the last window runs to the plan end, rests move windows, and excluded ite
   const rested = routineProgress(plan, ['2098-03-03'], '2098-03-09', [], [walk(1, '2098-03-03')]);
   const first = rested.days.find((d) => d.target)!;
   assert.equal(first.date, '2098-03-05');
-  assert.equal(first.target!.cardio![0].result, 'missed');
+  assert.equal(at(first.target!.cardio!, 0).result, 'missed');
   assert.equal(rested.excluded.length, 1);
   assert.deepEqual(at(rested.excluded, 0).cardio, [
     {
       kind: 'walking',
       intensity: 'recovery',
-      minutes: at(rested.excluded, 0).cardio![0].minutes,
+      minutes: at(at(rested.excluded, 0).cardio!, 0).minutes,
       result: null,
     },
   ]);

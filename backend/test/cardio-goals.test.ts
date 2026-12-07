@@ -8,6 +8,7 @@ import {
   suggestCardioGoal,
 } from '../src/cardio-goals.js';
 import { type CardioGoal, cardioGoalSchema } from '../src/domain.js';
+import { at } from './at.js';
 
 // #116: cardio goal judgment without a database. 2026-11-02 is a Monday, 2026-11-08 a Sunday.
 const goal = (input: Partial<CardioGoal> & Pick<CardioGoal, 'goal_type'>): CardioGoal =>
@@ -243,12 +244,12 @@ test('the goal schema accepts each type only with its own targets', () => {
     deadline: '2031-11-03',
   });
   assert.equal(
-    long.error!.issues[0].message,
+    at(long.error!.issues, 0).message,
     'Keep the goal period to 5 years (1826 days) or less',
   );
   // Each message names its field in plain English.
   const missing = cardioGoalSchema.safeParse({ ...base, goal_type: 'duration', period: 'week' });
-  assert.equal(missing.error!.issues[0].message, 'Enter the goal time');
+  assert.equal(at(missing.error!.issues, 0).message, 'Enter the goal time');
 });
 
 // #251: next goals (2026-11-08 decisions N1, N2, N4) from the goal's own targets.

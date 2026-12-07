@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import test from 'node:test';
 
 import { deloadSuggestion, findStalls } from '../src/stalls.js';
-import { at } from './at.js';
+import { at, defined } from './at.js';
 
 type Result = 'achieved' | 'missed' | null;
 // One dated, non-deload session per result, in plan order; every session asks for 100 kg x 8.
@@ -18,7 +18,10 @@ const sessions = (results: Result[], exercise = 'Bench', is_deload = false) =>
   }));
 
 test('three misses in a row suggest a deload and a smaller step', () => {
-  const [stall] = findStalls(sessions(['achieved', 'missed', 'missed', 'missed']), { bench: 5 });
+  const [stallItem] = findStalls(sessions(['achieved', 'missed', 'missed', 'missed']), {
+    bench: 5,
+  });
+  const stall = defined(stallItem, 'stall');
   assert.equal(stall.exercise, 'Bench');
   assert.equal(stall.misses, 3);
   assert.equal(stall.weight, 100);
@@ -65,7 +68,7 @@ test('the deload is 10% off rounded to the step and always lower', () => {
 });
 
 test('the default step is 5 kg and unplaced entries are ignored', () => {
-  const [stall] = findStalls(sessions(['missed', 'missed', 'missed']), {});
+  const stall = at(findStalls(sessions(['missed', 'missed', 'missed']), {}), 0);
   assert.equal(stall.weight_step, 5);
   assert.equal(stall.smaller_step, 2.5);
   const excluded = sessions(['missed', 'missed', 'missed']).map((e) => ({ ...e, excluded: true }));

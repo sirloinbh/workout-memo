@@ -4,6 +4,7 @@ import { test } from 'node:test';
 import { Pool } from 'pg';
 
 import { createApp } from '../src/app.js';
+import { defined } from './at.js';
 import { listenApp } from './listen.js';
 
 type Result = { title: string; href: string; kind: string; snippet: string };
@@ -27,18 +28,24 @@ test(
         assert.equal(response.status, 200);
         return ((await response.json()) as { results: Result[] }).results;
       };
-      ids.workout = (
-        await pool.query<{ id: number }>(
-          "INSERT INTO workouts (date, title, notes) VALUES ('1990-03-05', $1, 'felt strong') RETURNING id",
-          [`${marker} chest day`],
-        )
-      ).rows[0]?.id;
-      ids.goal = (
-        await pool.query<{ id: number }>(
-          "INSERT INTO goals (exercise, target_weight, target_reps, start_date, deadline) VALUES ($1, 100, 5, '1990-03-05', '1990-06-05') RETURNING id",
-          [`${marker} squat`],
-        )
-      ).rows[0]?.id;
+      ids.workout = defined(
+        (
+          await pool.query<{ id: number }>(
+            "INSERT INTO workouts (date, title, notes) VALUES ('1990-03-05', $1, 'felt strong') RETURNING id",
+            [`${marker} chest day`],
+          )
+        ).rows[0]?.id,
+        'workout id',
+      );
+      ids.goal = defined(
+        (
+          await pool.query<{ id: number }>(
+            "INSERT INTO goals (exercise, target_weight, target_reps, start_date, deadline) VALUES ($1, 100, 5, '1990-03-05', '1990-06-05') RETURNING id",
+            [`${marker} squat`],
+          )
+        ).rows[0]?.id,
+        'goal id',
+      );
 
       const found = await search(marker.toUpperCase());
       assert.deepEqual(found.map((r) => r.href).sort(), [

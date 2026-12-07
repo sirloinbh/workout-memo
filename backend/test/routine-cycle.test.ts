@@ -123,7 +123,9 @@ test('the routine form preview uses the same cycle schedule as the server', () =
   const server = arrangeTargets(plan, [], [], '2000-01-01').days.filter((d) => d.target);
   assert.deepEqual(
     at(at(preview, 0), 0).rows.map((r) => `${r.week}-${r.weight}x${r.reps}`),
-    server.map((d) => `${d.week}-${d.target!.exercises[0].weight}x${d.target!.exercises[0].reps}`),
+    server.map(
+      (d) => `${d.week}-${at(d.target!.exercises, 0).weight}x${at(d.target!.exercises, 0).reps}`,
+    ),
   );
 });
 
@@ -139,7 +141,7 @@ test(
       const response = await fetch(`http://127.0.0.1:${address.port}/api${path}`, {
         method,
         headers: { 'Content-Type': 'application/json' },
-        body: body === undefined ? undefined : JSON.stringify(body),
+        ...(body === undefined ? {} : { body: JSON.stringify(body) }),
       });
       return { status: response.status, data: await response.json() };
     };

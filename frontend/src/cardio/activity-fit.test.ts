@@ -13,6 +13,7 @@ import {
 import { zipSync } from 'fflate';
 import { describe, expect, it } from 'vitest';
 
+import { at, defined } from '../test/at';
 import { parseFit, parseTcx, readActivityFile } from './activity-file';
 import broken from './fixtures/broken.tcx?raw';
 import ride from './fixtures/garmin-ride.gpx?raw';
@@ -20,11 +21,11 @@ import run from './fixtures/garmin-run.tcx?raw';
 
 // #119 PR 2: FIT files are built here with the SDK's own encoder, so each test shows exactly
 // what its file holds. Only the messages the reader uses are written (no records, no GPS).
-function fit(sessions: SessionMesg[], type: FileIdMesg['type'] = 'activity') {
+function fit(sessions: SessionMesg[], type: FileIdMesg['type'] = 'activity', withStart = true) {
   const encoder = new Encoder();
   const start = new Date('2026-11-01T22:10:05Z');
   const fileId: Encodable<FileIdMesg> = {
-    mesgNum: Profile.MesgNum.FILE_ID,
+    mesgNum: defined(Profile.MesgNum['FILE_ID']),
     type,
     manufacturer: 'garmin',
     product: 0,
@@ -33,9 +34,9 @@ function fit(sessions: SessionMesg[], type: FileIdMesg['type'] = 'activity') {
   encoder.writeMesg(fileId);
   for (const session of sessions) {
     const mesg: Encodable<SessionMesg> = {
-      mesgNum: Profile.MesgNum.SESSION,
+      mesgNum: defined(Profile.MesgNum['SESSION']),
       timestamp: start,
-      startTime: start,
+      ...(withStart && { startTime: start }),
       ...session,
     };
     encoder.writeMesg(mesg);
@@ -85,26 +86,26 @@ describe('FIT activity files (#119)', () => {
 
   it('gives the FIT and the TCX of one activity the same id', async () => {
     const [fromFit] = await parseFit('run.fit', fit([runSession]));
-    expect(fromFit.external_id).toBe(parseTcx('run.tcx', run)[0].external_id);
+    expect(defined(fromFit).external_id).toBe(at(parseTcx('run.tcx', run), 0).external_id);
   });
 
   it('maps FIT sports and sub sports to the app kinds', async () => {
     const kind = async (
-      sport: SessionMesg['sport'],
-      subSport: SessionMesg['subSport'] = 'generic',
+      sport: NonNullable<SessionMesg['sport']>,
+      subSport: NonNullable<SessionMesg['subSport']> = 'generic',
     ) => (await parseFit('a.fit', fit([{ ...runSession, sport, subSport }])))[0];
-    expect((await kind('cycling', 'road')).kind).toBe('outdoor_cycling');
-    expect((await kind('cycling', 'virtualActivity')).kind).toBe('indoor_cycling');
-    expect((await kind('fitnessEquipment', 'indoorCycling')).kind).toBe('indoor_cycling');
-    expect((await kind('fitnessEquipment', 'elliptical')).kind).toBe('elliptical');
-    expect((await kind('fitnessEquipment', 'stairClimbing')).kind).toBe('stairs');
-    expect((await kind('fitnessEquipment', 'indoorRowing')).kind).toBe('rowing');
-    expect((await kind('running', 'treadmill')).kind).toBe('running');
-    expect((await kind('hiking')).kind).toBe('walking');
-    expect((await kind('swimming', 'lapSwimming')).kind).toBe('swimming');
-    expect((await kind('training', 'cardioTraining')).kind).toBe('other');
+    expect(defined(await kind('cycling', 'road')).kind).toBe('outdoor_cycling');
+    expect(defined(await kind('cycling', 'virtualActivity')).kind).toBe('indoor_cycling');
+    expect(defined(await kind('fitnessEquipment', 'indoorCycling')).kind).toBe('indoor_cycling');
+    expect(defined(await kind('fitnessEquipment', 'elliptical')).kind).toBe('elliptical');
+    expect(defined(await kind('fitnessEquipment', 'stairClimbing')).kind).toBe('stairs');
+    expect(defined(await kind('fitnessEquipment', 'indoorRowing')).kind).toBe('rowing');
+    expect(defined(await kind('running', 'treadmill')).kind).toBe('running');
+    expect(defined(await kind('hiking')).kind).toBe('walking');
+    expect(defined(await kind('swimming', 'lapSwimming')).kind).toBe('swimming');
+    expect(defined(await kind('training', 'cardioTraining')).kind).toBe('other');
     // Cycling keeps its cadence (rpm).
-    expect((await kind('cycling', 'road')).avg_cadence).toBe(82);
+    expect(defined(await kind('cycling', 'road')).avg_cadence).toBe(82);
   });
 
   it('reads each session of a multisport file and leaves out transitions', async () => {
@@ -136,18 +137,19 @@ describe('FIT activity files (#119)', () => {
 
   it('falls back to the elapsed time when the timer time is 0', async () => {
     const [activity] = await parseFit('a.fit', fit([{ ...runSession, totalTimerTime: 0 }]));
-    expect(activity.duration_sec).toBe(1950);
+    expect(defined(activity).duration_sec).toBe(1950);
   });
 
   it('refuses a session without a start time', async () => {
     expect(
-      (await readActivityFile('a.fit', fit([{ ...runSession, startTime: undefined }]))).problems,
+      (await readActivityFile('a.fit', fit([runSession], 'activity', false))).problems,
     ).toEqual(['a.fit: No start time found.']);
   });
 
   it('reports a damaged, foreign or non-activity FIT file by name', async () => {
     const damaged = fit([runSession]);
-    damaged[damaged.length - 5] ^= 0xff;
+    const last = damaged.length - 5;
+    damaged[last] = at(damaged, last) ^ 0xff;
     expect(await readActivityFile('cut.fit', damaged)).toEqual({
       activities: [],
       problems: ['cut.fit: Could not read the file. It is damaged.'],
@@ -180,8 +182,8 @@ describe('FIT activity files (#119)', () => {
   });
 
   it('still reads TCX and GPX as text', async () => {
-    expect((await readActivityFile('run.tcx', text(run))).activities[0].format).toBe('tcx');
-    expect((await readActivityFile('ride.gpx', text(ride))).activities[0].format).toBe('gpx');
+    expect(at((await readActivityFile('run.tcx', text(run))).activities, 0).format).toBe('tcx');
+    expect(at((await readActivityFile('ride.gpx', text(ride))).activities, 0).format).toBe('gpx');
     expect((await readActivityFile('notes.txt', text('hello'))).problems).toEqual([
       'notes.txt: Only TCX, GPX, FIT and ZIP files can be imported.',
     ]);

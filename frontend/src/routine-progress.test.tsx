@@ -12,6 +12,7 @@ import {
 } from '../../shared/contract';
 import { App } from './app';
 import { deferred, json, mockApi } from './test/api';
+import { at, defined } from './test/at';
 import { findLive } from './test/live';
 import { openPage } from './test/nav';
 
@@ -86,7 +87,7 @@ function mount(
   async function click(label: string) {
     const found = (await screen.findAllByRole('button', { name: label }))[0];
     expect(found, `${label} is enabled`).toBeEnabled();
-    await user.click(found);
+    await user.click(defined(found));
   }
   const setRows = () => [...document.querySelectorAll('[data-slot=set-row]')];
   // #531: the exercise name, machine and routine reference belong to the exercise group around the set rows.
@@ -98,8 +99,8 @@ function mount(
     )[0];
     expect(item, `set field ${label}`).toBeTruthy();
     // #105: weight and reps sit beside their label (with − / + buttons), linked by htmlFor.
-    return (item.querySelector<HTMLInputElement | HTMLSelectElement>('input, select') ??
-      document.getElementById(item.htmlFor)) as HTMLInputElement;
+    return (defined(item).querySelector<HTMLInputElement | HTMLSelectElement>('input, select') ??
+      document.getElementById(defined(item).htmlFor)) as HTMLInputElement;
   }
   function change(row: Element, label: string, value: string) {
     fireEvent.change(field(row, label), { target: { value } });
@@ -195,12 +196,12 @@ test('prefilled routine draft saves unchanged values with one confirm', async ()
   await ui.click("Log with today's routine");
   const rows = ui.setRows();
   expect(rows, 'one row per planned set: 3 squat + 2 lunge').toHaveLength(5);
-  expect(ui.field(rows[0], 'Exercise name')).toHaveValue('Squat');
-  expect(Number(ui.field(rows[0], 'Total weight').value)).toBe(102.75);
-  expect(Number(ui.field(rows[0], 'Reps').value)).toBe(10);
-  expect(ui.field(rows[0], 'Machine').value, 'machine stays unselected').toBe('');
-  expect(ui.field(rows[4], 'Exercise name')).toHaveValue('Bodyweight Lunge');
-  expect(ui.text(ui.group(rows[0]))).toMatch(
+  expect(ui.field(at(rows, 0), 'Exercise name')).toHaveValue('Squat');
+  expect(Number(ui.field(at(rows, 0), 'Total weight').value)).toBe(102.75);
+  expect(Number(ui.field(at(rows, 0), 'Reps').value)).toBe(10);
+  expect(ui.field(at(rows, 0), 'Machine').value, 'machine stays unselected').toBe('');
+  expect(ui.field(at(rows, 4), 'Exercise name')).toHaveValue('Bodyweight Lunge');
+  expect(ui.text(ui.group(at(rows, 0)))).toMatch(
     /Today's goal 102\.75 kg × 10 reps · Previous 2024-03-01/,
   );
   expect(posts(ui, '/api/workouts'), 'the draft is not a record before saving').toHaveLength(0);
@@ -209,7 +210,7 @@ test('prefilled routine draft saves unchanged values with one confirm', async ()
   await waitFor(() => expect(ui.text()).toMatch(/Saved to server/));
   const [saved] = posts(ui, '/api/workouts');
   expect(saved?.headers['idempotency-key'], 'save uses the idempotent journal flow').toBeTruthy();
-  const body = saved.body as {
+  const body = defined(saved).body as {
     date: string;
     title: string;
     sets: {
@@ -248,20 +249,20 @@ test('prefilled draft lets the user edit reps and add a non-routine exercise', a
   const ui = mount();
   await openJournal();
   await ui.click("Log with today's routine");
-  ui.change(ui.setRows()[2], 'Reps', '8');
+  ui.change(at(ui.setRows(), 2), 'Reps', '8');
   await ui.click('Add another exercise');
   const added = ui.setRows()[5];
   expect(added, 'a blank row is added for another exercise').toBeTruthy();
-  expect(ui.field(added, 'Exercise name')).toHaveValue('');
-  ui.change(added, 'Exercise name', 'Cable Crunch');
-  ui.change(ui.setRows()[5], 'Total weight', '35');
-  ui.change(ui.setRows()[5], 'Reps', '15');
-  expect(ui.text(ui.group(ui.setRows()[5])), 'no routine reference for others').not.toMatch(
+  expect(ui.field(defined(added), 'Exercise name')).toHaveValue('');
+  ui.change(defined(added), 'Exercise name', 'Cable Crunch');
+  ui.change(at(ui.setRows(), 5), 'Total weight', '35');
+  ui.change(at(ui.setRows(), 5), 'Reps', '15');
+  expect(ui.text(ui.group(at(ui.setRows(), 5))), 'no routine reference for others').not.toMatch(
     /Today's goal/,
   );
   ui.submit();
   await waitFor(() => expect(posts(ui, '/api/workouts')).toHaveLength(1));
-  const body = posts(ui, '/api/workouts')[0].body as {
+  const body = at(posts(ui, '/api/workouts'), 0).body as {
     sets: { exercise: string; weight: number; reps: number }[];
   };
   expect(body.sets).toHaveLength(6);
@@ -298,8 +299,8 @@ test('rest shows the preview first, applies once on rapid clicks and can be canc
   // calls of the same render's onClick: the disabled state cannot block the second
   // one, so only the pending-request guard can.
   act(() => {
-    confirm.click();
-    confirm.click(); // A second click from the same render before the response.
+    defined(confirm).click();
+    defined(confirm).click(); // A second click from the same render before the response.
   });
   // #173: the waiting button is disabled and shows a small spinner.
   const busy = await screen.findByRole('button', { name: 'Processing…' });
@@ -308,7 +309,7 @@ test('rest shows the preview first, applies once on rapid clicks and can be canc
   pending.resolve();
   await waitFor(() => expect(ui.text()).toMatch(/Today is set as a rest day/));
   expect(posts(ui, '/api/routines/7/rests')).toHaveLength(1);
-  expect(posts(ui, '/api/routines/7/rests')[0].body).toEqual({ date: today });
+  expect(at(posts(ui, '/api/routines/7/rests'), 0).body).toEqual({ date: today });
   expect(screen.queryAllByRole('button', { name: "Log with today's routine" })).toHaveLength(0);
   const excludedRow = () => [...document.querySelectorAll('li[data-excluded]')];
   expect(excludedRow()).toHaveLength(1);
@@ -343,7 +344,7 @@ test('auto routine targets show firm values today and label future sessions as p
   );
   await ui.click("Log with today's routine");
   expect(ui.setRows(), '3 exercises × 3 sets').toHaveLength(9);
-  expect(Number(ui.field(ui.setRows()[0], 'Total weight').value)).toBe(100);
+  expect(Number(ui.field(at(ui.setRows(), 0), 'Total weight').value)).toBe(100);
 });
 
 // #101: the card's buttons moved to the common Button; their behaviour stays the same.

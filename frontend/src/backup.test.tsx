@@ -4,6 +4,7 @@ import { expect, test } from 'vitest';
 
 import { App } from './app';
 import { deferred, json, mockApi } from './test/api';
+import { at } from './test/at';
 import { getLive } from './test/live';
 import { openFromSettings } from './test/nav';
 
@@ -101,7 +102,7 @@ test('choosing a file shows an add-only preview before anything is restored', as
   await waitFor(() => expect(page()).toMatch(/Preview/));
   const preview = ui.requests.filter((r) => r.path === '/api/backup/preview');
   expect(preview).toHaveLength(1);
-  expect(preview[0].body).toEqual({ mode: 'merge', backup });
+  expect(at(preview, 0).body).toEqual({ mode: 'merge', backup });
   expect(ui.requests.filter((r) => r.path === '/api/backup/restore')).toHaveLength(0);
   expect(page()).toMatch(/Workout journals.*Added 7.*Skipped 2/s);
   expect(page()).toMatch(/Sets.*Added 21/s);
@@ -111,7 +112,7 @@ test('choosing a file shows an add-only preview before anything is restored', as
   await waitFor(() => expect(page()).toMatch(/Restore complete/));
   const restore = ui.requests.filter((r) => r.path === '/api/backup/restore');
   expect(restore).toHaveLength(1);
-  expect(restore[0].body).toEqual({ mode: 'merge', backup });
+  expect(at(restore, 0).body).toEqual({ mode: 'merge', backup });
   // A completed restore cannot be resent.
   expect(ui.restoreButton()).toBeNull();
 });
@@ -131,7 +132,7 @@ test('replace mode previews deletions and requires the typed confirmation', asyn
   const previews = ui.requests.filter((r) => r.path === '/api/backup/preview');
   // Changing the mode refreshes the preview.
   expect(previews).toHaveLength(2);
-  expect((previews[1].body as { mode: string }).mode).toBe('replace');
+  expect((at(previews, 1).body as { mode: string }).mode).toBe('replace');
   expect(page()).toMatch(/Save retry records in progress are also reset\s*\(3 records\)/);
   expect(page()).toMatch(/Workout journals.*Deleted 5/s);
   // Replace is locked until confirmed.
@@ -147,7 +148,7 @@ test('replace mode previews deletions and requires the typed confirmation', asyn
     expect(ui.requests.filter((r) => r.path === '/api/backup/restore')).toHaveLength(1),
   );
   const restore = ui.requests.filter((r) => r.path === '/api/backup/restore');
-  expect(restore[0].body).toEqual({ mode: 'replace', backup, confirm: 'Replace all' });
+  expect(at(restore, 0).body).toEqual({ mode: 'replace', backup, confirm: 'Replace all' });
 });
 
 test('unreadable, oversized or rejected files never reach restore', async () => {

@@ -4,6 +4,7 @@ import { expect, test, vi } from 'vitest';
 
 import { App } from './app';
 import { deviceNow, json, mockApi } from './test/api';
+import { at, defined } from './test/at';
 import { fakeClock, installFakeTimerHarness, waitForFake as waitFor } from './test/fake-timers';
 
 installFakeTimerHarness();
@@ -63,7 +64,7 @@ const advance = (ms: number) => vi.setSystemTime(Date.now() + ms);
 const loaded = () => waitFor(() => expect(screen.queryByText('Loading records…')).toBeNull());
 async function openNew(ui: UI) {
   await loaded();
-  await ui.user.click(screen.getAllByRole('button', { name: 'Log workout' })[0]);
+  await ui.user.click(at(screen.getAllByRole('button', { name: 'Log workout' }), 0));
   fireEvent.change(document.querySelector('input[maxlength="120"]')!, {
     target: { value: 'Lower body' },
   });
@@ -71,13 +72,13 @@ async function openNew(ui: UI) {
   // the whole journal before anything is sent, exactly as the server would.
   for (const name of document.querySelectorAll('input[role="combobox"][id$="-exercise"]'))
     fireEvent.change(name, { target: { value: 'Squat' } });
-  fireEvent.change(screen.getAllByRole('textbox', { name: 'Total weight kg' })[0], {
+  fireEvent.change(at(screen.getAllByRole('textbox', { name: 'Total weight kg' }), 0), {
     target: { value: '100' },
   });
   await loaded();
 }
 const completion = (i = 0) => screen.getAllByRole('button', { name: /Set \d+ done/ })[i];
-const pressed = (i = 0) => completion(i).getAttribute('aria-pressed');
+const pressed = (i = 0) => defined(completion(i)).getAttribute('aria-pressed');
 // #83: workout feedback replaced the per-set RPE input.
 const feedback = (label: string) => screen.getByRole('radio', { name: label });
 const content = () => document.body.textContent ?? '';
@@ -104,14 +105,14 @@ test('new sets start not completed; completion and undo are sent explicitly', as
   const ui = mount();
   await openNew(ui);
   expect(pressed()).toBe('false');
-  await ui.user.click(completion());
+  await ui.user.click(defined(completion()));
   expect(pressed()).toBe('true');
   expect(completion()).toHaveTextContent(/Done/);
   advance(1000);
-  await ui.user.click(completion());
+  await ui.user.click(defined(completion()));
   expect(pressed(), 'completion can be undone').toBe('false');
   await ui.user.click(screen.getByRole('button', { name: 'Add set' }));
-  await ui.user.click(completion(1));
+  await ui.user.click(defined(completion(1)));
   advance(1000);
   await submit(ui);
   // A new journal starts with three sets (#28); the added fourth one is planned too.
@@ -129,22 +130,22 @@ test('new sets start not completed; completion and undo are sent explicitly', as
 test('a duplicate completion click marks the set done once', async () => {
   const ui = mount();
   await openNew(ui);
-  await ui.user.click(completion());
+  await ui.user.click(defined(completion()));
   advance(1000);
-  await ui.user.click(completion());
+  await ui.user.click(defined(completion()));
   // The same render's handler fires again, as a double tap can before React commits:
   // both clicks are dispatched inside one act(), so React re-renders only afterwards.
   const stale = completion();
   act(() => {
-    stale.click();
+    defined(stale).click();
     // Harness guard: React has not committed yet, so the second click hits the same render.
-    expect(stale.getAttribute('aria-pressed')).toBe('false');
+    expect(defined(stale).getAttribute('aria-pressed')).toBe('false');
     advance(5000);
-    stale.click();
+    defined(stale).click();
   });
   ui.redraw();
   expect(pressed()).toBe('true');
-  await ui.user.click(completion());
+  await ui.user.click(defined(completion()));
   expect(pressed()).toBe('false');
 });
 
@@ -152,7 +153,7 @@ test('refresh restores the set state from the draft', async () => {
   const first = mount();
   await loaded();
   await openNew(first);
-  await first.user.click(completion());
+  await first.user.click(defined(completion()));
   await first.user.click(feedback('Hard'));
   // Reload: the same localStorage survives, the page is mounted again 45 s later.
   first.view.unmount();
@@ -223,16 +224,16 @@ test('not-completed sets are excluded from volume, set count and workout days', 
 test('a rapid second tap in a later render does not undo completion', async () => {
   const ui = mount();
   await openNew(ui);
-  await ui.user.click(completion());
+  await ui.user.click(defined(completion()));
   advance(100);
   // Double click: the second click arrives after React re-rendered.
-  await ui.user.click(completion());
+  await ui.user.click(defined(completion()));
   expect(pressed(), 'double click keeps completion').toBe('true');
   advance(1000);
-  await ui.user.click(completion());
+  await ui.user.click(defined(completion()));
   expect(pressed(), 'deliberate undo still works').toBe('false');
   await submit(ui);
-  expect(ui.sentSets()[0].completed).toBe(false);
+  expect(at(ui.sentSets(), 0).completed).toBe(false);
 });
 
 test('editing a workout saved with RPE keeps its RPE and shows its feedback (#83)', async () => {
@@ -257,20 +258,20 @@ test('editing a workout saved with RPE keeps its RPE and shows its feedback (#83
   await submit(ui);
   expect(ui.mutations().at(-1)!.method).toBe('PUT');
   expect(ui.sentFeedback()).toBe('hard');
-  expect(ui.sentSets()[0].rpe, 'existing RPE data is preserved').toBe(8);
+  expect(at(ui.sentSets(), 0).rpe, 'existing RPE data is preserved').toBe(8);
 });
 
 // #382: rows are keyed by a client id, so removing a middle set leaves the others' state with their own set.
 test('deleting the second of three sets keeps the third set completed and its undo guard', async () => {
   const ui = mount();
   await openNew(ui);
-  await ui.user.click(completion(2));
+  await ui.user.click(defined(completion(2)));
   expect(pressed(2)).toBe('true');
-  await ui.user.click(screen.getAllByRole('button', { name: 'Delete set' })[1]);
+  await ui.user.click(at(screen.getAllByRole('button', { name: 'Delete set' }), 1));
   expect(screen.getAllByRole('button', { name: /Set \d+ done/ })).toHaveLength(2);
   expect(pressed(0)).toBe('false');
   expect(pressed(1), 'the former third set is still completed').toBe('true');
   // The quick second tap right after completing is a double tap: the guard follows the set, not the index.
-  await ui.user.click(completion(1));
+  await ui.user.click(defined(completion(1)));
   expect(pressed(1), 'a repeat tap does not undo it').toBe('true');
 });

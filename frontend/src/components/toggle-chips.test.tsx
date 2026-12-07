@@ -76,7 +76,7 @@ function Effort() {
         type="single"
         label="Effort"
         options={['hard', 'medium', 'easy']}
-        renderOption={(option) => option[0].toUpperCase() + option.slice(1)}
+        renderOption={(option) => option.charAt(0).toUpperCase() + option.slice(1)}
         value={value}
         onValueChange={setValue}
       />

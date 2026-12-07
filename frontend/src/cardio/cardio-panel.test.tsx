@@ -3,6 +3,7 @@ import userEvent from '@testing-library/user-event';
 import { expect, test, vi } from 'vitest';
 
 import { type ApiRequest, deferred, fixClock, json, mockApi } from '../test/api';
+import { at } from '../test/at';
 import { cancelDelete, confirmDelete } from '../test/confirm';
 import { findLive, getLive, queryLive } from '../test/live';
 import { renderWithQuery } from '../test/query';
@@ -93,8 +94,8 @@ const field = (name: string) => within(dialog()).getByRole('textbox', { name });
 test('lists the period with duration, distance, pace and speed; no pace without distance', async () => {
   const { requests } = mount();
   const rows = within(await list()).getAllByRole('listitem');
-  expect(requests[0].url.pathname).toBe('/api/cardio-sessions');
-  expect(requests[0].url.search).toBe('?from=2026-11-02&to=2026-11-08');
+  expect(at(requests, 0).url.pathname).toBe('/api/cardio-sessions');
+  expect(at(requests, 0).url.search).toBe('?from=2026-11-02&to=2026-11-08');
   expect(rows).toHaveLength(3);
   expect(rows[0]).toHaveTextContent('2026-11-07 Running');
   expect(rows[0]).toHaveTextContent('Effort Medium');

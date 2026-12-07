@@ -4,6 +4,7 @@ import { expect, test } from 'vitest';
 
 import { App } from './app';
 import { fixClock, json, mockApi } from './test/api';
+import { at, defined } from './test/at';
 import { openFromSettings, openPage } from './test/nav';
 
 // #64: forms validate with the shared contract before anything is sent.
@@ -61,7 +62,7 @@ test('the goal form shows per-field messages and sends nothing until valid', asy
   fireEvent.change(within(dialog).getByLabelText('End date'), { target: { value: '2026-12-31' } });
   await ui.user.click(save);
   await waitFor(() => expect(ui.posts('/api/goals')).toHaveLength(1));
-  expect(ui.posts('/api/goals')[0].body).toEqual({
+  expect(at(ui.posts('/api/goals'), 0).body).toEqual({
     exercise: 'Benchpress',
     target_weight: 80,
     target_reps: 10,
@@ -74,24 +75,26 @@ test('the goal form shows per-field messages and sends nothing until valid', asy
 test('the journal form marks the invalid set fields and keeps the input unsent', async () => {
   const ui = mount();
   await loaded();
-  await ui.user.click(screen.getAllByRole('button', { name: 'Log workout' })[0]);
+  await ui.user.click(at(screen.getAllByRole('button', { name: 'Log workout' }), 0));
   const dialog = screen.getByRole('region', { name: 'New workout record' });
   await ui.user.type(within(dialog).getByLabelText('Journal title'), 'Lower body');
   const names = within(dialog).getAllByLabelText('Exercise name');
   const weights = within(dialog).getAllByLabelText('Total weight kg');
-  fireEvent.change(names[0], { target: { value: 'Squat' } });
-  fireEvent.change(weights[0], { target: { value: '100000' } });
+  fireEvent.change(at(names, 0), { target: { value: 'Squat' } });
+  fireEvent.change(at(weights, 0), { target: { value: '100000' } });
   // #531: a second exercise starts with an empty name of its own.
   await ui.user.click(within(dialog).getByRole('button', { name: 'Add another exercise' }));
   // Bypasses native constraints so the contract itself is what rejects the input.
   fireEvent.submit(dialog.querySelector('form')!);
   expectInvalid(
-    await within(dialog)
-      .findAllByLabelText('Total weight kg')
-      .then((w) => w[0]),
+    defined(
+      await within(dialog)
+        .findAllByLabelText('Total weight kg')
+        .then((w) => w[0]),
+    ),
     'Enter a total weight from 0 to 99999 kg',
   );
-  expectInvalid(within(dialog).getAllByLabelText('Exercise name')[1], 'Enter an exercise name');
+  expectInvalid(at(within(dialog).getAllByLabelText('Exercise name'), 1), 'Enter an exercise name');
   expect(within(dialog).getAllByLabelText('Exercise name')[0]).not.toHaveAttribute('aria-invalid');
   // #300: each shared Combobox keeps its own (empty) status line, so find the form's by its text.
   expect(
@@ -101,15 +104,15 @@ test('the journal form marks the invalid set fields and keeps the input unsent',
   ).toBeDefined();
   expect(ui.posts('/api/workouts')).toHaveLength(0);
 
-  fireEvent.change(within(dialog).getAllByLabelText('Total weight kg')[0], {
+  fireEvent.change(at(within(dialog).getAllByLabelText('Total weight kg'), 0), {
     target: { value: '100' },
   });
-  fireEvent.change(within(dialog).getAllByLabelText('Exercise name')[1], {
+  fireEvent.change(at(within(dialog).getAllByLabelText('Exercise name'), 1), {
     target: { value: 'Squat' },
   });
   fireEvent.submit(dialog.querySelector('form')!);
   await waitFor(() => expect(ui.posts('/api/workouts')).toHaveLength(1));
-  expect((ui.posts('/api/workouts')[0].body as { sets: unknown[] }).sets).toHaveLength(4);
+  expect((at(ui.posts('/api/workouts'), 0).body as { sets: unknown[] }).sets).toHaveLength(4);
 });
 
 test('the machine form requires a brand before registering', async () => {
@@ -128,21 +131,23 @@ test('the machine form requires a brand before registering', async () => {
 test('clearing the weight shows a field error and sends nothing', async () => {
   const ui = mount();
   await loaded();
-  await ui.user.click(screen.getAllByRole('button', { name: 'Log workout' })[0]);
+  await ui.user.click(at(screen.getAllByRole('button', { name: 'Log workout' }), 0));
   const dialog = screen.getByRole('region', { name: 'New workout record' });
   await ui.user.type(within(dialog).getByLabelText('Journal title'), 'Lower body');
-  fireEvent.change(within(dialog).getAllByLabelText('Exercise name')[0], {
+  fireEvent.change(at(within(dialog).getAllByLabelText('Exercise name'), 0), {
     target: { value: 'Squat' },
   });
-  fireEvent.change(within(dialog).getAllByLabelText('Total weight kg')[0], {
+  fireEvent.change(at(within(dialog).getAllByLabelText('Total weight kg'), 0), {
     target: { value: '' },
   });
   expect(within(dialog).getAllByLabelText('Total weight kg')[0]).toHaveValue('');
   fireEvent.submit(dialog.querySelector('form')!);
   expectInvalid(
-    await within(dialog)
-      .findAllByLabelText('Total weight kg')
-      .then((w) => w[0]),
+    defined(
+      await within(dialog)
+        .findAllByLabelText('Total weight kg')
+        .then((w) => w[0]),
+    ),
     'Enter a total weight as a number',
   );
   expect(ui.posts('/api/workouts')).toHaveLength(0);
@@ -192,7 +197,7 @@ test('the journal title offers earlier titles and still accepts a new one', asyn
   const user = userEvent.setup();
   render(<App />);
   await loaded();
-  await user.click(screen.getAllByRole('button', { name: 'Log workout' })[0]);
+  await user.click(at(screen.getAllByRole('button', { name: 'Log workout' }), 0));
   const dialog = screen.getByRole('region', { name: 'New workout record' });
   const title = within(dialog).getByRole('combobox', { name: 'Journal title' });
   await user.clear(title);

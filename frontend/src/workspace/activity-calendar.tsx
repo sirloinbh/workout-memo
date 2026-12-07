@@ -43,7 +43,7 @@ export function ActivityCalendar({ now = today() }: { now?: string }) {
       .filter((d) => d.inMonth)
       .map((d) => volumes.get(d.date) ?? 0),
   );
-  const [y, m] = month.split('-').map(Number);
+  const [y = NaN, m = NaN] = month.split('-').map(Number);
   const days = weeks.flat().filter((d) => d.inMonth && volumes.has(d.date)).length;
   return (
     <Card className="mb-6 gap-0 py-0 shadow-none" data-testid="activity-calendar">
@@ -99,7 +99,7 @@ export function ActivityCalendar({ now = today() }: { now?: string }) {
           </thead>
           <tbody>
             {weeks.map((week) => (
-              <tr key={week[0].date}>
+              <tr key={week[0]?.date}>
                 {week.map(({ date, inMonth }) => {
                   const volume = volumes.get(date);
                   const level = inMonth ? shadeLevel(volume, max) : 0;

@@ -4,6 +4,7 @@ import userEvent from '@testing-library/user-event';
 import { expect, test } from 'vitest';
 
 import { json, mockApi } from './test/api';
+import { at } from './test/at';
 import { dailyVolumes, monthGrid, shadeLevel, shiftMonth, weekStreaks } from './workspace/activity';
 import { ActivityCalendar } from './workspace/activity-calendar';
 import type { Workout } from './workspace/model';
@@ -19,9 +20,9 @@ const w = (date: string, weight = 100, reps = 5, completed = true): Workout => (
 test('the month grid starts on Monday and pads the edges', () => {
   // 2026-11-01 is a Sunday, so the first week starts on Monday 2026-10-26.
   const weeks = monthGrid('2026-11');
-  expect(weeks[0][0]).toEqual({ date: '2026-10-26', inMonth: false });
-  expect(weeks[0][6]).toEqual({ date: '2026-11-01', inMonth: true });
-  expect(weeks.at(-1)![6].date).toBe('2026-12-06');
+  expect(at(weeks, 0)[0]).toEqual({ date: '2026-10-26', inMonth: false });
+  expect(at(weeks, 0)[6]).toEqual({ date: '2026-11-01', inMonth: true });
+  expect(at(weeks.at(-1)!, 6).date).toBe('2026-12-06');
   expect(weeks.every((week) => week.length === 7)).toBe(true);
   expect(weeks.flat().filter((d) => d.inMonth)).toHaveLength(30);
 });
@@ -29,7 +30,7 @@ test('the month grid starts on Monday and pads the edges', () => {
 test('month edges: February in a leap year and a Monday start', () => {
   const feb = monthGrid('2028-02');
   expect(feb.flat().filter((d) => d.inMonth)).toHaveLength(29);
-  expect(monthGrid('2026-06')[0][0]).toEqual({ date: '2026-06-01', inMonth: true });
+  expect(at(monthGrid('2026-06'), 0)[0]).toEqual({ date: '2026-06-01', inMonth: true });
   expect(shiftMonth('2026-12', 1)).toBe('2027-01');
   expect(shiftMonth('2026-01', -1)).toBe('2025-12');
 });

@@ -4,6 +4,7 @@ import { expect, test } from 'vitest';
 
 import { App } from './app';
 import { fixClock, mockApi } from './test/api';
+import { at } from './test/at';
 import { getLive } from './test/live';
 import { openPage } from './test/nav';
 
@@ -139,6 +140,6 @@ test('a 31-day range charts one bar per day', async () => {
     expect(document.querySelectorAll('[data-slot=volume-chart] tbody tr')).toHaveLength(31),
   );
   const rows = [...document.querySelectorAll('[data-slot=volume-chart] tbody th')];
-  expect(rows[0].textContent).toBe('10/1');
+  expect(at(rows, 0).textContent).toBe('10/1');
   expect(rows.at(-1)!.textContent).toBe('10/31');
 });

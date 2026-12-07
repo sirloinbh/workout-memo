@@ -8,6 +8,7 @@ import { Combobox } from './components/ui/combobox';
 import { filterComboboxGroups } from './components/ui/combobox-filter';
 import { candidateNames, similarName } from './exercise-name-match';
 import { fixClock, json, mockApi } from './test/api';
+import { at, defined } from './test/at';
 import { openPage } from './test/nav';
 
 // #124: exercise name autocomplete (journal and goals) and similar-name hints.
@@ -143,16 +144,16 @@ test('journal sets suggest earlier names and offer the existing spelling of a si
   const ui = mount();
   render(<App />);
   await waitFor(() => expect(screen.queryByText('Loading records…')).toBeNull());
-  await ui.user.click(screen.getAllByRole('button', { name: 'Log workout' })[0]);
+  await ui.user.click(at(screen.getAllByRole('button', { name: 'Log workout' }), 0));
   const dialog = screen.getByRole('region', { name: 'New workout record' });
   const first = within(dialog).getAllByRole('combobox', { name: 'Exercise name' })[0];
 
-  await ui.user.type(first, 'Sq');
+  await ui.user.type(defined(first), 'Sq');
   await ui.user.click(await within(dialog).findByRole('option', { name: 'Squat' }));
   expect(first).toHaveValue('Squat');
 
-  await ui.user.clear(first);
-  await ui.user.type(first, 'Bench Press');
+  await ui.user.clear(defined(first));
+  await ui.user.type(defined(first), 'Bench Press');
   const hint = await within(dialog).findByText(/Replace with the existing name ‘Benchpress’\?/);
   expect(first).toHaveValue('Bench Press'); // Nothing changes until the user agrees.
   await ui.user.click(within(hint).getByRole('button', { name: 'Replace' }));
@@ -213,13 +214,15 @@ test('the similar-name live region exists before its message so the message is a
   const ui = mount();
   render(<App />);
   await waitFor(() => expect(screen.queryByText('Loading records…')).toBeNull());
-  await ui.user.click(screen.getAllByRole('button', { name: 'Log workout' })[0]);
+  await ui.user.click(at(screen.getAllByRole('button', { name: 'Log workout' }), 0));
   const dialog = screen.getByRole('region', { name: 'New workout record' });
   const first = within(dialog).getAllByRole('combobox', { name: 'Exercise name' })[0];
-  const region = first.closest('div:not([data-slot])')!.querySelector('[aria-live="polite"]')!;
+  const region = defined(first)
+    .closest('div:not([data-slot])')!
+    .querySelector('[aria-live="polite"]')!;
   expect(region).toHaveClass('sr-only');
   expect(region).toBeEmptyDOMElement();
-  await ui.user.type(first, 'Bench Press');
+  await ui.user.type(defined(first), 'Bench Press');
   await waitFor(() =>
     expect(region.textContent).toMatch(/Replace with the existing name ‘Benchpress’/),
   );

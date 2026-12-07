@@ -6,6 +6,7 @@ import { type AnalysisSet, analyze } from '../../shared/contract';
 import { App } from './app';
 import { bodyPartLabel } from './labels';
 import { fixClock, json, mockApi } from './test/api';
+import { at } from './test/at';
 import { findLive, queryLive } from './test/live';
 import { openPage } from './test/nav';
 
@@ -304,7 +305,7 @@ test('the list shows one summary line per exercise and one exercise in detail at
   expect(screen.getByRole('heading', { level: 3, name: 'Dip' })).toBeInTheDocument();
 
   // Wide screen (the test default): picking keeps focus on the list.
-  await ui.user.click(items[1]);
+  await ui.user.click(at(items, 1));
   expect(items[1]).toHaveFocus();
   expect(items[1]).toHaveAttribute('aria-current', 'true');
   expect(items[0]).not.toHaveAttribute('data-shown');

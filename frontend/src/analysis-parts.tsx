@@ -43,7 +43,7 @@ export function Trend({ exercise }: { exercise: Exercise }) {
       <p className="mt-3 text-body-sm text-muted-foreground">No records in the selected period</p>
     );
   return (
-    <div data-slot="trend" className="mt-3 max-w-full min-w-0 overflow-x-auto">
+    <div data-slot="trend" className="relative mt-3 max-w-full min-w-0 overflow-x-auto">
       <BarChart
         title={`${exercise.exercise} best weight by date`}
         valueLabel="Best weight (kg)"

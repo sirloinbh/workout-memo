@@ -290,8 +290,8 @@ export function parseBackup(value: unknown): Backup {
     const rest = { ...(file.data as Record<string, unknown>) };
     for (const list of v4Lists) delete rest[list];
     if (file.version === 3) return { ...file, data: rest };
-    delete rest.cardio_goals;
-    if (file.version === 1) delete rest.cardio_sessions;
+    delete rest['cardio_goals'];
+    if (file.version === 1) delete rest['cardio_sessions'];
     return { ...file, data: rest };
   })();
   const parsed = backupSchema.safeParse(input);

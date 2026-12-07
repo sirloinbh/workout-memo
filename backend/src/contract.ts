@@ -181,11 +181,23 @@ const to25 = (value: number) => Math.round(value / 2.5) * 2.5;
 export const deloadWeight = (weight: number) => Math.max(0, to25(weight * 0.9));
 export type ProgressionLevel = { weight: number; reps: number };
 export type ProgressionKind = 'start' | 'reps' | 'weight' | 'hold' | 'deload';
+/** #581: the item at `index`; the caller has already checked the index, so a miss is a bug and throws. */
+export function nth<T>(list: readonly T[], index: number): T {
+  const item = list[index];
+  if (item === undefined)
+    throw new RangeError(`Index ${index} is out of range for a list of ${list.length}`);
+  return item;
+}
+
 // #86: weight_step is the exercise's increment, attached by the caller from the user's
 // per-exercise settings (never stored in the plan). Missing means the 5 kg default.
 export function progressionStep(
   level: ProgressionLevel,
-  ex: { rep_min?: number; rep_max?: number; weight_step?: number },
+  ex: {
+    rep_min?: number | undefined;
+    rep_max?: number | undefined;
+    weight_step?: number | undefined;
+  },
 ) {
   const max = ex.rep_max ?? 12;
   if (level.reps + 1 <= max)
@@ -871,7 +883,7 @@ export const isAuto = (plan: RoutinePlan) => plan.progression === 'auto';
 // Changes are never accumulated; limits mirror the journal input schema.
 export function weekExercises(plan: RoutinePlan, splitIndex: number, week: number) {
   const change = plan.weeks!.find((w) => w.week === week)!;
-  return plan.splits[splitIndex].exercises.map((base): TargetExercise => {
+  return nth(plan.splits, splitIndex).exercises.map((base): TargetExercise => {
     let { sets, weight, reps } = base;
     if (change.kind === 'increase_weight') weight += change.amount;
     else if (change.kind === 'increase_reps') reps += change.amount;
@@ -892,12 +904,12 @@ export function weekExercises(plan: RoutinePlan, splitIndex: number, week: numbe
 // #117: a split's cardio items for a routine week. A steady item's time or distance becomes the
 // week's target (10% a week, deloads in weeks 4, 8 and 12); an interval item keeps its structure.
 export function weekCardio(plan: RoutinePlan, splitIndex: number, week: number) {
-  const items = plan.splits[splitIndex].cardio;
+  const items = nth(plan.splits, splitIndex).cardio;
   if (!items?.length) return undefined;
   return items.map((item): RoutineCardio => {
     const targets = cardioWeeklyTargets(item);
     if (item.interval || !targets) return { ...item };
-    const target = targets[week - 1].target;
+    const target = nth(targets, week - 1).target;
     return item.minutes !== undefined
       ? { ...item, minutes: target }
       : { ...item, distance_km: target };
@@ -1004,7 +1016,7 @@ function skeletons(plan: RoutinePlan): Skeleton[] {
       session,
       is_deload: slot.is_deload,
       split_index: slot.split_index,
-      split_name: plan.splits[slot.split_index].name,
+      split_name: nth(plan.splits, slot.split_index).name,
       change: plan.weeks?.find((w) => w.week === slot.week) ?? null,
     };
   });
@@ -1028,11 +1040,14 @@ export function arrangeTargets(
   let next = 0;
   const placed: Placed[] = [];
   const byDate = new Map<string, number>();
-  for (const slot of slots)
-    if (!rested.has(slot.date) && next < targets.length) {
-      byDate.set(slot.date, targets[next].order);
-      placed.push({ target: targets[next++], date: slot.date });
+  for (const slot of slots) {
+    const target = targets[next];
+    if (target && !rested.has(slot.date)) {
+      byDate.set(slot.date, target.order);
+      placed.push({ target, date: slot.date });
+      next++;
     }
+  }
   const excludedSkeletons = targets.slice(next);
   for (const target of excludedSkeletons) placed.push({ target, date: null });
   const auto = isAuto(plan) ? autoExercises(plan, placed, records, today) : null;
@@ -1133,7 +1148,7 @@ function judgeCardio(
       dated.slice(index + 1).find((d) => d.target!.split_index === target.split_index)?.date ?? end;
     // The most demanding items pick first (distance, then time, larger targets first, intervals
     // last), so an easy item never takes the only record a harder one could use.
-    const rank = (c: TargetCardio) =>
+    const rank = (c: TargetCardio): [number, number] =>
       c.interval ? [2, 0] : c.distance_km !== undefined ? [0, -c.distance_km] : [1, -c.minutes!];
     const order = target.cardio
       .map((item, i) => ({ item, i, rank: rank(item) }))
@@ -1319,7 +1334,7 @@ export function analyze(
   }
   const weighted = (s: { weight: number }) => s.weight > 0;
   const exercises = [...groups.entries()].map(([key, list]) => {
-    const latest = list[list.length - 1];
+    const latest = nth(list, list.length - 1);
     const trend = new Map<string, TrendPoint>();
     for (const s of list) {
       if (s.date < from || s.date > to) continue;

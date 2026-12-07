@@ -76,7 +76,8 @@ export type BoardEntry = {
  * from the same rules as the PRs of the analysis (unconfirmed machine base weights have no 1RM estimate).
  */
 export function recordBoard(rows: AnalysisSet[]): BoardEntry[] {
-  const day = rows.length ? String(rows[rows.length - 1].date).slice(0, 10) : '1970-01-01';
+  const last = rows.at(-1);
+  const day = last ? String(last.date).slice(0, 10) : '1970-01-01';
   return analyze(rows, [], day, day)
     .exercises.map((x) => ({
       exercise: x.exercise,

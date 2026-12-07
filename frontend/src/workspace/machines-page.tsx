@@ -37,15 +37,16 @@ export function MachinesPage({
             size="icon"
             aria-label="Add machine"
             title="Add machine"
-            onClick={() =>
+            onClick={() => {
+              const firstBrand = brand || brands[0]?.id;
               setMachineEditor({
-                brand_id: brand || brands[0]?.id,
+                ...(firstBrand ? { brand_id: firstBrand } : {}),
                 name: '',
                 base_weight: null,
                 notes: '',
                 official_weight_id: null,
-              })
-            }
+              });
+            }}
           >
             <AddIcon aria-hidden />
           </Button>

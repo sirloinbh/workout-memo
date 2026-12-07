@@ -97,7 +97,7 @@ export function PlanView({
                 data-deload={day.is_deload || undefined}
                 className="break-inside-avoid [overflow-wrap:anywhere] text-muted-foreground data-deload:text-foreground"
               >
-                {day.date} · Week {day.week} · {selected.splits[day.split_index].name}
+                {day.date} · Week {day.week} · {selected.splits[day.split_index]?.name}
                 {day.is_deload ? ' · Deload' : ''}
               </li>
             ))}

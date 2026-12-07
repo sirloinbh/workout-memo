@@ -20,7 +20,7 @@ export type Row = {
   // The save check, kept on the row and updated only for the rows an edit can affect (#387).
   check: Check;
   // The server's reason after a refused save, until the row is changed.
-  result?: string;
+  result?: string | undefined;
 };
 
 // One request carries at most this many rows (the API's limit, backend/src/routes/cardio.ts).

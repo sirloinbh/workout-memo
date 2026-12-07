@@ -5,9 +5,9 @@ import { cardioKindLabels } from './cardio/format';
 export type CardioItem = {
   kind: CardioKind;
   intensity: RoutineCardioIntensity;
-  minutes?: number | '';
-  distance_km?: number | '';
-  interval?: { repeats: number | ''; work_sec: number | ''; recovery_sec: number | '' };
+  minutes?: number | '' | undefined;
+  distance_km?: number | '' | undefined;
+  interval?: { repeats: number | ''; work_sec: number | ''; recovery_sec: number | '' } | undefined;
 };
 
 export const intensityLabels: Record<RoutineCardioIntensity, string> = {

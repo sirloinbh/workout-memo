@@ -176,7 +176,7 @@ export function GoalSuggestion({
   async function save(value: number | null) {
     const checked = weightStepSchema.safeParse({ exercise: name, weight_step: value });
     if (!checked.success) {
-      setMessage(checked.error.issues[0].message);
+      setMessage(checked.error.issues[0]?.message ?? '');
       return;
     }
     setBusy(true);

@@ -65,7 +65,7 @@ export function Preview({ plan, steps }: { plan: Plan; steps: Steps }) {
           .map((ex, j) => (
             <details key={`${i}-${j}`} open className="border-t first-of-type:border-t-0">
               <summary className="cursor-pointer py-2 text-body-sm font-medium [overflow-wrap:anywhere] pointer-coarse:py-3">
-                {plan.splits[i].name} · {ex.exercise}
+                {plan.splits[i]?.name} · {ex.exercise}
               </summary>
               <ol className="mb-3 space-y-2 pl-1 text-meta text-muted-foreground">
                 {byWeek(ex.rows).map((w) => (

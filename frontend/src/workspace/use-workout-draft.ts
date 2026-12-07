@@ -10,7 +10,7 @@ type Draft = {
   format: 1;
   savedAt: number;
   editor: Partial<Workout>;
-  request?: { key: string; body: string; path: string; method: string };
+  request?: { key: string; body: string; path: string; method: string } | undefined;
 };
 const draftKey = 'workout-memo:draft:v1';
 /** What the editor holds, without the screen-only set keys; two equal snapshots mean no change (#585). */

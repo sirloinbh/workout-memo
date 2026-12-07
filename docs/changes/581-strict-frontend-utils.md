@@ -1,8 +1,8 @@
-# Strictest compiler flags, step 2: frontend utilities, cardio file reading and the InBody reader (#581)
+# Strictest compiler flags, step 2: frontend source (#581)
 
 ## Purpose
 
-Part of #581 (epic #574): the frontend source has to compile under the strictest preset of `@sirloinbh/tsconfig` before the central registry turns it on. This PR fixes the plain, self-contained files; the cardio import screen, the editors and the rest follow. No behavior change, no tsconfig touched.
+Part of #581 (epic #574): the frontend source has to compile under the strictest preset of `@sirloinbh/tsconfig` before the central registry turns it on. This PR fixes every frontend source file (not tests) that is not in a file owned by an open PR; the tests and `activity-calendar.tsx` follow. No behavior change, no tsconfig touched.
 
 ## Changes
 
@@ -14,6 +14,9 @@ Part of #581 (epic #574): the frontend source has to compile under the strictest
 | `progression.ts`                                    | The session number is computed once; the split's list is read with `?.push`                                                     |
 | `cardio/activity-file.ts`                           | The first lap, the maximum heart-rate element and each ZIP entry are checked; `ReadOptions.xml` accepts an explicit `undefined` |
 | `inbody.ts`, `cardio/import-rows.ts`                | Regex capture groups fall back to `''`; the date range is `null` when no date is found                                          |
+
+| `cardio/*.tsx`, `cardio/import-check.ts`, `cardio-goals/goal-form.tsx`, `inbody-import.tsx` | Optional props accept `undefined`; index signatures read with brackets; list lookups use `nth` where the index was already valid |
+| `routine-cardio.ts`, `routines.tsx`, `routines/*`, `body.tsx`, `workspace/*` | `| undefined` on optional fields, `??` fallbacks, `nth` for set rows in the workout editor, a guard for an unknown split count |
 
 ## Notes
 

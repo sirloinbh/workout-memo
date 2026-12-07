@@ -32,7 +32,7 @@ test('CSV cells keep commas, quotes, newlines and Korean intact', () => {
 
 test('CSV neutralizes values a spreadsheet would run as formulas', () => {
   for (const value of ['=1+1', '+82', '-5', '@SUM(A1)', '\tcmd', '\rcmd', '=HYPERLINK("x")']) {
-    const [[read]] = parseCsv(toCsv([[value]]));
+    const read = at(at(parseCsv(toCsv([[value]])), 0), 0);
     assert.equal(read, "'" + value, `${JSON.stringify(value)} starts with an apostrophe`);
   }
   // Ordinary text and numeric columns are not altered.
@@ -173,7 +173,7 @@ test('backup validation rejects bad v4 values (#359)', () => {
     at(b.data.body_measurements, 0).skeletal_muscle_kg = null;
   }, /at least one value/);
   rejects((b) => {
-    b.data.body_measurements.push({ ...b.data.body_measurements[0], id: 9 });
+    b.data.body_measurements.push({ ...at(b.data.body_measurements, 0), id: 9 });
   }, /Body record date is duplicated|body_measurements: duplicate/);
   rejects((b) => {
     at(b.data.routine_rests, 0).routine_id = 99;
@@ -233,10 +233,10 @@ test('backup validation checks cardio values, links and external ids (#114)', ()
     at(b.data.cardio_sessions, 0).workout_id = 404;
   }, /cardio_sessions\[0\].*workout 404/);
   rejects((b) => {
-    b.data.cardio_sessions.push({ ...b.data.cardio_sessions[0], id: 5 });
+    b.data.cardio_sessions.push({ ...at(b.data.cardio_sessions, 0), id: 5 });
   }, /Duplicate cardio record with the same source and external ID.*garmin \/ g-1/);
   rejects((b) => {
-    b.data.cardio_sessions.push({ ...b.data.cardio_sessions[0] });
+    b.data.cardio_sessions.push({ ...at(b.data.cardio_sessions, 0) });
   }, /cardio_sessions.*duplicate id 4/);
   rejects((b) => {
     at(b.data.cardio_sessions, 0).duration_sec = 0;
@@ -252,7 +252,7 @@ test('backup validation checks cardio values, links and external ids (#114)', ()
   }, /cardio_sessions\.0\.kind/);
   // Two manual sessions without external ids are not duplicates.
   const backup = validBackup();
-  const manual = { ...backup.data.cardio_sessions[0], source: 'manual', external_id: null };
+  const manual = { ...at(backup.data.cardio_sessions, 0), source: 'manual', external_id: null };
   backup.data.cardio_sessions = [manual, { ...manual, id: 5, workout_id: null }];
   assert.equal(parseBackup(backup).data.cardio_sessions.length, 2);
 });
@@ -300,13 +300,13 @@ test('backup validation rejects broken references, duplicate ids and invalid val
     at(at(b.data.workouts, 0).sets, 0).machine_id = 404;
   }, /workouts\[0\]\.sets\[0\].*machine 404/);
   rejects((b) => {
-    b.data.workouts.push({ ...b.data.workouts[0] });
+    b.data.workouts.push({ ...at(b.data.workouts, 0) });
   }, /workouts.*duplicate id 9/);
   rejects((b) => {
     b.data.brands.push({ id: 2, name: 'Arsenal Strength' });
   }, /Brand name is duplicated/);
   rejects((b) => {
-    b.data.machines.push({ ...b.data.machines[0], id: 6 });
+    b.data.machines.push({ ...at(b.data.machines, 0), id: 6 });
   }, /Duplicate machine name within the same brand/);
   rejects((b) => {
     at(b.data.workouts, 0).date = '2024-02-30';
@@ -376,7 +376,7 @@ test('backup validation checks cardio goals with the API rules and unique ids (#
   // A record goal needs a kind; a period total needs a period; targets of other types are null.
   rejects((b) => {
     b.data.cardio_goals[0] = {
-      ...b.data.cardio_goals[0],
+      ...at(b.data.cardio_goals, 0),
       goal_type: 'record_time',
       kind: null,
       period: null,
@@ -394,7 +394,7 @@ test('backup validation checks cardio goals with the API rules and unique ids (#
     at(b.data.cardio_goals, 0).deadline = '2029-02-06';
   }, /cardio_goals\.0\.deadline: Keep the goal period to 5 years/);
   rejects((b) => {
-    b.data.cardio_goals.push({ ...b.data.cardio_goals[0] });
+    b.data.cardio_goals.push({ ...at(b.data.cardio_goals, 0) });
   }, /cardio_goals: duplicate id 6/);
 });
 

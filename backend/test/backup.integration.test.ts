@@ -54,10 +54,11 @@ async function isolated(run: (...dbs: Db[]) => Promise<void>, n = 1, wrap?: (p: 
       const address = server.address();
       assert.ok(address && typeof address !== 'string');
       const api: Api = async (path, method = 'GET', body, raw) => {
+        const payload = raw ?? (body === undefined ? undefined : JSON.stringify(body));
         const response = await fetch(`http://127.0.0.1:${address.port}/api${path}`, {
           method,
           headers: { 'Content-Type': 'application/json' },
-          body: raw ?? (body === undefined ? undefined : JSON.stringify(body)),
+          ...(payload === undefined ? {} : { body: payload }),
         });
         // Keep the BOM: response.text() would silently strip it.
         const text = new TextDecoder('utf-8', { ignoreBOM: true }).decode(
@@ -339,7 +340,7 @@ test(
       assert.ok((listed.data as unknown as { version: number }[]).every((w) => w.version === 1));
       // Goal evaluation works on restored sets.
       assert.equal(
-        ((await target.api('/goals')).data as unknown as { achieved: boolean }[])[0].achieved,
+        at((await target.api('/goals')).data as unknown as { achieved: boolean }[], 0).achieved,
         false,
       );
 

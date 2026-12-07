@@ -5,6 +5,7 @@ import { test } from 'node:test';
 import { Pool } from 'pg';
 
 import { createApp } from '../src/app.js';
+import { at } from './at.js';
 import { listenApp } from './listen.js';
 
 test(
@@ -21,7 +22,7 @@ test(
       const response = await fetch(`http://127.0.0.1:${address.port}/api${path}`, {
         method,
         headers: { 'Content-Type': 'application/json' },
-        body: body === undefined ? undefined : JSON.stringify(body),
+        ...(body === undefined ? {} : { body: JSON.stringify(body) }),
       });
       return { status: response.status, data: await response.json() };
     };
@@ -92,14 +93,14 @@ test(
         notes: 'Edited journal memo',
         sets: [
           {
-            ...original.sets[1],
+            ...at(original.sets, 1),
             exercise: 'Hack Squat',
             machine_id: machineId,
             weight: 40.5,
             reps: 8,
             notes: 'Reorder and edit sets',
           },
-          { ...original.sets[0], weight: 130, notes: 'Move to second' },
+          { ...at(original.sets, 0), weight: 130, notes: 'Move to second' },
         ],
       };
       await t.test(
@@ -129,7 +130,7 @@ test(
             date: '2024-03-02',
             title: title + '-must-rollback',
             notes: 'Must not be saved',
-            sets: [edited.sets[0], { ...edited.sets[1], machine_id: absentMachine }],
+            sets: [at(edited.sets, 0), { ...at(edited.sets, 1), machine_id: absentMachine }],
           };
           assert.equal((await call(`/workouts/${workoutId}`, 'PUT', failed)).status, 400);
           assert.deepEqual(await read(edited.date), before);

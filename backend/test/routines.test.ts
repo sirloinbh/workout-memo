@@ -75,7 +75,7 @@ const invalid: [string, (input: RoutineInput) => unknown][] = [
   ['invalid rest day', (p) => ({ ...p, rest_days: [0, 2, 4, 7] })],
   ['duplicate rest day', (p) => ({ ...p, rest_days: [0, 2, 4, 4] })],
   ['missing week 12', (p) => ({ ...p, weeks: p.weeks.slice(0, 11) })],
-  ['extra week 13', (p) => ({ ...p, weeks: [...p.weeks, { ...p.weeks[0], week: 13 }] })],
+  ['extra week 13', (p) => ({ ...p, weeks: [...p.weeks, { ...at(p.weeks, 0), week: 13 }] })],
   [
     'week zero',
     (p) => {
@@ -120,7 +120,7 @@ const invalid: [string, (input: RoutineInput) => unknown][] = [
   ],
   [
     'string increase',
-    (p) => ({ ...p, weeks: [{ ...p.weeks[0], amount: '2.5' }, ...p.weeks.slice(1)] }),
+    (p) => ({ ...p, weeks: [{ ...at(p.weeks, 0), amount: '2.5' }, ...p.weeks.slice(1)] }),
   ],
   [
     'fractional repetition increase',
@@ -139,28 +139,28 @@ const invalid: [string, (input: RoutineInput) => unknown][] = [
   [
     'missing week 4 deload',
     (p) => {
-      p.weeks[3] = { ...p.weeks[0], week: 4 };
+      p.weeks[3] = { ...at(p.weeks, 0), week: 4 };
       return p;
     },
   ],
   [
     'missing week 8 deload',
     (p) => {
-      p.weeks[7] = { ...p.weeks[0], week: 8 };
+      p.weeks[7] = { ...at(p.weeks, 0), week: 8 };
       return p;
     },
   ],
   [
     'missing week 12 deload',
     (p) => {
-      p.weeks[11] = { ...p.weeks[0], week: 12 };
+      p.weeks[11] = { ...at(p.weeks, 0), week: 12 };
       return p;
     },
   ],
   [
     'unexpected week 3 deload',
     (p) => {
-      p.weeks[2] = { ...p.weeks[3], week: 3 };
+      p.weeks[2] = { ...at(p.weeks, 3), week: 3 };
       return p;
     },
   ],

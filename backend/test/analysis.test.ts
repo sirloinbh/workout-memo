@@ -10,7 +10,7 @@ import {
   estimatedOneRepMax,
 } from '../src/analysis.js';
 import { createApp } from '../src/app.js';
-import { at } from './at.js';
+import { at, defined } from './at.js';
 import { listenApp } from './listen.js';
 
 let nextId = 1;
@@ -68,7 +68,8 @@ test('PRs tie on the earliest date, group normalized names and separate actual f
     set('2024-01-11', 'bench press', 200, 3, true),
     set('2024-01-12', 'Bench press', 90, 12),
   ];
-  const [bench, ...others] = analyze(rows, [], '2024-01-01', '2024-01-31').exercises;
+  const [benchItem, ...others] = analyze(rows, [], '2024-01-01', '2024-01-31').exercises;
+  const bench = defined(benchItem, 'bench');
   assert.equal(others.length, 0, 'Case variants are one exercise like goal judgment');
   assert.equal(bench.exercise, 'Bench press', 'The latest spelling is shown');
   assert.equal(bench.set_count, 6);
@@ -134,12 +135,13 @@ test('PRs tie on the earliest date, group normalized names and separate actual f
 });
 
 test('bodyweight-only exercises have no weight, volume or 1RM PRs', () => {
-  const [pullup] = analyze(
+  const [pullupItem] = analyze(
     [set('2024-03-01', 'Pull-up', 0, 8), set('2024-03-02', 'Pull-up', 0, 8)],
     [],
     '2024-03-01',
     '2024-03-31',
   ).exercises;
+  const pullup = defined(pullupItem, 'pullup');
   assert.equal(pullup.prs.max_weight, null);
   assert.equal(pullup.prs.max_set_volume, null);
   assert.equal(pullup.prs.estimated_1rm, null);
@@ -172,7 +174,8 @@ test('trends and weeks include both period ends and exclude adjacent dates; PRs 
     set('2025-01-06', 'Squat', 500, 1),
   ];
   const result = analyze(rows, [], '2024-12-30', '2025-01-05');
-  const [squat] = result.exercises;
+  const [squatItem] = result.exercises;
+  const squat = defined(squatItem, 'squat');
   assert.deepEqual(squat.trend, [
     {
       date: '2024-12-30',
@@ -205,7 +208,9 @@ test('each mapped part counts a multi-part set fully and unmapped sets are 미�
     '가슴',
     '어깨',
   ]);
-  const [first, second] = result.weeks;
+  const [firstItem, secondItem] = result.weeks;
+  const first = defined(firstItem, 'first');
+  const second = defined(secondItem, 'second');
   assert.equal(first.sets, 3);
   assert.equal(first.volume, 1201);
   assert.deepEqual(part(first, '가슴'), { body_part: '가슴', sets: 2, volume: 1201 });
@@ -234,7 +239,7 @@ test('recomputes from the current rows after an edit or delete', () => {
 });
 
 async function withServer(pool: Pool, run: (base: string) => Promise<void>, today?: () => string) {
-  const server = await listenApp(createApp(pool, { today }));
+  const server = await listenApp(createApp(pool, { ...(today ? { today } : {}) }));
   const address = server.address();
   assert.ok(address && typeof address !== 'string');
   try {
@@ -289,7 +294,7 @@ test('analysis and mapping APIs reject invalid input before touching storage', a
 });
 
 test('analysis API limits sets to the Seoul service date and returns computed results', async () => {
-  const calls: { sql: string; params?: unknown[] }[] = [];
+  const calls: { sql: string; params?: unknown[] | undefined }[] = [];
   const pool = {
     query: async (sql: string, params?: unknown[]) => {
       calls.push({ sql, params });

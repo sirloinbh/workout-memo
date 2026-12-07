@@ -101,7 +101,7 @@ async function withApi(
       const response = await fetch(`http://127.0.0.1:${address.port}/api/push/weekly-summary`, {
         method,
         headers: { 'Content-Type': 'application/json', cookie: 'sirloinbh.session_token=good' },
-        body: body === undefined ? undefined : JSON.stringify(body),
+        ...(body === undefined ? {} : { body: JSON.stringify(body) }),
       });
       return { status: response.status, body: await response.json() };
     }, queries);

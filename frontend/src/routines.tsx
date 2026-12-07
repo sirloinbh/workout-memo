@@ -1,5 +1,6 @@
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import React, { useEffect, useRef, useState } from 'react';
+import { useNavigate } from 'react-router';
 
 import { AlertBanner } from './components/ui/alert-banner';
 import { Button } from './components/ui/button';
@@ -9,6 +10,8 @@ import { Notice } from './components/ui/notice';
 import { PageHeader } from './components/ui/page-header';
 import { SkeletonList } from './components/ui/skeleton';
 import { Spinner } from './components/ui/spinner';
+import { UnsavedChangesDialog } from './components/unsaved-changes/unsaved-changes-dialog';
+import { useUnsavedChanges } from './components/unsaved-changes/use-unsaved-changes';
 import { RequestError, requestJson } from './lib/api';
 import { AddIcon } from './lib/icons';
 import { useApiQuery } from './lib/query';
@@ -77,8 +80,12 @@ export function Routines({ exerciseNames = [] }: { exerciseNames?: readonly stri
     setReplacing(next);
   };
   const askedFrom = useRef<HTMLButtonElement | null>(null);
+  // #647: what the new routine form started with; it is unsaved while it differs.
+  const baseline = useRef<string | null>(null);
   const startDraft = () => {
-    setDraft(newPlan());
+    const fresh = newPlan();
+    baseline.current = JSON.stringify(fresh);
+    setDraft(fresh);
     setStep(0);
     setSelected(null);
     setError('');
@@ -125,6 +132,29 @@ export function Routines({ exerciseNames = [] }: { exerciseNames?: readonly stri
   useEffect(() => {
     if (plansQuery.error) setError(plansQuery.error.message);
   }, [plansQuery.error]);
+  const dirty = !!draft && baseline.current !== null && JSON.stringify(draft) !== baseline.current;
+  const unsaved = useUnsavedChanges({ dirty });
+  const { guard } = unsaved;
+  const navigate = useNavigate();
+  // The routine form lives in this page, so a menu link would drop it. The app's router cannot block a link
+  // (BrowserRouter has no useBlocker), so while the form has changes a click on an in-app link asks first.
+  // The browser's own Back button is not covered; closing the tab or reloading is (by the hook).
+  useEffect(() => {
+    if (!dirty) return;
+    const onClick = (event: MouseEvent) => {
+      if (event.defaultPrevented || event.button !== 0) return;
+      if (event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
+      const link = event.target instanceof Element ? event.target.closest('a[href]') : null;
+      if (!(link instanceof HTMLAnchorElement) || link.target === '_blank') return;
+      if (link.origin !== window.location.origin || link.pathname === window.location.pathname)
+        return;
+      event.preventDefault();
+      event.stopPropagation();
+      guard(() => void navigate(link.pathname + link.search + link.hash));
+    };
+    document.addEventListener('click', onClick, true);
+    return () => document.removeEventListener('click', onClick, true);
+  }, [dirty, guard, navigate]);
   const changeSplit = (index: number, value: Split) => {
     if (draft)
       setDraft({ ...draft, splits: draft.splits.map((s, i) => (i === index ? value : s)) });
@@ -297,9 +327,12 @@ export function Routines({ exerciseNames = [] }: { exerciseNames?: readonly stri
                 variant="outline"
                 disabled={saving}
                 onClick={() => {
-                  // A failed save's error belongs to the closed draft.
-                  setError('');
-                  setDraft(null);
+                  // #647: a form with changes asks before it is thrown away.
+                  guard(() => {
+                    // A failed save's error belongs to the closed draft.
+                    setError('');
+                    setDraft(null);
+                  });
                 }}
               >
                 Cancel
@@ -308,6 +341,10 @@ export function Routines({ exerciseNames = [] }: { exerciseNames?: readonly stri
           </form>
         </Card>
       )}
+      <UnsavedChangesDialog
+        {...unsaved.dialogProps}
+        title="Discard this routine's unsaved changes?"
+      />
       {selected && <PlanView selected={selected} machines={machines} steps={steps} />}
     </section>
   );

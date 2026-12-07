@@ -19,6 +19,8 @@ The workout editor kept a local draft with every edit but never said so, and clo
 - The dialog has no Save button: a failed save would leave the person looking at a dialog with the reason hidden behind it, so Keep editing returns to the form where "Save record" and its errors are.
 - No router guard (`useBlocker`) is added: the app uses `BrowserRouter`, and the editor is mounted over every page, so following a menu link changes the address but keeps the editor and its draft (covered by a test). Close, Escape and closing the tab are the only ways to lose input.
 
+- Visual baselines: 4 files (`workout-editor-360/390/768/1280.png` in `e2e/__screenshots__/ui-visual.spec.ts/`) were refreshed from the `visual-baselines` artifact of the CI container run; only the workout editor differed, by the indicator row above Save.
+
 ## Verification
 
 - `npm test -w frontend -- src/workout-draft.test.tsx`: 32 passed.

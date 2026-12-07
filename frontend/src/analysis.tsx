@@ -190,7 +190,7 @@ export function Analysis() {
                   description="Save a workout journal to see PRs per exercise."
                 />
               ) : (
-                <div className="grid gap-4 md:grid-cols-[minmax(0,15rem)_minmax(0,1fr)]">
+                <div className="grid grid-cols-[minmax(0,1fr)] gap-4 md:grid-cols-[minmax(0,15rem)_minmax(0,1fr)]">
                   <ul
                     aria-label="Exercise list"
                     className={cn('flex flex-col gap-1 py-2', selected !== null && 'max-md:hidden')}

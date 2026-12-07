@@ -14,4 +14,4 @@ Since #586 the card showed the heading "Training volume", the chart caption "Vol
 
 ## Notes
 
-The dashboard visual baselines change (regenerated from the CI artifact).
+4 files under `e2e/__screenshots__/ui-visual.spec.ts/` were updated from the CI `visual-baselines` artifact: `dashboard` at 360, 390, 768 and 1280. No other screen differed.

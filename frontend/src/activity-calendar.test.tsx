@@ -80,7 +80,9 @@ function setup(workouts: Workout[]) {
 test('shows shaded days, the streak and month navigation', async () => {
   setup([w('2026-11-02'), w('2026-11-17', 200, 5), w('2026-10-20')]);
   const card = await screen.findByTestId('activity-calendar');
-  expect(within(card).getByText(/Streak: 1 week in a row/)).toBeTruthy();
+  const badge = within(card).getByRole('heading', { name: 'Week streak' }).closest('article');
+  expect(badge).toHaveAttribute('data-earned', 'true');
+  expect(badge).toHaveTextContent('1 week in a row · Best: 1 week');
   expect(card.querySelector('[data-date="2026-11-17"]')?.getAttribute('data-level')).toBe('4');
   expect(card.querySelector('[data-date="2026-11-02"]')?.getAttribute('data-level')).toBe('2');
   expect(card.querySelector('[data-date="2026-11-03"]')?.getAttribute('data-level')).toBe('0');

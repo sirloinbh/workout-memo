@@ -1,6 +1,7 @@
 import { useQuery } from '@tanstack/react-query';
 import { useState } from 'react';
 
+import { AchievementBadge } from '../components/achievement/achievement-badge';
 import { addDays } from '../components/period-nav/periods';
 import { Button } from '../components/ui/button';
 import { Card, CardDescription, CardHeader, CardTitle } from '../components/ui/card';
@@ -50,10 +51,14 @@ export function ActivityCalendar({ now = today() }: { now?: string }) {
         <CardTitle asHeading="h2" className="text-body font-semibold">
           Workout calendar
         </CardTitle>
+        <AchievementBadge
+          className="mt-2"
+          title="Week streak"
+          description={`${current} ${current === 1 ? 'week' : 'weeks'} in a row · Best: ${best} ${best === 1 ? 'week' : 'weeks'}`}
+          earned={current > 0}
+        />
         <CardDescription className="text-caption">
-          Streak: {current} {current === 1 ? 'week' : 'weeks'} in a row · Best: {best}{' '}
-          {best === 1 ? 'week' : 'weeks'} (a week counts with at least one workout, Monday to
-          Sunday)
+          A week counts with at least one workout, Monday to Sunday.
         </CardDescription>
       </CardHeader>
       <div className="px-4 pt-3 pb-5 md:px-6 md:pb-6">

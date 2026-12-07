@@ -65,16 +65,16 @@ export function CardioForm({
   apply,
   preset,
 }: {
-  session?: FormSession;
+  session?: FormSession | undefined;
   // The date a new session starts with.
   date: string;
   today: string;
   workouts: readonly LinkableWorkout[];
   close: () => void;
-  onSaved?: (session: CardioSession) => void;
-  apply?: (body: CardioBody) => void;
+  onSaved?: ((session: CardioSession) => void) | undefined;
+  apply?: ((body: CardioBody) => void) | undefined;
   // #117: a new session filled in from a routine's cardio item (ignored when editing).
-  preset?: CardioPreset;
+  preset?: CardioPreset | undefined;
 }) {
   const [draft, setDraft] = useState(() => initialDraft(session, date, preset));
   // An edited session that already has any of the hidden values opens with them shown.
@@ -128,20 +128,26 @@ export function CardioForm({
     };
     const checked = cardioSessionSchemaFor(today).safeParse(body);
     const found = checked.success ? {} : fieldErrors(checked.error);
-    if ('error' in duration) found.duration_sec = duration.error;
+    if ('error' in duration) found['duration_sec'] = duration.error;
     // For the same reason the cross-field rules are checked here too, with the schema's
     // messages, so they show even while another field fails.
-    if (!found.date && draft.date > today)
-      found.date = 'The cardio record date cannot be after today';
+    if (!found['date'] && draft.date > today)
+      found['date'] = 'The cardio record date cannot be after today';
     const { avg_heart_rate: avg, max_heart_rate: max } = extraValues;
-    if (!found.max_heart_rate && !found.avg_heart_rate && avg !== null && max !== null && max < avg)
-      found.max_heart_rate = 'Max heart rate cannot be lower than average heart rate';
+    if (
+      !found['max_heart_rate'] &&
+      !found['avg_heart_rate'] &&
+      avg !== null &&
+      max !== null &&
+      max < avg
+    )
+      found['max_heart_rate'] = 'Max heart rate cannot be lower than average heart rate';
     // Metres must be whole (the schema keeps 1 m precision) and the messages speak in metres.
     if (
       swimMetres &&
       (!Number.isInteger(typedDistance) || typedDistance <= 0 || typedDistance > 1_000_000)
     )
-      found.distance_km = 'Enter a swimming distance as a whole number from 1 to 1,000,000 m';
+      found['distance_km'] = 'Enter a swimming distance as a whole number from 1 to 1,000,000 m';
     setIssues(found);
     const hidden = Object.entries(found).filter(([key]) => !shownKeys.includes(key));
     setServerError(

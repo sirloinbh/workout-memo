@@ -21,7 +21,8 @@ export function periodBuckets(from: string, to: string, custom: boolean): Period
     const b = new Date(start);
     b.setUTCDate(b.getUTCDate() + Math.floor(((i + 1) * count) / buckets));
     return {
-      label: count > 7 ? `${a.getUTCMonth() + 1}/${a.getUTCDate()}` : weekdays[a.getUTCDay()],
+      label:
+        count > 7 ? `${a.getUTCMonth() + 1}/${a.getUTCDate()}` : (weekdays[a.getUTCDay()] ?? ''),
       start: iso(a),
       end: iso(b),
     };

@@ -27,7 +27,7 @@ export function VolumeChart({
         // #655: the card's own heading is the visible title; the caption stays for screen readers.
         className="[&_figcaption]:sr-only"
         valueLabel="Volume (kg)"
-        data={buckets.map((b, i) => ({ label: b.label, value: values[i] }))}
+        data={buckets.map((b, i) => ({ label: b.label, value: values[i] ?? null }))}
         min={0}
         format={(v) => `${fmt(v)} kg`}
       />

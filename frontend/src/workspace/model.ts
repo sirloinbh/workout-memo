@@ -98,7 +98,7 @@ export type Machine = {
   name: string;
   base_weight: number | null;
   notes: string;
-  official_weight_id?: number | null;
+  official_weight_id?: number | null | undefined;
   official_status?: OfficialWeight['status'] | null;
   official_model_name?: string | null;
   official_setting?: string | null;
@@ -136,11 +136,11 @@ export const basisLabel = {
   unspecified: 'No reference shown',
 } as const;
 export function officialLabel(r: {
-  status?: OfficialWeight['status'] | null;
-  raw_value?: number | null;
-  raw_unit?: string | null;
-  weight_kg?: number | null;
-  basis?: OfficialWeight['basis'];
+  status?: OfficialWeight['status'] | null | undefined;
+  raw_value?: number | null | undefined;
+  raw_unit?: string | null | undefined;
+  weight_kg?: number | null | undefined;
+  basis?: OfficialWeight['basis'] | undefined;
 }) {
   if (r.status !== 'verified' && r.status !== 'conflict') return 'Official value unconfirmed';
   if (r.raw_value === null || r.raw_value === undefined || r.weight_kg == null)

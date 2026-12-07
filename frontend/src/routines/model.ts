@@ -92,6 +92,7 @@ export const sameParts = (a: string[], b: string[]) => a.join('|') === b.join('|
 // the previous count's default.
 export function withSplitDefaults(plan: Plan, count: number): Plan {
   const d = splitDefaults[count];
+  if (!d) return plan;
   const old = splitDefaults[plan.split_count];
   const untouched = (s: Split | undefined, i: number) =>
     !s || s.body_parts.length === 0 || (old && sameParts(s.body_parts, old.parts[i] ?? []));
@@ -110,7 +111,8 @@ export function withSplitDefaults(plan: Plan, count: number): Plan {
       const current = plan.splits[i];
       return {
         ...(current ?? split(i)),
-        body_parts: current && !untouched(current, i) ? current.body_parts : [...d.parts[i]],
+        body_parts:
+          current && !untouched(current, i) ? current.body_parts : [...(d.parts[i] ?? [])],
       };
     }),
   };

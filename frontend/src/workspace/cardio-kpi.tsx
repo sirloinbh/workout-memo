@@ -50,7 +50,7 @@ export function CardioKpi({
       />
     );
   // "12.3 km" → the number and its unit, as the card shows them apart.
-  const [distance, unit] = formatDistance('running', total.distance_km)!.split(' ');
+  const [distance = '', unit] = formatDistance('running', total.distance_km)!.split(' ');
   return (
     <KpiCard
       {...common}

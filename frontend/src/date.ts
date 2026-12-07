@@ -17,7 +17,7 @@ export const monthNames = [
 
 // Default journal title (#82): "Tue, Oct 20" for a YYYY-MM-DD date.
 export function dateTitle(date: string): string {
-  const [, month, day] = date.split('-').map(Number);
+  const [, month = NaN, day = NaN] = date.split('-').map(Number);
   const weekday = weekdayNames[new Date(date + 'T00:00:00Z').getUTCDay()];
   return `${weekday}, ${monthNames[month - 1]} ${day}`;
 }

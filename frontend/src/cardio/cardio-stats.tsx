@@ -208,13 +208,14 @@ export function Trend({
   const values = buckets.map((b) => value(b, metric));
   // No buckets gives no bars, not -Infinity heights and a label with nothing after the title (#386).
   const max = values.length ? Math.max(...values) : 0;
+  const best = buckets[values.indexOf(max)];
   const show = (n: number) =>
     text({ distance_km: n, duration_sec: Math.round(n), count: Math.round(n) }, metric, kind);
   return (
     <div data-slot="cardio-trend" className="m-0 flex flex-col gap-2">
       <div className="flex justify-between gap-2 text-meta text-muted-foreground">
         <Heading className="text-body-sm font-semibold text-foreground">{title}</Heading>
-        {max > 0 && <span>Max {text(buckets[values.indexOf(max)], metric, kind)}</span>}
+        {max > 0 && best && <span>Max {text(best, metric, kind)}</span>}
       </div>
       {max === 0 ? (
         // No buckets, or only for distance: the sessions here have time but no distance.

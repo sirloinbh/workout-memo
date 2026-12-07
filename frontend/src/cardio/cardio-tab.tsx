@@ -20,13 +20,13 @@ export function CardioTab({
 }: {
   from: string;
   to: string;
-  today?: string;
+  today?: string | undefined;
   workouts: readonly LinkableWorkout[];
   // After a save or delete, e.g. so the dashboard summary loads the period again.
-  onChanged?: () => void;
+  onChanged?: (() => void) | undefined;
   // #117: a cardio record to start from today's routine card (see CardioPanel).
-  preset?: CardioPreset | null;
-  onPresetUsed?: () => void;
+  preset?: CardioPreset | null | undefined;
+  onPresetUsed?: (() => void) | undefined;
 }) {
   const [list, setList] = useState<{ sessions: CardioSession[]; status: CardioListStatus }>({
     sessions: [],

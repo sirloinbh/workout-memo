@@ -9,7 +9,7 @@ export type CalendarDay = { date: string; inMonth: boolean };
 
 /** Month "YYYY-MM" moved by `delta` months. */
 export function shiftMonth(month: string, delta: number): string {
-  const [y, m] = month.split('-').map(Number);
+  const [y = NaN, m = NaN] = month.split('-').map(Number);
   const d = new Date(Date.UTC(y, m - 1 + delta, 1));
   return `${d.getUTCFullYear()}-${String(d.getUTCMonth() + 1).padStart(2, '0')}`;
 }

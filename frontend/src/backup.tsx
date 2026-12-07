@@ -7,6 +7,7 @@ import { Card, CardContent, CardFooter, CardHeader, CardTitle } from './componen
 import { Input } from './components/ui/input';
 import { Label } from './components/ui/label';
 import { Notice } from './components/ui/notice';
+import { PageHeader } from './components/ui/page-header';
 import { Spinner } from './components/ui/spinner';
 import { requestJson } from './lib/api';
 import { plural } from './lib/format';
@@ -130,10 +131,12 @@ export function Backup({ onRestored }: { onRestored: () => void }) {
   const shown = result ?? preview;
   return (
     <section className="flex flex-col gap-4">
-      <h2>Backup & Export</h2>
+      <PageHeader title="Backup & Export" />
       <Card>
         <CardHeader>
-          <CardTitle className="text-body font-semibold">CSV for analysis</CardTitle>
+          <CardTitle asHeading="h2" className="text-body font-semibold">
+            CSV for analysis
+          </CardTitle>
         </CardHeader>
         <CardFooter>
           <Button asChild>
@@ -146,7 +149,9 @@ export function Backup({ onRestored }: { onRestored: () => void }) {
       </Card>
       <Card>
         <CardHeader>
-          <CardTitle className="text-body font-semibold">Backup for restore (JSON)</CardTitle>
+          <CardTitle asHeading="h2" className="text-body font-semibold">
+            Backup for restore (JSON)
+          </CardTitle>
         </CardHeader>
         <CardFooter>
           <Button asChild>
@@ -159,7 +164,9 @@ export function Backup({ onRestored }: { onRestored: () => void }) {
       </Card>
       <Card>
         <CardHeader>
-          <CardTitle className="text-body font-semibold">Restore from backup</CardTitle>
+          <CardTitle asHeading="h2" className="text-body font-semibold">
+            Restore from backup
+          </CardTitle>
         </CardHeader>
         <CardContent className={copy}>
           <p className={text}>
@@ -222,11 +229,11 @@ export function Backup({ onRestored }: { onRestored: () => void }) {
           )}
           {shown && (
             <div role="status" className="flex flex-col gap-3 rounded-lg border p-4">
-              <h4 className="text-body-sm font-semibold">
+              <h3 className="text-body-sm font-semibold">
                 {result
                   ? 'Restore complete.'
                   : `Preview · ${mode === 'replace' ? 'Replace all' : 'Additions only'} (nothing changed yet)`}
-              </h4>
+              </h3>
               <ul aria-label="Change summary" className="flex flex-col gap-2 text-body-sm">
                 {rowsFor(shown.tables).map(([key, label]) => {
                   const c = shown.tables[key];

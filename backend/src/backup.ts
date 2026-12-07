@@ -10,7 +10,7 @@ import { date } from './domain.js';
 import { auditContext, writeAudit } from './standard/audit.js';
 import { exportLevel } from './standard/level.js';
 import { cardioPaceSql, cardioSpeedSql } from './store/cardio.js';
-import { inTransaction } from './transaction.js';
+import { inTransaction, retryOnConflict } from './transaction.js';
 
 // The tests and other modules keep importing these from backup.js.
 export { backupFormat, BackupInvalid, backupVersion, parseBackup };
@@ -213,21 +213,24 @@ export function registerBackupRoutes(app: express.Express, pool: Pool, today: ()
       }
       try {
         // Preview runs the exact same steps and rolls back, so its summary matches a real run.
-        const summary = await inTransaction(
-          pool,
-          async (client) => {
-            const result = await restore(client, backup, request.mode);
-            // #360: a real restore leaves one audit row in the same transaction; a preview rolls back.
-            if (action === 'restore')
-              await writeAudit(client, {
-                ...auditContext(req, res),
-                action: request.mode === 'replace' ? 'delete' : 'create',
-                entity: 'backup',
-                after: { mode: request.mode, version: backup.version, tables: result.tables },
-              });
-            return result;
-          },
-          { commit: () => action !== 'preview' },
+        // #663: a deadlock with a write from another request rolls the whole transaction back; run it again.
+        const summary = await retryOnConflict(() =>
+          inTransaction(
+            pool,
+            async (client) => {
+              const result = await restore(client, backup, request.mode);
+              // #360: a real restore leaves one audit row in the same transaction; a preview rolls back.
+              if (action === 'restore')
+                await writeAudit(client, {
+                  ...auditContext(req, res),
+                  action: request.mode === 'replace' ? 'delete' : 'create',
+                  entity: 'backup',
+                  after: { mode: request.mode, version: backup.version, tables: result.tables },
+                });
+              return result;
+            },
+            { commit: () => action !== 'preview' },
+          ),
         );
         if (action !== 'preview') summary.dry_run = false;
         res.json(summary);

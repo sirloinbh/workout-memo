@@ -15,3 +15,7 @@ After a save, `new-records.tsx` listed records as plain text with a small badge,
 ## Verification
 
 Focused tests pass locally; the full frontend run, e2e and visual run in CI.
+
+## Baselines
+
+4 files updated (`dashboard-360/390/768/1280.png`) from the `visual-baselines` artifact of the CI run; only the Dashboard changed (the week-streak badge in the calendar header).

@@ -11,6 +11,7 @@ import { createApp } from '../src/app.js';
 import * as contract from '../src/contract.js';
 import { type RoutinePlan, routineSchedule, routineSchema } from '../src/domain.js';
 import { arrangeTargets, routineProgress } from '../src/progress.js';
+import { at } from './at.js';
 import { listenApp } from './listen.js';
 import { autoRoutineInput, routineInput } from './routine-fixture.js';
 
@@ -90,12 +91,12 @@ test('the schema keeps cycle and weekday fields apart; saved weekday plans are u
 test('a rest today on a cycle routine moves the remaining targets to later training days', () => {
   const plan = cyclePlan(3, 3, 1);
   const days = arrangeTargets(plan, []).days.filter((d) => !d.rest && d.target);
-  const today = days[1].date;
+  const today = at(days, 1).date;
   const rested = arrangeTargets(plan, [today]);
   const after = rested.days.filter((d) => d.target);
   assert.equal(rested.days.find((d) => d.date === today)!.rest, true);
-  assert.equal(after[1].target!.order, 2, 'the rested target moves to the next training day');
-  assert.equal(after[1].date, days[2].date);
+  assert.equal(at(after, 1).target!.order, 2, 'the rested target moves to the next training day');
+  assert.equal(at(after, 1).date, at(days, 2).date);
   assert.equal(routineProgress(plan, [], today).today_plan?.target?.order, 2);
 });
 
@@ -117,20 +118,20 @@ test('the routine form preview uses the same cycle schedule as the server', () =
     { exports, Date, Math, require: () => contract },
   );
   type Row = { week: number; weight: number; reps: number };
-  const previewTargets = exports.previewTargets as (plan: unknown) => { rows: Row[] }[][];
+  const previewTargets = exports['previewTargets'] as (plan: unknown) => { rows: Row[] }[][];
   const preview = JSON.parse(JSON.stringify(previewTargets(input))) as { rows: Row[] }[][];
   const server = arrangeTargets(plan, [], [], '2000-01-01').days.filter((d) => d.target);
   assert.deepEqual(
-    preview[0][0].rows.map((r) => `${r.week}-${r.weight}x${r.reps}`),
+    at(at(preview, 0), 0).rows.map((r) => `${r.week}-${r.weight}x${r.reps}`),
     server.map((d) => `${d.week}-${d.target!.exercises[0].weight}x${d.target!.exercises[0].reps}`),
   );
 });
 
 test(
   'a cycle routine is stored and read back with its cycle schedule',
-  { skip: !process.env.TEST_DATABASE_URL },
+  { skip: !process.env['TEST_DATABASE_URL'] },
   async () => {
-    const pool = new Pool({ connectionString: process.env.TEST_DATABASE_URL });
+    const pool = new Pool({ connectionString: process.env['TEST_DATABASE_URL'] });
     const server = await listenApp(createApp(pool));
     const address = server.address();
     assert.ok(address && typeof address !== 'string');

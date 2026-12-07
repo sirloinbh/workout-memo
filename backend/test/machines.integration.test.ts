@@ -10,9 +10,9 @@ import { listenApp } from './listen.js';
 
 test(
   'machine API persists brand and NULL/zero/positive base weight without changing historical totals',
-  { skip: !process.env.TEST_DATABASE_URL },
+  { skip: !process.env['TEST_DATABASE_URL'] },
   async (t) => {
-    const pool = new Pool({ connectionString: process.env.TEST_DATABASE_URL });
+    const pool = new Pool({ connectionString: process.env['TEST_DATABASE_URL'] });
     const server = await listenApp(createApp(pool));
     const machineIds: number[] = [];
     let workoutId: number | undefined;

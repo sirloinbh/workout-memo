@@ -5,6 +5,7 @@ import type { Pool } from 'pg';
 
 import { createApp } from '../src/app.js';
 import * as domain from '../src/domain.js';
+import { at } from './at.js';
 import { listenApp } from './listen.js';
 import { type RoutineInput, routineInput } from './routine-fixture.js';
 
@@ -18,9 +19,9 @@ const schema = () => {
 test('routine validation accepts all five splits and preserves ordered duplicate body parts', () => {
   const validator = schema();
   for (const count of [1, 2, 3, 4, 5]) {
-    for (const parts of [['가슴'], ['가슴', '등'], routineInput().splits[0].body_parts]) {
+    for (const parts of [['가슴'], ['가슴', '등'], at(routineInput().splits, 0).body_parts]) {
       const input = routineInput(count);
-      input.splits[0].body_parts = parts;
+      at(input.splits, 0).body_parts = parts;
       const parsed = validator.safeParse(input);
       assert.equal(parsed.success, true, `${count}-way split must be accepted`);
       assert.deepEqual(parsed.data, input, 'Manual goals, exercise baselines and repeats survive');
@@ -53,14 +54,14 @@ const invalid: [string, (input: RoutineInput) => unknown][] = [
   [
     'unknown body part',
     (p) => {
-      p.splits[0].body_parts.push('Thu');
+      at(p.splits, 0).body_parts.push('Thu');
       return p;
     },
   ],
   [
     'empty body parts',
     (p) => {
-      p.splits[0].body_parts = [];
+      at(p.splits, 0).body_parts = [];
       return p;
     },
   ],
@@ -78,42 +79,42 @@ const invalid: [string, (input: RoutineInput) => unknown][] = [
   [
     'week zero',
     (p) => {
-      p.weeks[0].week = 0;
+      at(p.weeks, 0).week = 0;
       return p;
     },
   ],
   [
     'week thirteen',
     (p) => {
-      p.weeks[11].week = 13;
+      at(p.weeks, 11).week = 13;
       return p;
     },
   ],
   [
     'fractional week',
     (p) => {
-      p.weeks[0].week = 1.5;
+      at(p.weeks, 0).week = 1.5;
       return p;
     },
   ],
   [
     'duplicate week and missing week',
     (p) => {
-      p.weeks[1].week = 1;
+      at(p.weeks, 1).week = 1;
       return p;
     },
   ],
   [
     'negative increase',
     (p) => {
-      p.weeks[0].amount = -1;
+      at(p.weeks, 0).amount = -1;
       return p;
     },
   ],
   [
     'zero increase',
     (p) => {
-      p.weeks[0].amount = 0;
+      at(p.weeks, 0).amount = 0;
       return p;
     },
   ],
@@ -124,14 +125,14 @@ const invalid: [string, (input: RoutineInput) => unknown][] = [
   [
     'fractional repetition increase',
     (p) => {
-      p.weeks[1].amount = 1.5;
+      at(p.weeks, 1).amount = 1.5;
       return p;
     },
   ],
   [
     'unknown goal kind',
     (p) => {
-      p.weeks[0].kind = 'automatic';
+      at(p.weeks, 0).kind = 'automatic';
       return p;
     },
   ],
@@ -166,99 +167,99 @@ const invalid: [string, (input: RoutineInput) => unknown][] = [
   [
     'missing deload reduction metric',
     (p) => {
-      p.weeks[3].deload_metric = null;
+      at(p.weeks, 3).deload_metric = null;
       return p;
     },
   ],
   [
     'unknown deload metric',
     (p) => {
-      p.weeks[3].deload_metric = 'percentage';
+      at(p.weeks, 3).deload_metric = 'percentage';
       return p;
     },
   ],
   [
     'negative deload amount',
     (p) => {
-      p.weeks[3].amount = -10;
+      at(p.weeks, 3).amount = -10;
       return p;
     },
   ],
   [
     'zero deload amount',
     (p) => {
-      p.weeks[3].amount = 0;
+      at(p.weeks, 3).amount = 0;
       return p;
     },
   ],
   [
     'fractional set reduction',
     (p) => {
-      p.weeks[3].deload_metric = 'sets';
-      p.weeks[3].amount = 1.5;
+      at(p.weeks, 3).deload_metric = 'sets';
+      at(p.weeks, 3).amount = 1.5;
       return p;
     },
   ],
   [
     'normal week with deload metric',
     (p) => {
-      p.weeks[0].deload_metric = 'weight';
+      at(p.weeks, 0).deload_metric = 'weight';
       return p;
     },
   ],
   [
     'no exercise',
     (p) => {
-      p.splits[0].exercises = [];
+      at(p.splits, 0).exercises = [];
       return p;
     },
   ],
   [
     'empty exercise name',
     (p) => {
-      p.splits[0].exercises[0].exercise = ' ';
+      at(at(p.splits, 0).exercises, 0).exercise = ' ';
       return p;
     },
   ],
   [
     'negative baseline total kg',
     (p) => {
-      p.splits[0].exercises[0].weight = -1;
+      at(at(p.splits, 0).exercises, 0).weight = -1;
       return p;
     },
   ],
   [
     'baseline kg exceeds existing limit',
     (p) => {
-      p.splits[0].exercises[0].weight = 100000;
+      at(at(p.splits, 0).exercises, 0).weight = 100000;
       return p;
     },
   ],
   [
     'zero baseline reps',
     (p) => {
-      p.splits[0].exercises[0].reps = 0;
+      at(at(p.splits, 0).exercises, 0).reps = 0;
       return p;
     },
   ],
   [
     'fractional baseline reps',
     (p) => {
-      p.splits[0].exercises[0].reps = 1.5;
+      at(at(p.splits, 0).exercises, 0).reps = 1.5;
       return p;
     },
   ],
   [
     'zero baseline sets',
     (p) => {
-      p.splits[0].exercises[0].sets = 0;
+      at(at(p.splits, 0).exercises, 0).sets = 0;
       return p;
     },
   ],
   [
     'fractional baseline sets',
     (p) => {
-      p.splits[0].exercises[0].sets = 1.5;
+      at(at(p.splits, 0).exercises, 0).sets = 1.5;
       return p;
     },
   ],
@@ -296,7 +297,7 @@ test('routine API rejects invalid selections, schedule and manual targets before
 
 test('a split without body parts is rejected with a plain message, not a raw validator string', () => {
   const input = routineInput(2);
-  input.splits[1].body_parts = [];
+  at(input.splits, 1).body_parts = [];
   const result = domain.routineSchema.safeParse(input);
   assert.equal(result.success, false);
   const messages = result.success ? [] : result.error.issues.map((issue) => issue.message);
@@ -307,7 +308,7 @@ test('a split without body parts is rejected with a plain message, not a raw val
 // #117: cardio items on a split (2026-11-16 decisions).
 test('a split keeps cardio items: steady ones take a time or a distance, intervals their repeats', () => {
   const input = routineInput(2) as RoutineInput & { splits: { cardio?: unknown[] }[] };
-  input.splits[0].cardio = [
+  at(input.splits, 0).cardio = [
     { kind: 'running', intensity: 'zone2', minutes: 30 },
     { kind: 'indoor_cycling', intensity: 'recovery', distance_km: 10.5 },
     {
@@ -324,7 +325,7 @@ test('a split keeps cardio items: steady ones take a time or a distance, interva
 test('a cardio item with a missing or doubled target is rejected with a plain message', () => {
   const messages = (cardio: unknown) => {
     const input = routineInput(1) as RoutineInput & { splits: { cardio?: unknown }[] };
-    input.splits[0].cardio = [cardio];
+    at(input.splits, 0).cardio = [cardio];
     const result = domain.routineSchema.safeParse(input);
     return result.success ? [] : result.error.issues.map((issue) => issue.message);
   };
@@ -361,9 +362,10 @@ test('a cardio item with a missing or doubled target is rejected with a plain me
 test('a split takes at most 10 cardio items', () => {
   const input = routineInput(1) as RoutineInput & { splits: { cardio?: unknown[] }[] };
   const item = { kind: 'walking', intensity: 'recovery', minutes: 20 };
-  input.splits[0].cardio = Array.from({ length: 10 }, () => item);
+  const split = at(input.splits, 0);
+  split.cardio = Array.from({ length: 10 }, () => item);
   assert.equal(domain.routineSchema.safeParse(input).success, true);
-  input.splits[0].cardio.push(item);
+  split.cardio.push(item);
   const result = domain.routineSchema.safeParse(input);
   assert.deepEqual(result.success ? [] : result.error.issues.map((issue) => issue.message), [
     'Add at most 10 cardio items to a split',

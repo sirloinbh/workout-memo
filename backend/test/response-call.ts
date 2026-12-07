@@ -12,7 +12,7 @@ export type Call = (
 
 /** Runs `fn` with a `call` helper against the real app and the test database (#596); cleans up afterwards. */
 export async function withApp(fn: (call: Call, pool: Pool) => Promise<void>) {
-  const pool = new Pool({ connectionString: process.env.TEST_DATABASE_URL });
+  const pool = new Pool({ connectionString: process.env['TEST_DATABASE_URL'] });
   const server = await listenApp(createApp(pool));
   try {
     const address = server.address();

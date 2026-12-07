@@ -6,7 +6,7 @@ import { withApp } from './response-call.js';
 import { expectResponse, responseProblems } from './standard/response.js';
 
 // #596: every cardio and backup route answers what its response schema says. A failure lists the differences.
-const skip = !process.env.TEST_DATABASE_URL;
+const skip = !process.env['TEST_DATABASE_URL'];
 const suffix = Date.now();
 const today = new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Seoul' }).format(new Date());
 const addDays = (day: string, n: number) =>

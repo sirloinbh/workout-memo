@@ -7,6 +7,7 @@ import { Pool } from 'pg';
 
 import { createApp } from '../src/app.js';
 import { volume, workoutSchema } from '../src/domain.js';
+import { at } from './at.js';
 import { listenApp } from './listen.js';
 
 const workout = {
@@ -17,12 +18,12 @@ const workout = {
 const invalidRpe = [0, 0.5, 10.5, 11, -1, 7.25, 8.1, '8', true, Number.NaN];
 
 test('older clients save completed sets and a missing RPE stays empty instead of 0', () => {
-  const parsed = workoutSchema.parse(workout).sets[0];
+  const parsed = at(workoutSchema.parse(workout).sets, 0);
   assert.equal(parsed.completed, true);
   assert.equal(parsed.rpe, null);
   for (const rpe of [null, 1, 1.5, 6.5, 9.5, 10]) {
     assert.equal(
-      workoutSchema.parse({ ...workout, sets: [{ ...workout.sets[0], rpe }] }).sets[0].rpe,
+      at(workoutSchema.parse({ ...workout, sets: [{ ...workout.sets[0], rpe }] }).sets, 0).rpe,
       rpe,
     );
   }
@@ -30,7 +31,7 @@ test('older clients save completed sets and a missing RPE stays empty instead of
     ...workout,
     sets: [{ ...workout.sets[0], completed: false }],
   });
-  assert.equal(planned.sets[0].completed, false);
+  assert.equal(at(planned.sets, 0).completed, false);
 });
 
 test('RPE outside 1-10 or off the 0.5 step and non-boolean completion are rejected', () => {
@@ -99,9 +100,9 @@ test('invalid RPE is rejected by the API before any write', async () => {
 
 test(
   'set completion migration keeps existing sets completed and can be reapplied',
-  { skip: !process.env.TEST_DATABASE_URL },
+  { skip: !process.env['TEST_DATABASE_URL'] },
   async () => {
-    const pool = new Pool({ connectionString: process.env.TEST_DATABASE_URL });
+    const pool = new Pool({ connectionString: process.env['TEST_DATABASE_URL'] });
     const client = await pool.connect();
     try {
       await client.query('BEGIN');
@@ -142,9 +143,9 @@ test(
 
 test(
   'completion and RPE persist, and only completed sets achieve goals',
-  { skip: !process.env.TEST_DATABASE_URL },
+  { skip: !process.env['TEST_DATABASE_URL'] },
   async (t) => {
-    const pool = new Pool({ connectionString: process.env.TEST_DATABASE_URL });
+    const pool = new Pool({ connectionString: process.env['TEST_DATABASE_URL'] });
     const server = await listenApp(createApp(pool));
     const call = async (path: string, method = 'GET', body?: unknown, key?: string) => {
       const address = server.address();

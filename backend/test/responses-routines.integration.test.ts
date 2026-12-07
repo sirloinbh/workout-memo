@@ -5,6 +5,7 @@ import { Pool } from 'pg';
 
 import { createApp } from '../src/app.js';
 import { operations } from '../src/openapi.js';
+import { at } from './at.js';
 import { listenApp } from './listen.js';
 import { type Call } from './response-call.js';
 import { autoRoutineInput, routineInput } from './routine-fixture.js';
@@ -40,9 +41,9 @@ async function checked(call: Call, route: string, path: string, body?: unknown) 
 
 test(
   'routine routes answer their response schemas (manual, auto with cardio, rests, nothing in progress)',
-  { skip: !process.env.TEST_DATABASE_URL },
+  { skip: !process.env['TEST_DATABASE_URL'] },
   async () => {
-    const pool = new Pool({ connectionString: process.env.TEST_DATABASE_URL });
+    const pool = new Pool({ connectionString: process.env['TEST_DATABASE_URL'] });
     const workoutIds: number[] = [];
     const servers: { close: () => Promise<unknown> }[] = [];
     try {
@@ -127,7 +128,7 @@ test(
         splits: [
           {
             ...auto0.splits[0],
-            exercises: auto0.splits[0].exercises.map((e) => ({
+            exercises: at(auto0.splits, 0).exercises.map((e) => ({
               ...e,
               exercise: `${e.exercise} ${suffix}`,
             })),
@@ -151,8 +152,8 @@ test(
           date,
           title: `Resp ${date}`,
           sets: [
-            { exercise: autoInput.splits[0].exercises[0].exercise, weight: 20, reps: 3 },
-            { exercise: autoInput.splits[0].exercises[2].exercise, weight: 10, reps: 3 },
+            { exercise: at(at(autoInput.splits, 0).exercises, 0).exercise, weight: 20, reps: 3 },
+            { exercise: at(at(autoInput.splits, 0).exercises, 2).exercise, weight: 10, reps: 3 },
           ],
         });
         // The API refuses dates after the real today, so these journals may be refused; insert them directly then.
@@ -166,8 +167,8 @@ test(
           workoutIds.push(id);
           let position = 0;
           for (const exercise of [
-            autoInput.splits[0].exercises[0].exercise,
-            autoInput.splits[0].exercises[2].exercise,
+            at(at(autoInput.splits, 0).exercises, 0).exercise,
+            at(at(autoInput.splits, 0).exercises, 2).exercise,
           ])
             await pool.query(
               'INSERT INTO sets(workout_id,exercise,weight,reps,position,notes,completed) VALUES($1,$2,20,3,$3,$4,true)',
@@ -207,9 +208,9 @@ test(
 
 test(
   'analysis, records, body part and weight step routes answer their response schemas',
-  { skip: !process.env.TEST_DATABASE_URL },
+  { skip: !process.env['TEST_DATABASE_URL'] },
   async () => {
-    const pool = new Pool({ connectionString: process.env.TEST_DATABASE_URL });
+    const pool = new Pool({ connectionString: process.env['TEST_DATABASE_URL'] });
     const { call, close } = await serve(pool, '2099-01-01');
     const workoutIds: number[] = [];
     const tag = `Resp ${suffix}`;

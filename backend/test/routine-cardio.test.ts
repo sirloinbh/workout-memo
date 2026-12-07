@@ -4,6 +4,7 @@ import { test } from 'node:test';
 import { cardioWeeklyTargets } from '../src/contract.js';
 import { type RoutinePlan, routineSchema } from '../src/domain.js';
 import { arrangeTargets, planEndDate, routineProgress, weekCardio } from '../src/progress.js';
+import { at } from './at.js';
 import { autoRoutineInput, routineInput } from './routine-fixture.js';
 
 // #117 (2026-11-16 decision): +10% a week compounded from week 1, shown rounded to 1 minute
@@ -85,7 +86,7 @@ test("a session target carries its split's cardio with that week's time or dista
   ]);
   assert.equal(weekCardio(plan, 0, 4)![0].minutes, 29, 'week 4 is a deload');
   assert.equal(weekCardio(plan, 1, 3), undefined, 'a split without cardio has none');
-  assert.equal(plan.splits[0].cardio![0].minutes, 30, 'the plan itself is not changed');
+  assert.equal(at(plan.splits, 0).cardio![0].minutes, 30, 'the plan itself is not changed');
 
   const { days } = arrangeTargets(plan, []);
   for (const day of days.filter((d) => d.target)) {
@@ -180,7 +181,7 @@ test('cardio items are judged against saved records in their session window', ()
   assert.equal(progress.today_plan?.target?.cardio?.[0].result, 'achieved');
   // The 12-week table shows the same judged targets.
   assert.deepEqual(
-    progress.weeks[0].entries[1].target.cardio?.map((c) => c.result),
+    at(at(progress.weeks, 0).entries, 1).target.cardio?.map((c) => c.result),
     ['missed', 'missed', 'missed'],
   );
 });
@@ -304,11 +305,11 @@ test('the last window runs to the plan end, rests move windows, and excluded ite
   assert.equal(first.date, '2098-03-05');
   assert.equal(first.target!.cardio![0].result, 'missed');
   assert.equal(rested.excluded.length, 1);
-  assert.deepEqual(rested.excluded[0].cardio, [
+  assert.deepEqual(at(rested.excluded, 0).cardio, [
     {
       kind: 'walking',
       intensity: 'recovery',
-      minutes: rested.excluded[0].cardio![0].minutes,
+      minutes: at(rested.excluded, 0).cardio![0].minutes,
       result: null,
     },
   ]);

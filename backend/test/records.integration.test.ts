@@ -5,14 +5,15 @@ import { test } from 'node:test';
 import { Pool } from 'pg';
 
 import { createApp } from '../src/app.js';
+import { at } from './at.js';
 import { listenApp } from './listen.js';
 
 // #477: saving a log answers which of its sets beat the best earlier estimated 1RM of the exercise.
 test(
   'saving a log reports new strength records',
-  { skip: !process.env.TEST_DATABASE_URL },
+  { skip: !process.env['TEST_DATABASE_URL'] },
   async () => {
-    const pool = new Pool({ connectionString: process.env.TEST_DATABASE_URL });
+    const pool = new Pool({ connectionString: process.env['TEST_DATABASE_URL'] });
     const server = await listenApp(createApp(pool));
     const address = server.address();
     assert.ok(address && typeof address !== 'string');
@@ -39,7 +40,7 @@ test(
       assert.deepEqual(await save('2040-05-02', 100), []);
       const beaten = await save('2040-05-03', 105);
       assert.equal(beaten.length, 1);
-      assert.equal(beaten[0].position, 0);
+      assert.equal(at(beaten, 0).position, 0);
       assert.deepEqual(await save('2040-05-04', 105), []);
       assert.deepEqual(await save('2040-05-01', 90), []);
     } finally {
@@ -53,9 +54,9 @@ test(
 // #484: the record board answers from saved sets.
 test(
   'GET /api/records lists the best estimated 1RM and heaviest set',
-  { skip: !process.env.TEST_DATABASE_URL },
+  { skip: !process.env['TEST_DATABASE_URL'] },
   async () => {
-    const pool = new Pool({ connectionString: process.env.TEST_DATABASE_URL });
+    const pool = new Pool({ connectionString: process.env['TEST_DATABASE_URL'] });
     const server = await listenApp(createApp(pool));
     const address = server.address();
     assert.ok(address && typeof address !== 'string');

@@ -75,9 +75,9 @@ test('invalid feedback is rejected by the API before any write', async () => {
 
 test(
   'feedback is saved, changed and cleared with the workout',
-  { skip: !process.env.TEST_DATABASE_URL },
+  { skip: !process.env['TEST_DATABASE_URL'] },
   async () => {
-    const pool = new Pool({ connectionString: process.env.TEST_DATABASE_URL });
+    const pool = new Pool({ connectionString: process.env['TEST_DATABASE_URL'] });
     const api = await listen(pool);
     const title = `Feedback83-${randomUUID()}`;
     const date = '2001-04-02';

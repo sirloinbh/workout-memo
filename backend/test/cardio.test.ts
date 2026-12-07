@@ -11,6 +11,7 @@ import {
   cardioSources,
   fieldErrors,
 } from '../src/contract.js';
+import { at } from './at.js';
 import { listenApp } from './listen.js';
 
 // #114: cardio input rules and route behavior without PostgreSQL. The DB side (constraints,
@@ -66,21 +67,21 @@ test('all nine kinds and four sources are accepted; anything else is a 400 messa
       source,
     );
   assert.match(
-    errorsOf({ ...valid, kind: 'skiing' }).kind,
+    errorsOf({ ...valid, kind: 'skiing' })['kind'],
     /Choose a type: running, walking.*swimming, or other/,
   );
-  assert.match(errorsOf({ ...valid, kind: undefined }).kind, /Choose/);
-  assert.match(errorsOf({ ...valid, source: 'strava', external_id: 'x' }).source, /source/);
+  assert.match(errorsOf({ ...valid, kind: undefined })['kind'], /Choose/);
+  assert.match(errorsOf({ ...valid, source: 'strava', external_id: 'x' })['source'], /source/);
 });
 
 test('duration is a positive whole number of seconds up to 24 hours', () => {
   for (const duration_sec of [0, -1, 1.5, 86401, '1800', null, Infinity])
     assert.match(
-      errorsOf({ ...valid, duration_sec }).duration_sec,
+      errorsOf({ ...valid, duration_sec })['duration_sec'],
       /workout time/,
       String(duration_sec),
     );
-  assert.match(errorsOf({ ...valid, duration_sec: undefined }).duration_sec, /workout time/);
+  assert.match(errorsOf({ ...valid, duration_sec: undefined })['duration_sec'], /workout time/);
   for (const duration_sec of [1, 86400])
     assert.equal(cardioSessionSchema.safeParse({ ...valid, duration_sec }).success, true);
 });
@@ -88,18 +89,18 @@ test('duration is a positive whole number of seconds up to 24 hours', () => {
 test('distance is km with at most three decimals (1 m)', () => {
   for (const distance_km of [0, -0.5, 1000.001])
     assert.match(
-      errorsOf({ ...valid, distance_km }).distance_km,
+      errorsOf({ ...valid, distance_km })['distance_km'],
       /Enter a distance greater than 0 km/,
     );
-  assert.match(errorsOf({ ...valid, distance_km: 5.0005 }).distance_km, /3 decimal places/);
+  assert.match(errorsOf({ ...valid, distance_km: 5.0005 })['distance_km'], /3 decimal places/);
   assert.equal(cardioSessionSchema.parse({ ...valid, distance_km: 0.025 }).distance_km, 0.025);
   assert.equal(cardioSessionSchema.parse({ ...valid, distance_km: 1000 }).distance_km, 1000);
 });
 
 test('the date must be a real date and not after today (injected), unlike strength workouts', () => {
-  assert.match(errorsOf({ ...valid, date: '2026-11-09' }).date, /cannot be after today/);
-  assert.match(errorsOf({ ...valid, date: '2026-02-30' }).date, /valid date/);
-  assert.match(errorsOf({ ...valid, date: '2026-11-8' }).date, /YYYY-MM-DD/);
+  assert.match(errorsOf({ ...valid, date: '2026-11-09' })['date'], /cannot be after today/);
+  assert.match(errorsOf({ ...valid, date: '2026-02-30' })['date'], /valid date/);
+  assert.match(errorsOf({ ...valid, date: '2026-11-8' })['date'], /YYYY-MM-DD/);
   // Today itself and earlier days are fine; another injected today moves the limit.
   assert.equal(cardioSessionSchemaFor(today).safeParse(valid).success, true);
   assert.equal(
@@ -110,10 +111,10 @@ test('the date must be a real date and not after today (injected), unlike streng
 
 test('heart rate is 30~250 bpm and the maximum is not below the average', () => {
   for (const avg_heart_rate of [29, 251, 120.5])
-    assert.match(errorsOf({ ...valid, avg_heart_rate }).avg_heart_rate, /30 to 250 bpm/);
-  assert.match(errorsOf({ ...valid, max_heart_rate: 300 }).max_heart_rate, /30 to 250 bpm/);
+    assert.match(errorsOf({ ...valid, avg_heart_rate })['avg_heart_rate'], /30 to 250 bpm/);
+  assert.match(errorsOf({ ...valid, max_heart_rate: 300 })['max_heart_rate'], /30 to 250 bpm/);
   assert.match(
-    errorsOf({ ...valid, avg_heart_rate: 160, max_heart_rate: 150 }).max_heart_rate,
+    errorsOf({ ...valid, avg_heart_rate: 160, max_heart_rate: 150 })['max_heart_rate'],
     /Max heart rate cannot be lower than average heart rate/,
   );
   for (const hr of [
@@ -125,14 +126,14 @@ test('heart rate is 30~250 bpm and the maximum is not below the average', () => 
 });
 
 test('other optional values have bounds and the memo a length limit', () => {
-  assert.match(errorsOf({ ...valid, calories_kcal: -1 }).calories_kcal, /0 to 20000 kcal/);
-  assert.match(errorsOf({ ...valid, elevation_gain_m: 10001 }).elevation_gain_m, /0 to 10000 m/);
-  assert.match(errorsOf({ ...valid, avg_cadence: 0 }).avg_cadence, /1 to 300/);
-  assert.match(errorsOf({ ...valid, effort: 'tired' }).effort, /hard, medium, or easy/);
-  assert.match(errorsOf({ ...valid, start_time: '24:00' }).start_time, /HH:MM/);
-  assert.match(errorsOf({ ...valid, start_time: '7:30' }).start_time, /HH:MM/);
-  assert.match(errorsOf({ ...valid, memo: 'x'.repeat(2001) }).memo, /2000 characters/);
-  assert.match(errorsOf({ ...valid, workout_id: 0 }).workout_id, /strength journal/);
+  assert.match(errorsOf({ ...valid, calories_kcal: -1 })['calories_kcal'], /0 to 20000 kcal/);
+  assert.match(errorsOf({ ...valid, elevation_gain_m: 10001 })['elevation_gain_m'], /0 to 10000 m/);
+  assert.match(errorsOf({ ...valid, avg_cadence: 0 })['avg_cadence'], /1 to 300/);
+  assert.match(errorsOf({ ...valid, effort: 'tired' })['effort'], /hard, medium, or easy/);
+  assert.match(errorsOf({ ...valid, start_time: '24:00' })['start_time'], /HH:MM/);
+  assert.match(errorsOf({ ...valid, start_time: '7:30' })['start_time'], /HH:MM/);
+  assert.match(errorsOf({ ...valid, memo: 'x'.repeat(2001) })['memo'], /2000 characters/);
+  assert.match(errorsOf({ ...valid, workout_id: 0 })['workout_id'], /strength journal/);
   const full = cardioSessionSchema.parse({
     ...valid,
     start_time: '23:59',
@@ -147,15 +148,15 @@ test('other optional values have bounds and the memo a length limit', () => {
 
 test('only imported sessions carry an external id, trimmed and 1~200 characters', () => {
   assert.match(
-    errorsOf({ ...valid, external_id: 'abc' }).external_id,
+    errorsOf({ ...valid, external_id: 'abc' })['external_id'],
     /Do not set an external ID for a manually entered record \(manual\)/,
   );
   assert.match(
-    errorsOf({ ...valid, source: 'garmin', external_id: '   ' }).external_id,
+    errorsOf({ ...valid, source: 'garmin', external_id: '   ' })['external_id'],
     /external ID/,
   );
   assert.match(
-    errorsOf({ ...valid, source: 'garmin', external_id: 'x'.repeat(201) }).external_id,
+    errorsOf({ ...valid, source: 'garmin', external_id: 'x'.repeat(201) })['external_id'],
     /200 characters/,
   );
   assert.equal(
@@ -250,7 +251,7 @@ test('create, list with a kind filter, get, delete and 404s', async () => {
     async (base, calls) => {
       const created = await call(base, 'POST', { ...valid, distance_km: 5, effort: 'easy' });
       assert.deepEqual(created, { status: 201, body: row });
-      assert.deepEqual(calls[0].params, [
+      assert.deepEqual(at(calls, 0).params, [
         '2026-11-08',
         null,
         'running',
@@ -268,12 +269,12 @@ test('create, list with a kind filter, get, delete and 404s', async () => {
         '',
       ]);
       // Pace and speed are computed in SQL from the stored values, never stored.
-      assert.match(calls[0].sql, /RETURNING[\s\S]*pace_sec_per_km[\s\S]*speed_kmh/);
+      assert.match(at(calls, 0).sql, /RETURNING[\s\S]*pace_sec_per_km[\s\S]*speed_kmh/);
 
       await call(base + '?from=2026-11-01&to=2026-11-08&kind=rowing');
-      assert.deepEqual(calls[1].params, ['2026-11-01', '2026-11-08', 'rowing']);
+      assert.deepEqual(at(calls, 1).params, ['2026-11-01', '2026-11-08', 'rowing']);
       await call(base + '?from=2026-11-01&to=2026-11-08');
-      assert.deepEqual(calls[2].params, ['2026-11-01', '2026-11-08', null]);
+      assert.deepEqual(at(calls, 2).params, ['2026-11-01', '2026-11-08', null]);
 
       assert.deepEqual(await call(base + '/7'), { status: 200, body: row });
       assert.deepEqual(await call(base + '/8'), {
@@ -335,9 +336,9 @@ test('update is a full replacement inside a transaction that rolls back on 404 a
       assert.deepEqual(await call(base + '/7', 'PUT', body), { status: 200, body: replaced });
       const steps = calls.map((c) => c.sql.split(/\s/)[0]);
       assert.deepEqual(steps, ['BEGIN', 'SELECT', 'UPDATE', 'COMMIT']);
-      assert.match(calls[1].sql, /FOR UPDATE/);
+      assert.match(at(calls, 1).sql, /FOR UPDATE/);
       // Omitted optional values are sent as null: the stored ones are replaced, not kept.
-      assert.deepEqual(calls[2].params?.slice(4, 15), [
+      assert.deepEqual(at(calls, 2).params?.slice(4, 15), [
         null,
         null,
         null,
@@ -414,7 +415,10 @@ test('records: registered before /:id, three queries, ±2% window in NUMERIC, lo
         assert.match(c.sql, /BETWEEN \$1::numeric \* 0\.98 AND \$1::numeric \* 1\.02/);
         assert.match(c.sql, /ORDER BY duration_sec, date, id LIMIT 1/);
       }
-      assert.match(calls[0].sql, /WHERE distance_km IS NOT NULL ORDER BY kind, distance_km DESC/);
+      assert.match(
+        at(calls, 0).sql,
+        /WHERE distance_km IS NOT NULL ORDER BY kind, distance_km DESC/,
+      );
     },
   );
 });
@@ -498,7 +502,7 @@ test('an import of an activity already saved rolls back and names the row', asyn
         calls.map((c) => c.sql.trim().split(/\s/)[0]),
         ['BEGIN', 'SELECT', 'ROLLBACK'],
       );
-      assert.deepEqual(calls[1].params, [
+      assert.deepEqual(at(calls, 1).params, [
         ['file', 'file'],
         ['a', 'b'],
       ]);

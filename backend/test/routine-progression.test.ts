@@ -8,6 +8,7 @@ import ts from 'typescript';
 import * as contract from '../src/contract.js';
 import { type RoutinePlan, routineSchema } from '../src/domain.js';
 import * as progress from '../src/progress.js';
+import { at as nth } from './at.js';
 import { autoRoutineInput, routineInput } from './routine-fixture.js';
 
 // #28 rule changes (issue comments "규칙 변경 — 자동 점진 과부하와 기본 3세트" and
@@ -124,10 +125,10 @@ test('auto routines validate a rep range and reject manual week amounts; manual 
   const auto = autoRoutineInput();
   assert.equal(parse({ ...auto, weeks: routineInput(1).weeks }).success, false);
   const badRange = structuredClone(auto);
-  badRange.splits[0].exercises[0].rep_min = 13;
+  nth(nth(badRange.splits, 0).exercises, 0).rep_min = 13;
   assert.equal(parse(badRange).success, false, 'rep_min must not exceed rep_max');
   const missing = structuredClone(auto) as { splits: { exercises: Record<string, unknown>[] }[] };
-  delete missing.splits[0].exercises[0].rep_max;
+  delete nth(nth(missing.splits, 0).exercises, 0)['rep_max'];
   assert.equal(parse(missing).success, false, 'auto exercises need a rep range');
   // Saved #27 routines have no progression field and keep their manual weeks.
   const manual = routineInput(2);
@@ -381,7 +382,10 @@ test('rest-day shifts keep plan order, deload attribution and per-session values
   const shifted = api.arrangeTargets(plan(), [rest], [], beforeStart);
   const moved = shifted.days.find((d) => d.date === '2024-03-11')!;
   assert.equal(moved.target?.week, 1, 'the third week-1 target slides to Monday');
-  assert.deepEqual([moved.target?.exercises[0].weight, moved.target?.exercises[0].reps], [100, 12]);
+  assert.deepEqual(
+    [nth(moved.target?.exercises, 0).weight, nth(moved.target?.exercises, 0).reps],
+    [100, 12],
+  );
   assert.deepEqual(
     shifted.excluded.map((t) => t.order),
     [36],
@@ -403,10 +407,10 @@ test('rest-day shifts keep plan order, deload attribution and per-session values
   const intoWeek4 = later.days.find((d) => d.date === '2024-03-25')!;
   assert.equal(intoWeek4.target?.week, 3);
   assert.equal(intoWeek4.target?.is_deload, false);
-  assert.equal(intoWeek4.target?.exercises[0].weight, 110);
+  assert.equal(nth(intoWeek4.target?.exercises, 0).weight, 110);
   const intoWeek5 = later.days.find((d) => d.date === '2024-04-01')!;
   assert.equal(intoWeek5.target?.is_deload, true);
-  assert.equal(intoWeek5.target?.exercises[0].weight, 100);
+  assert.equal(nth(intoWeek5.target?.exercises, 0).weight, 100);
 });
 
 test('the routine form preview uses the same per-session progression as the server', () => {
@@ -420,7 +424,7 @@ test('the routine form preview uses the same per-session progression as the serv
     { exports, Date, Math, require: () => contract },
   );
   type Row = { week: number; session: number; weight: number; reps: number; kind: string };
-  const preview = exports.previewTargets as (
+  const preview = exports['previewTargets'] as (
     plan: unknown,
   ) => { exercise: string; rows: Row[] }[][];
   assert.equal(typeof preview, 'function', 'frontend exposes previewTargets');
@@ -438,7 +442,7 @@ test('the routine form preview uses the same per-session progression as the serv
           `${ex.exercise} preview matches the server`,
         );
     const { days } = api.arrangeTargets(routine, [], [], beforeStart);
-    const first = splits[0][0].rows;
+    const first = nth(nth(splits, 0), 0).rows;
     const serverFirst = days.filter((d) => d.target?.split_index === 0);
     assert.deepEqual(
       first.map((r) => `${r.week}-${r.session}`),
@@ -446,9 +450,10 @@ test('the routine form preview uses the same per-session progression as the serv
       'week and session labels match',
     );
   }
-  const firstEx = (
-    JSON.parse(JSON.stringify(preview(autoRoutineInput()))) as ReturnType<typeof preview>
-  )[0][0];
+  const firstEx = nth(
+    (JSON.parse(JSON.stringify(preview(autoRoutineInput()))) as ReturnType<typeof preview>)[0],
+    0,
+  );
   assert.deepEqual(
     firstEx.rows.slice(0, 4).map((r) => r.kind),
     ['start', 'reps', 'reps', 'weight'],

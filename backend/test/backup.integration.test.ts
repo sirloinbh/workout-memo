@@ -7,6 +7,7 @@ import { Pool } from 'pg';
 
 import { createApp } from '../src/app.js';
 import type { Backup, RestoreSummary } from '../src/backup.js';
+import { at } from './at.js';
 import { parseCsv } from './csv-reader.js';
 import { listenApp } from './listen.js';
 import { routineInput } from './routine-fixture.js';
@@ -14,7 +15,7 @@ import { routineInput } from './routine-fixture.js';
 // Restore in "replace" mode deletes every row. Each scenario therefore runs in its own
 // PostgreSQL schema inside the dedicated test DB so concurrently running test files keep
 // their data. Schemas are dropped in finally; no real backup file is read or written.
-const url = process.env.TEST_DATABASE_URL;
+const url = process.env['TEST_DATABASE_URL'];
 const migrations = new URL('../../database/migrations/', import.meta.url);
 type Api = (
   path: string,
@@ -273,8 +274,12 @@ test(
       assert.equal(backup.format, 'workout-memo-backup');
       assert.equal(backup.version, 4);
       assert.equal(backup.data.workouts.length, 4);
-      assert.equal(backup.data.workouts[0].sets.length, 3, 'Sets nest inside their workout');
-      assert.equal(backup.data.workouts[0].sets[0].weight, 100.25, 'Total kg is a JSON number');
+      assert.equal(at(backup.data.workouts, 0).sets.length, 3, 'Sets nest inside their workout');
+      assert.equal(
+        at(at(backup.data.workouts, 0).sets, 0).weight,
+        100.25,
+        'Total kg is a JSON number',
+      );
       assert.ok(
         backup.data.machines.some((m) => m.base_weight === null),
         'Unknown base weight stays null',
@@ -315,7 +320,11 @@ test(
       const run = backup.data.cardio_sessions.find((c) => c.source === 'garmin')!;
       assert.equal(run.start_time, '06:45', 'TIME is exported as HH:MM');
       assert.equal(run.distance_km, 5.25, 'Distance is a JSON number');
-      assert.equal(run.workout_id, backup.data.workouts[0].id, 'The workout link is a backup id');
+      assert.equal(
+        run.workout_id,
+        at(backup.data.workouts, 0).id,
+        'The workout link is a backup id',
+      );
       assert.equal(preview.data.dry_run, true);
       assert.deepEqual(await target.count(), before, 'Preview never writes');
 
@@ -621,8 +630,8 @@ test(
         'workout_feedback',
       ]);
       assert.equal(rows.length, 1 + 6, 'One row per set');
-      const col = (name: string) => rows[0].indexOf(name);
-      const first = rows[1];
+      const col = (name: string) => at(rows, 0).indexOf(name);
+      const first = at(rows, 1);
       assert.equal(first[col('date')], '2024-02-29');
       assert.equal(first[col('title')], "'=SUM(A1) Legs", 'Formula-like titles are neutralized');
       assert.equal(first[col('workout_notes')], tricky);
@@ -635,22 +644,22 @@ test(
         '',
         'Unknown base weight is an empty cell',
       );
-      assert.equal(rows[2][col('set_notes')], "'+Hard");
-      const bodyweight = rows[3];
+      assert.equal(at(rows, 2)[col('set_notes')], "'+Hard");
+      const bodyweight = at(rows, 3);
       assert.equal(bodyweight[col('machine_id')], '');
       assert.equal(bodyweight[col('machine_name')], '');
       assert.equal(bodyweight[col('weight_kg')], '0');
       assert.equal(bodyweight[col('set_notes')], tricky);
-      assert.equal(rows[4][col('machine_name')], 'Iso Row, "Wide"');
-      assert.equal(rows[4][col('machine_base_weight_kg')], '20.5');
+      assert.equal(at(rows, 4)[col('machine_name')], 'Iso Row, "Wide"');
+      assert.equal(at(rows, 4)[col('machine_base_weight_kg')], '20.5');
       // #83: workout feedback repeats on each set row; not recorded is an empty cell.
       assert.equal(first[col('workout_feedback')], 'hard');
-      assert.equal(rows[4][col('workout_feedback')], '');
+      assert.equal(at(rows, 4)[col('workout_feedback')], '');
       const ranged = parseCsv(
         (await db.api('/export/workouts.csv?from=2024-03-01&to=2024-03-01')).text,
       );
       assert.equal(ranged.length, 2);
-      assert.equal(ranged[1][col('title')], '등');
+      assert.equal(at(ranged, 1)[col('title')], '등');
       assert.equal(
         (await db.api('/export/workouts.csv?from=2024-03-02&to=2024-03-01')).status,
         400,
@@ -762,14 +771,14 @@ test(
   { skip },
   async () => {
     await isolated(async (source, target) => {
-      const brand = ((await source.api('/brands')).data as unknown as { id: number }[])[0];
+      const brand = at((await source.api('/brands')).data as unknown as { id: number }[], 0);
       const machine = { brand_id: brand.id, name: 'Routine machine', base_weight: 30, notes: '' };
       const created = await source.api('/machines', 'POST', machine);
       assert.equal(created.status, 201);
       const plan = routineInput(1) as ReturnType<typeof routineInput> & {
         splits: { exercises: { machine_id?: number }[] }[];
       };
-      plan.splits[0].exercises[0].machine_id = created.data.id;
+      at(at(plan.splits, 0).exercises, 0).machine_id = created.data.id;
       assert.equal((await source.api('/routines', 'POST', plan)).status, 201);
       // The target already has another machine, so the restored one gets a different id.
       await target.api('/machines', 'POST', { ...machine, name: 'Existing machine' });
@@ -901,14 +910,14 @@ test('cardio CSV is separate, computes pace and speed and guards formulas', { sk
       'memo',
     ]);
     assert.equal(rows.length, 3);
-    const col = (name: string) => rows[0].indexOf(name);
-    const run = rows[1];
+    const col = (name: string) => at(rows, 0).indexOf(name);
+    const run = at(rows, 1);
     assert.equal(run[col('start_time')], '06:45');
     assert.equal(run[col('distance_km')], '5.25');
     assert.equal(run[col('pace_sec_per_km')], '342.9', '1800 s / 5.25 km');
     assert.equal(run[col('speed_kmh')], '10.5');
     assert.equal(run[col('memo')], '\'=HYPERLINK("x")', 'Formula-like memos are neutralized');
-    const ride = rows[2];
+    const ride = at(rows, 2);
     assert.equal(ride[col('distance_km')], '');
     assert.equal(ride[col('pace_sec_per_km')], '', 'No distance, no pace');
     assert.equal(ride[col('memo')], tricky);
@@ -918,7 +927,7 @@ test('cardio CSV is separate, computes pace and speed and guards formulas', { sk
       (await db.api('/export/cardio.csv?from=2024-03-01&to=2024-03-01')).text,
     );
     assert.equal(ranged.length, 2);
-    assert.equal(ranged[1][col('kind')], 'indoor_cycling');
+    assert.equal(at(ranged, 1)[col('kind')], 'indoor_cycling');
     assert.equal((await db.api('/export/cardio.csv?from=2024-03-02&to=2024-03-01')).status, 400);
   });
 });
@@ -931,7 +940,7 @@ test('cardio goals round-trip in a v3 backup and a v2 replace removes them', { s
     const backup = (await source.api('/backup')).data;
     assert.equal(backup.version, 4);
     assert.equal(backup.data.cardio_goals.length, 2);
-    assert.equal(backup.data.cardio_goals[0].target_distance_km, 15.5);
+    assert.equal(at(backup.data.cardio_goals, 0).target_distance_km, 15.5);
 
     const merged = await target.api('/backup/restore', 'POST', { backup });
     assert.equal(merged.status, 200);
@@ -964,7 +973,7 @@ test('cardio goals round-trip in a v3 backup and a v2 replace removes them', { s
       confirm: 'Replace all',
     });
     assert.equal(replaced.status, 200);
-    assert.equal((await target.count()).cardio_goals, 0);
+    assert.equal((await target.count())['cardio_goals'], 0);
   }, 2);
 });
 
@@ -980,7 +989,7 @@ test(
         await source.pool.query('SELECT id FROM official_machine_weights ORDER BY id LIMIT 1')
       ).rows[0].id as number;
       const press = await source.api('/machines', 'POST', {
-        brand_id: machine[0].id,
+        brand_id: at(machine, 0).id,
         name: 'Linked press',
         base_weight: 10,
         notes: '',
@@ -1150,7 +1159,12 @@ async function seedLevel(api: Api) {
   assert.equal((await api('/level/setup', 'PUT', setup)).status, 200);
   assert.equal((await api('/level/plan', 'POST')).status, 200);
   const view = (await api('/level')).data as unknown as { metrics: { id: number }[] };
-  const result = { metricId: view.metrics[0].id, level: 1, value: 112.5, measuredOn: '2021-02-01' };
+  const result = {
+    metricId: at(view.metrics, 0).id,
+    level: 1,
+    value: 112.5,
+    measuredOn: '2021-02-01',
+  };
   assert.equal((await api('/level/results', 'POST', result)).status, 201);
 }
 const levelView = async (api: Api) => {

@@ -8,9 +8,9 @@ import { listenApp } from './listen.js';
 
 test(
   'PostgreSQL period endpoints, YYYY-MM-DD dates, edit relocation and deletion',
-  { skip: !process.env.TEST_DATABASE_URL },
+  { skip: !process.env['TEST_DATABASE_URL'] },
   async () => {
-    const pool = new Pool({ connectionString: process.env.TEST_DATABASE_URL });
+    const pool = new Pool({ connectionString: process.env['TEST_DATABASE_URL'] });
     const server = await listenApp(createApp(pool));
     const address = server.address();
     assert.ok(address && typeof address !== 'string');
@@ -104,9 +104,9 @@ test(
 
 test(
   'PostgreSQL CRUD, date range, rollback, goal achievement and cascade deletion',
-  { skip: !process.env.TEST_DATABASE_URL },
+  { skip: !process.env['TEST_DATABASE_URL'] },
   async () => {
-    const pool = new Pool({ connectionString: process.env.TEST_DATABASE_URL });
+    const pool = new Pool({ connectionString: process.env['TEST_DATABASE_URL'] });
     const server = await listenApp(createApp(pool));
     const address = server.address();
     if (!address || typeof address === 'string') throw Error('server');

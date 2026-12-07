@@ -7,9 +7,10 @@ import { Pool } from 'pg';
 
 import { createPushService, type PushPayload } from '../src/web-push.js';
 import { createWeeklySummary } from '../src/weekly-summary.js';
+import { at } from './at.js';
 
 // #485: the weekly summary against PostgreSQL: content, the once-per-week guard and the no-workout skip.
-const url = process.env.TEST_DATABASE_URL;
+const url = process.env['TEST_DATABASE_URL'];
 const migrations = new URL('../../database/migrations/', import.meta.url);
 const config = { publicKey: 'k', privateKey: 'p', subject: 'mailto:me@example.com' };
 const sub = (n: number) => ({
@@ -94,9 +95,9 @@ test(
       );
       // 2 workout days; volume 100*5 + 110*5 = 1,050 (the unfinished bench set is ignored); the 110 kg squat beats the
       // earlier bests, so 1 record; 1 of the 2 goals of the week is met.
-      assert.equal(sent[0].payload.tag, 'weekly-summary');
+      assert.equal(at(sent, 0).payload.tag, 'weekly-summary');
       assert.equal(
-        sent[0].payload.body,
+        at(sent, 0).payload.body,
         '2 workout days · 1,050 kg · 1 new record · goals 1/2 achieved',
       );
 

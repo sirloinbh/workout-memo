@@ -26,7 +26,7 @@ test('workout messages are field-specific and read as plain English', () => {
   });
   const empty = workoutSchema.safeParse({ date: '2026-10-20', title: 'Lower body', sets: [] });
   assert.ok(!empty.success);
-  assert.equal(fieldErrors(empty.error).sets, 'Enter at least 1 set');
+  assert.equal(fieldErrors(empty.error)['sets'], 'Enter at least 1 set');
 });
 
 test('a goal ending before it starts is reported on the deadline field', () => {

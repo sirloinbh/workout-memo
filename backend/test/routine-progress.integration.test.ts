@@ -15,9 +15,9 @@ const start = '2097-03-04';
 
 test(
   'rest-day shift, same-day cancel, idempotency and reference records persist through the API',
-  { skip: !process.env.TEST_DATABASE_URL },
+  { skip: !process.env['TEST_DATABASE_URL'] },
   async (t) => {
-    const pool = new Pool({ connectionString: process.env.TEST_DATABASE_URL });
+    const pool = new Pool({ connectionString: process.env['TEST_DATABASE_URL'] });
     const prefix = `Progress28-${randomUUID()}`;
     const routineIds: number[] = [];
     let today = '';

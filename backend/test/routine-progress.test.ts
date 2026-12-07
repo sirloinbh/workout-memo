@@ -14,6 +14,7 @@ import {
   routineProgress,
   weekExercises,
 } from '../src/progress.js';
+import { at } from './at.js';
 import { listenApp } from './listen.js';
 import { autoRoutineInput, routineInput } from './routine-fixture.js';
 
@@ -38,18 +39,18 @@ test('week targets apply only that week’s manual change to the base values', (
   const [squat2] = weekExercises(plan, 0, 2);
   assert.equal(squat2.weight, 100.25, 'no accumulation from week 1');
   assert.equal(squat2.reps, 11);
-  assert.equal(weekExercises(plan, 0, 5)[0].weight, 107.5, 'week 5 keeps the manual 7.25 kg');
+  assert.equal(at(weekExercises(plan, 0, 5), 0).weight, 107.5, 'week 5 keeps the manual 7.25 kg');
   const [squat4, lunge4] = weekExercises(plan, 1, 4);
   assert.equal(squat4.weight, 87.75);
   assert.equal(lunge4.weight, 0, 'deload never yields a negative total weight');
   const sets = structuredClone(plan);
   sets.weeks![7] = { week: 8, kind: 'deload', amount: 5, deload_metric: 'sets' };
-  assert.equal(weekExercises(sets, 0, 8)[0].sets, 1, 'deload keeps at least one set');
+  assert.equal(at(weekExercises(sets, 0, 8), 0).sets, 1, 'deload keeps at least one set');
 });
 
 test('a planned machine is carried into every manual and auto target (#82)', () => {
   const manual = structuredClone(plan);
-  manual.splits[0].exercises[0].machine_id = 5;
+  at(at(manual.splits, 0).exercises, 0).machine_id = 5;
   const [squat, lunge] = weekExercises(manual, 0, 3);
   assert.equal(squat.machine_id, 5);
   assert.equal(lunge.machine_id, null);
@@ -71,7 +72,7 @@ test('a planned machine is carried into every manual and auto target (#82)', () 
       splits: [
         {
           ...autoRoutineInput().splits[0],
-          exercises: [{ ...autoRoutineInput().splits[0].exercises[0], machine_id: 0 }],
+          exercises: [{ ...at(autoRoutineInput().splits, 0).exercises[0], machine_id: 0 }],
         },
       ],
     }).success,
@@ -101,10 +102,10 @@ test('a rest shifts every remaining target by one training slot and excludes the
     slots,
     'dates, rest weekdays and the fixed end date do not move',
   );
-  assert.equal(days[0].target?.order, 1, 'earlier days are untouched');
-  assert.equal(days[1].rest, true);
-  assert.equal(days[1].target, null);
-  for (let i = 2; i < 36; i++) assert.equal(days[i].target?.order, i);
+  assert.equal(at(days, 0).target?.order, 1, 'earlier days are untouched');
+  assert.equal(at(days, 1).rest, true);
+  assert.equal(at(days, 1).target, null);
+  for (let i = 2; i < 36; i++) assert.equal(at(days, i).target?.order, i);
   assert.deepEqual(
     excluded.map((t) => [t.order, t.week, t.is_deload]),
     [[36, 12, true]],
@@ -114,7 +115,7 @@ test('a rest shifts every remaining target by one training slot and excludes the
 
 test('consecutive rests on different days accumulate and exclude one target each', () => {
   const { days, excluded } = arrangeTargets(plan, [slots[1], slots[2]]);
-  assert.equal(days[3].target?.order, 2);
+  assert.equal(at(days, 3).target?.order, 2);
   assert.deepEqual(
     excluded.map((t) => t.order),
     [35, 36],
@@ -127,16 +128,16 @@ test('week, increment and deload attribution follow the original plan order', ()
   // Rest on the first slot of week 3: the last week-3 target slides into week 4.
   const firstWeek3 = 6;
   const { days } = arrangeTargets(plan, [slots[firstWeek3]]);
-  const lastWeek3Target = days[9];
+  const lastWeek3Target = at(days, 9);
   assert.equal(lastWeek3Target.week, 4, 'calendar week of the slot');
   assert.equal(lastWeek3Target.target?.week, 3, 'target keeps its planned week');
   assert.equal(lastWeek3Target.target?.is_deload, false);
-  assert.equal(lastWeek3Target.target?.exercises[0].weight, 102.75, 'week 3 increase is kept');
-  const lastDeload = days[12];
+  assert.equal(at(lastWeek3Target.target?.exercises, 0).weight, 102.75, 'week 3 increase is kept');
+  const lastDeload = at(days, 12);
   assert.equal(lastDeload.week, 5);
   assert.equal(lastDeload.target?.week, 4);
   assert.equal(lastDeload.target?.is_deload, true, 'a deload target remains a deload');
-  assert.equal(lastDeload.target?.exercises[0].weight, 87.75);
+  assert.equal(at(lastDeload.target?.exercises, 0).weight, 87.75);
 });
 
 test('resting on the last training day excludes only that day’s target', () => {
@@ -196,7 +197,7 @@ test('progress lists today, this week and a 12-week table with excluded targets'
     ['2024-03-01', '2024-03-04', '2024-03-06'],
   );
   assert.equal(progress.weeks.length, 12);
-  const week12 = progress.weeks[11];
+  const week12 = at(progress.weeks, 11);
   assert.ok(week12.entries.some((e) => e.excluded && e.target.order === 36 && e.date === null));
   assert.equal(
     progress.weeks.reduce((n, w) => n + w.entries.length, 0),
@@ -255,22 +256,22 @@ function scripted(rests: string[], failOn?: RegExp) {
 
 test('rest API validates the date against the server’s Asia/Seoul today', async () => {
   const untouched = fakePool(() => new Error('must not reach storage'));
-  const stale = await call(untouched.pool, slots[1], '/routines/7/rests', 'POST', {
+  const stale = await call(untouched.pool, at(slots, 1), '/routines/7/rests', 'POST', {
     date: slots[0],
   });
   assert.equal(stale.status, 409);
   assert.equal(untouched.log.length, 0);
-  const invalid = await call(untouched.pool, slots[1], '/routines/7/rests', 'POST', {
+  const invalid = await call(untouched.pool, at(slots, 1), '/routines/7/rests', 'POST', {
     date: '2024-02-30',
   });
   assert.equal(invalid.status, 400);
-  const badId = await call(untouched.pool, slots[1], '/routines/x/rests', 'POST', {
+  const badId = await call(untouched.pool, at(slots, 1), '/routines/x/rests', 'POST', {
     date: slots[1],
   });
   assert.equal(badId.status, 400);
   const lateCancel = await call(
     untouched.pool,
-    slots[2],
+    at(slots, 2),
     `/routines/7/rests/${slots[1]}`,
     'DELETE',
   );
@@ -280,7 +281,7 @@ test('rest API validates the date against the server’s Asia/Seoul today', asyn
 
 test('rest API applies once, ignores a duplicate and refuses a non-training day', async () => {
   const first = scripted([]);
-  const applied = await call(first.pool, slots[1], '/routines/7/rests', 'POST', {
+  const applied = await call(first.pool, at(slots, 1), '/routines/7/rests', 'POST', {
     date: slots[1],
   });
   assert.equal(applied.status, 201);
@@ -291,7 +292,7 @@ test('rest API applies once, ignores a duplicate and refuses a non-training day'
     ['BEGIN', 'INSERT INTO routine_rests(routine_id,', 'COMMIT'],
   );
   const again = scripted([slots[1]]);
-  const duplicate = await call(again.pool, slots[1], '/routines/7/rests', 'POST', {
+  const duplicate = await call(again.pool, at(slots, 1), '/routines/7/rests', 'POST', {
     date: slots[1],
   });
   assert.equal(duplicate.status, 200);
@@ -310,7 +311,7 @@ test('rest API applies once, ignores a duplicate and refuses a non-training day'
 for (const [stage, failOn] of [['the commit', /^COMMIT/]] as const)
   test(`a failure at ${stage} after the insert rolls back and reports an error`, async () => {
     const broken = scripted([slots[0]], failOn);
-    const result = await call(broken.pool, slots[1], '/routines/7/rests', 'POST', {
+    const result = await call(broken.pool, at(slots, 1), '/routines/7/rests', 'POST', {
       date: slots[1],
     });
     assert.equal(result.status, 500);

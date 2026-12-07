@@ -9,7 +9,7 @@ import { createPushService } from '../src/web-push.js';
 
 // #260: the push tables against PostgreSQL. Each run uses its own schema in the test DB, like the
 // other integration tests. The rest-end schedule was removed (#528).
-const url = process.env.TEST_DATABASE_URL;
+const url = process.env['TEST_DATABASE_URL'];
 const migrations = new URL('../../database/migrations/', import.meta.url);
 const config = {
   publicKey: 'public-key',

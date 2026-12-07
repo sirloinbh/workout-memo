@@ -352,3 +352,13 @@ test('parts without sets fold into a closed details under the week (#125)', asyn
   expect(visible.map((tr) => tr.textContent)).toEqual(['Body partSetsVolume', 'Biceps1 set200kg']);
   expect(partRow('2026-10-12', '가슴')).toBe('Chest0 sets0kg');
 });
+
+// #652: the page has one h1 and its sections sit below it.
+test('the page opens with a single h1', async () => {
+  const ui = mount();
+  await openPage('Exercise Analysis', ui.user);
+  await loaded();
+  expect(screen.getAllByRole('heading', { level: 1 })).toHaveLength(1);
+  expect(screen.getByRole('heading', { level: 1, name: 'Exercise Analysis' })).toBeInTheDocument();
+  expect(screen.getByText('PRs and weekly volume by body part')).toBeInTheDocument();
+});

@@ -239,7 +239,7 @@ export function registerBackupRoutes(app: express.Express, pool: Pool, today: ()
           JSON.stringify({
             event: 'backup_restore_error',
             action,
-            requestId: res.locals.requestId,
+            requestId: res.locals['requestId'],
             message: (e as Error).message,
           }),
         );

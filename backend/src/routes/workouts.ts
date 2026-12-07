@@ -21,7 +21,7 @@ export function registerWorkoutRoutes(app: express.Express, pool: Pool) {
       const key = req.get('Idempotency-Key');
       // guid(), not uuid(): zod 4's uuid() also rejects keys with a nonstandard version digit.
       if (key !== undefined) z.guid().parse(key);
-      const target = method === 'put' ? parseId(req.params.id, 'journal') : null;
+      const target = method === 'put' ? parseId(req.params['id'], 'journal') : null;
       if (method === 'put') z.number().int().positive().parse(w.version);
       // A request without feedback keeps the fingerprint it had before #83, so a retry key
       // stored by an older server still replays instead of reporting different content.
@@ -97,7 +97,7 @@ export function registerWorkoutRoutes(app: express.Express, pool: Pool) {
       res.status(reply.status).json(reply.body);
     });
   app.delete('/api/workouts/:id', async (req, res) => {
-    const id = parseId(req.params.id, 'journal');
+    const id = parseId(req.params['id'], 'journal');
     const deleted = await inTransaction(pool, async (client) => {
       const r = await client.query(
         'DELETE FROM workouts WHERE id=$1 RETURNING date,title,version',

@@ -24,6 +24,8 @@ export function VolumeChart({
     <div data-slot="volume-chart" className="px-4 pt-6 pb-5 md:px-6">
       <BarChart
         title="Volume by period"
+        // #655: the card's own heading is the visible title; the caption stays for screen readers.
+        className="[&_figcaption]:sr-only"
         valueLabel="Volume (kg)"
         data={buckets.map((b, i) => ({ label: b.label, value: values[i] }))}
         min={0}

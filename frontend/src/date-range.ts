@@ -48,7 +48,10 @@ export function rangeBuckets(from: string, to: string) {
     buckets.push({
       start: iso(a),
       end: iso(next),
-      label: years > 1 ? `${String(d.getUTCFullYear()).slice(2)}.${month}` : monthNames[month - 1],
+      label:
+        years > 1
+          ? `${String(d.getUTCFullYear()).slice(2)}.${month}`
+          : (monthNames[month - 1] ?? ''),
     });
     a = next;
   }

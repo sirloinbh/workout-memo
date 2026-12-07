@@ -60,8 +60,9 @@ export function splitSessions(plan: PreviewPlan) {
     day.setUTCDate(day.getUTCDate() + offset);
     if (cycle ? offset % period >= train : plan.rest_days.includes(day.getUTCDay())) continue;
     const week = Math.floor(offset / 7) + 1;
-    perWeek[week] = (perWeek[week] ?? 0) + 1;
-    sessions[count++ % plan.split_count].push({ week, session: perWeek[week] });
+    const session = (perWeek[week] ?? 0) + 1;
+    perWeek[week] = session;
+    sessions[count++ % plan.split_count]?.push({ week, session });
   }
   return sessions;
 }

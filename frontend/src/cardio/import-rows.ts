@@ -56,7 +56,10 @@ export function rangeOf(rows: readonly Pick<Row, 'body' | 'readDate'>[]) {
   if (!dates.length) return null;
   const shift = addDays;
   dates.sort();
-  return { from: shift(dates[0], -1), to: shift(dates[dates.length - 1], 1) };
+  const first = dates[0];
+  const last = dates[dates.length - 1];
+  if (first === undefined || last === undefined) return null;
+  return { from: shift(first, -1), to: shift(last, 1) };
 }
 
 // The preview table shows this many rows at a time (#387): a whole-account export can hold

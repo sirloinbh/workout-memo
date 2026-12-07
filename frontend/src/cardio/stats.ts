@@ -78,7 +78,9 @@ export function bucketsOf(
         start: iso(a.getTime()),
         end: iso(Date.UTC(y, m + 1, 1)),
         label:
-          years > 1 ? `${String(a.getUTCFullYear()).slice(2)}.${month}` : monthNames[month - 1],
+          years > 1
+            ? `${String(a.getUTCFullYear()).slice(2)}.${month}`
+            : (monthNames[month - 1] ?? ''),
         ...empty(),
       });
     }

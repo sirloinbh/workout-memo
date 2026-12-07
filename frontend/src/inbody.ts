@@ -98,7 +98,7 @@ export function normalizeDate(value: string): string {
     /^(\d{4})[-./](\d{1,2})[-./](\d{1,2})\.?(?:[ T].*)?$/.exec(value.trim()) ??
     /^(\d{4})(\d{2})(\d{2})(?:\d{4,6})?$/.exec(value.trim());
   if (!m) return '';
-  const iso = `${m[1]}-${m[2].padStart(2, '0')}-${m[3].padStart(2, '0')}`;
+  const iso = `${m[1]}-${(m[2] ?? '').padStart(2, '0')}-${(m[3] ?? '').padStart(2, '0')}`;
   const d = new Date(iso + 'T00:00:00Z');
   return !Number.isNaN(+d) && d.toISOString().slice(0, 10) === iso ? iso : '';
 }
@@ -106,7 +106,7 @@ export function normalizeDate(value: string): string {
 // A number with an optional unit ("72.4kg", "18.3 %"). Empty, dashes or text stay empty.
 export function normalizeNumber(value: string): string {
   const m = /^(\d+(?:\.\d+)?)\s*(kg|%)?$/i.exec(value.trim());
-  return m ? m[1] : '';
+  return m?.[1] ?? '';
 }
 
 export function rowsFromCsv(cells: string[][], columns: Record<Target, number | null>) {
@@ -136,14 +136,14 @@ export function rowFromText(text: string): PreviewRow {
         `^[\\s\\d.:|\\-•*]*(?:body\\s+)?(?:${labels.source})\\s*(?:\\(([^)]*)\\))?\\s*[:：]?\\s*(\\d{1,3}(?:\\.\\d{1,2})?)`,
         'i',
       ).exec(line);
-      if (m && !/lb|pound|파운드/i.test(m[1] ?? '')) return m[2];
+      if (m && !/lb|pound|파운드/i.test(m[1] ?? '')) return m[2] ?? '';
     }
     return '';
   };
   let date = '';
   for (const line of lines) {
     const m = /(\d{4}[-./]\d{1,2}[-./]\d{1,2})/.exec(line);
-    if (m && (date = normalizeDate(m[1]))) break;
+    if (m && (date = normalizeDate(m[1] ?? ''))) break;
   }
   return {
     date,

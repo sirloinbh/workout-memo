@@ -13,4 +13,4 @@
 
 ## Notes
 
-The browser tab title is #645, not this card. Visual baseline for the analysis screen changes (regenerated from the CI artifact).
+The browser tab title is #645, not this card. 4 files under `e2e/__screenshots__/ui-visual.spec.ts/` were updated from the CI `visual-baselines` artifact: `analysis` at 360, 390, 768 and 1280. No other screen differed.

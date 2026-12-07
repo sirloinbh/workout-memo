@@ -6,7 +6,7 @@ import type { Pool, PoolClient } from 'pg';
 
 import { createApp } from '../src/app.js';
 import { createPool } from '../src/standard/db.js';
-import { inTransaction } from '../src/transaction.js';
+import { inTransaction, retryOnConflict } from '../src/transaction.js';
 import { createPushService } from '../src/web-push.js';
 import { listenApp } from './listen.js';
 
@@ -100,4 +100,38 @@ test('the push stop function waits for a send in progress', async () => {
   await stopping;
   await sending;
   assert.equal(finished, true);
+});
+
+// #663: a transaction that PostgreSQL aborts as a deadlock victim runs again; other errors do not.
+test('retryOnConflict runs again after a deadlock or serialization failure, and only then', async () => {
+  const conflict = (code: string) => Object.assign(new Error('conflict'), { code });
+  let calls = 0;
+  const result = await retryOnConflict(async () => {
+    calls++;
+    if (calls === 1) throw conflict('40P01');
+    if (calls === 2) throw conflict('40001');
+    return 'done';
+  });
+  assert.equal(result, 'done');
+  assert.equal(calls, 3);
+
+  calls = 0;
+  await assert.rejects(
+    retryOnConflict(async () => {
+      calls++;
+      throw conflict('40P01');
+    }),
+    { code: '40P01' },
+  );
+  assert.equal(calls, 3, 'it gives up after three attempts');
+
+  calls = 0;
+  await assert.rejects(
+    retryOnConflict(async () => {
+      calls++;
+      throw conflict('23505');
+    }),
+    { code: '23505' },
+  );
+  assert.equal(calls, 1, 'any other error is thrown at once');
 });

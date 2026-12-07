@@ -28,3 +28,21 @@ export async function inTransaction<T>(
     throw error;
   }
 }
+
+const retryable = new Set(['40P01', '40001']); // deadlock detected, serialization failure
+
+/**
+ * #663: runs a whole transaction again when PostgreSQL aborts it as a deadlock victim or a serialization failure.
+ * The aborted transaction was rolled back completely, so running `run` again from the start is safe. Use it only for
+ * a `run` that starts its own transaction and has no effect outside the database.
+ */
+export async function retryOnConflict<T>(run: () => Promise<T>, attempts = 3): Promise<T> {
+  for (let attempt = 1; ; attempt++) {
+    try {
+      return await run();
+    } catch (error) {
+      const code = (error as { code?: unknown }).code;
+      if (attempt >= attempts || typeof code !== 'string' || !retryable.has(code)) throw error;
+    }
+  }
+}

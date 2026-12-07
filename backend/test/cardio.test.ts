@@ -11,7 +11,7 @@ import {
   cardioSources,
   fieldErrors,
 } from '../src/contract.js';
-import { at } from './at.js';
+import { at, defined } from './at.js';
 import { listenApp } from './listen.js';
 
 // #114: cardio input rules and route behavior without PostgreSQL. The DB side (constraints,
@@ -67,21 +67,27 @@ test('all nine kinds and four sources are accepted; anything else is a 400 messa
       source,
     );
   assert.match(
-    errorsOf({ ...valid, kind: 'skiing' })['kind'],
+    defined(errorsOf({ ...valid, kind: 'skiing' })['kind'], 'kind'),
     /Choose a type: running, walking.*swimming, or other/,
   );
-  assert.match(errorsOf({ ...valid, kind: undefined })['kind'], /Choose/);
-  assert.match(errorsOf({ ...valid, source: 'strava', external_id: 'x' })['source'], /source/);
+  assert.match(defined(errorsOf({ ...valid, kind: undefined })['kind'], 'kind'), /Choose/);
+  assert.match(
+    defined(errorsOf({ ...valid, source: 'strava', external_id: 'x' })['source'], 'source'),
+    /source/,
+  );
 });
 
 test('duration is a positive whole number of seconds up to 24 hours', () => {
   for (const duration_sec of [0, -1, 1.5, 86401, '1800', null, Infinity])
     assert.match(
-      errorsOf({ ...valid, duration_sec })['duration_sec'],
+      defined(errorsOf({ ...valid, duration_sec })['duration_sec'], 'duration_sec'),
       /workout time/,
       String(duration_sec),
     );
-  assert.match(errorsOf({ ...valid, duration_sec: undefined })['duration_sec'], /workout time/);
+  assert.match(
+    defined(errorsOf({ ...valid, duration_sec: undefined })['duration_sec'], 'duration_sec'),
+    /workout time/,
+  );
   for (const duration_sec of [1, 86400])
     assert.equal(cardioSessionSchema.safeParse({ ...valid, duration_sec }).success, true);
 });
@@ -89,18 +95,24 @@ test('duration is a positive whole number of seconds up to 24 hours', () => {
 test('distance is km with at most three decimals (1 m)', () => {
   for (const distance_km of [0, -0.5, 1000.001])
     assert.match(
-      errorsOf({ ...valid, distance_km })['distance_km'],
+      defined(errorsOf({ ...valid, distance_km })['distance_km'], 'distance_km'),
       /Enter a distance greater than 0 km/,
     );
-  assert.match(errorsOf({ ...valid, distance_km: 5.0005 })['distance_km'], /3 decimal places/);
+  assert.match(
+    defined(errorsOf({ ...valid, distance_km: 5.0005 })['distance_km'], 'distance_km'),
+    /3 decimal places/,
+  );
   assert.equal(cardioSessionSchema.parse({ ...valid, distance_km: 0.025 }).distance_km, 0.025);
   assert.equal(cardioSessionSchema.parse({ ...valid, distance_km: 1000 }).distance_km, 1000);
 });
 
 test('the date must be a real date and not after today (injected), unlike strength workouts', () => {
-  assert.match(errorsOf({ ...valid, date: '2026-11-09' })['date'], /cannot be after today/);
-  assert.match(errorsOf({ ...valid, date: '2026-02-30' })['date'], /valid date/);
-  assert.match(errorsOf({ ...valid, date: '2026-11-8' })['date'], /YYYY-MM-DD/);
+  assert.match(
+    defined(errorsOf({ ...valid, date: '2026-11-09' })['date'], 'date'),
+    /cannot be after today/,
+  );
+  assert.match(defined(errorsOf({ ...valid, date: '2026-02-30' })['date'], 'date'), /valid date/);
+  assert.match(defined(errorsOf({ ...valid, date: '2026-11-8' })['date'], 'date'), /YYYY-MM-DD/);
   // Today itself and earlier days are fine; another injected today moves the limit.
   assert.equal(cardioSessionSchemaFor(today).safeParse(valid).success, true);
   assert.equal(
@@ -111,10 +123,19 @@ test('the date must be a real date and not after today (injected), unlike streng
 
 test('heart rate is 30~250 bpm and the maximum is not below the average', () => {
   for (const avg_heart_rate of [29, 251, 120.5])
-    assert.match(errorsOf({ ...valid, avg_heart_rate })['avg_heart_rate'], /30 to 250 bpm/);
-  assert.match(errorsOf({ ...valid, max_heart_rate: 300 })['max_heart_rate'], /30 to 250 bpm/);
+    assert.match(
+      defined(errorsOf({ ...valid, avg_heart_rate })['avg_heart_rate'], 'avg_heart_rate'),
+      /30 to 250 bpm/,
+    );
   assert.match(
-    errorsOf({ ...valid, avg_heart_rate: 160, max_heart_rate: 150 })['max_heart_rate'],
+    defined(errorsOf({ ...valid, max_heart_rate: 300 })['max_heart_rate'], 'max_heart_rate'),
+    /30 to 250 bpm/,
+  );
+  assert.match(
+    defined(
+      errorsOf({ ...valid, avg_heart_rate: 160, max_heart_rate: 150 })['max_heart_rate'],
+      'max_heart_rate',
+    ),
     /Max heart rate cannot be lower than average heart rate/,
   );
   for (const hr of [
@@ -126,14 +147,41 @@ test('heart rate is 30~250 bpm and the maximum is not below the average', () => 
 });
 
 test('other optional values have bounds and the memo a length limit', () => {
-  assert.match(errorsOf({ ...valid, calories_kcal: -1 })['calories_kcal'], /0 to 20000 kcal/);
-  assert.match(errorsOf({ ...valid, elevation_gain_m: 10001 })['elevation_gain_m'], /0 to 10000 m/);
-  assert.match(errorsOf({ ...valid, avg_cadence: 0 })['avg_cadence'], /1 to 300/);
-  assert.match(errorsOf({ ...valid, effort: 'tired' })['effort'], /hard, medium, or easy/);
-  assert.match(errorsOf({ ...valid, start_time: '24:00' })['start_time'], /HH:MM/);
-  assert.match(errorsOf({ ...valid, start_time: '7:30' })['start_time'], /HH:MM/);
-  assert.match(errorsOf({ ...valid, memo: 'x'.repeat(2001) })['memo'], /2000 characters/);
-  assert.match(errorsOf({ ...valid, workout_id: 0 })['workout_id'], /strength journal/);
+  assert.match(
+    defined(errorsOf({ ...valid, calories_kcal: -1 })['calories_kcal'], 'calories_kcal'),
+    /0 to 20000 kcal/,
+  );
+  assert.match(
+    defined(
+      errorsOf({ ...valid, elevation_gain_m: 10001 })['elevation_gain_m'],
+      'elevation_gain_m',
+    ),
+    /0 to 10000 m/,
+  );
+  assert.match(
+    defined(errorsOf({ ...valid, avg_cadence: 0 })['avg_cadence'], 'avg_cadence'),
+    /1 to 300/,
+  );
+  assert.match(
+    defined(errorsOf({ ...valid, effort: 'tired' })['effort'], 'effort'),
+    /hard, medium, or easy/,
+  );
+  assert.match(
+    defined(errorsOf({ ...valid, start_time: '24:00' })['start_time'], 'start_time'),
+    /HH:MM/,
+  );
+  assert.match(
+    defined(errorsOf({ ...valid, start_time: '7:30' })['start_time'], 'start_time'),
+    /HH:MM/,
+  );
+  assert.match(
+    defined(errorsOf({ ...valid, memo: 'x'.repeat(2001) })['memo'], 'memo'),
+    /2000 characters/,
+  );
+  assert.match(
+    defined(errorsOf({ ...valid, workout_id: 0 })['workout_id'], 'workout_id'),
+    /strength journal/,
+  );
   const full = cardioSessionSchema.parse({
     ...valid,
     start_time: '23:59',
@@ -148,15 +196,21 @@ test('other optional values have bounds and the memo a length limit', () => {
 
 test('only imported sessions carry an external id, trimmed and 1~200 characters', () => {
   assert.match(
-    errorsOf({ ...valid, external_id: 'abc' })['external_id'],
+    defined(errorsOf({ ...valid, external_id: 'abc' })['external_id'], 'external_id'),
     /Do not set an external ID for a manually entered record \(manual\)/,
   );
   assert.match(
-    errorsOf({ ...valid, source: 'garmin', external_id: '   ' })['external_id'],
+    defined(
+      errorsOf({ ...valid, source: 'garmin', external_id: '   ' })['external_id'],
+      'external_id',
+    ),
     /external ID/,
   );
   assert.match(
-    errorsOf({ ...valid, source: 'garmin', external_id: 'x'.repeat(201) })['external_id'],
+    defined(
+      errorsOf({ ...valid, source: 'garmin', external_id: 'x'.repeat(201) })['external_id'],
+      'external_id',
+    ),
     /200 characters/,
   );
   assert.equal(
@@ -168,7 +222,7 @@ test('only imported sessions carry an external id, trimmed and 1~200 characters'
 });
 
 // Fake pool: a query handler and a client for the PUT transaction. No database needed.
-type Call = { sql: string; params?: unknown[] };
+type Call = { sql: string; params?: unknown[] | undefined };
 async function withApi(
   handle: (sql: string, params?: unknown[]) => unknown,
   run: (base: string, calls: Call[], released: () => number) => Promise<void>,
@@ -198,7 +252,7 @@ async function call(url: string, method = 'GET', body?: unknown) {
   const response = await fetch(url, {
     method,
     headers: { 'Content-Type': 'application/json' },
-    body: body === undefined || method === 'GET' ? undefined : JSON.stringify(body),
+    ...(body === undefined || method === 'GET' ? {} : { body: JSON.stringify(body) }),
   });
   return { status: response.status, body: (await response.json()) as { error?: string } };
 }

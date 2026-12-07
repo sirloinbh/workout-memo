@@ -23,13 +23,13 @@ test('older clients save completed sets and a missing RPE stays empty instead of
   assert.equal(parsed.rpe, null);
   for (const rpe of [null, 1, 1.5, 6.5, 9.5, 10]) {
     assert.equal(
-      at(workoutSchema.parse({ ...workout, sets: [{ ...workout.sets[0], rpe }] }).sets, 0).rpe,
+      at(workoutSchema.parse({ ...workout, sets: [{ ...at(workout.sets, 0), rpe }] }).sets, 0).rpe,
       rpe,
     );
   }
   const planned = workoutSchema.parse({
     ...workout,
-    sets: [{ ...workout.sets[0], completed: false }],
+    sets: [{ ...at(workout.sets, 0), completed: false }],
   });
   assert.equal(at(planned.sets, 0).completed, false);
 });
@@ -37,13 +37,14 @@ test('older clients save completed sets and a missing RPE stays empty instead of
 test('RPE outside 1-10 or off the 0.5 step and non-boolean completion are rejected', () => {
   for (const rpe of invalidRpe)
     assert.equal(
-      workoutSchema.safeParse({ ...workout, sets: [{ ...workout.sets[0], rpe }] }).success,
+      workoutSchema.safeParse({ ...workout, sets: [{ ...at(workout.sets, 0), rpe }] }).success,
       false,
       `rpe ${String(rpe)}`,
     );
   for (const completed of ['true', 1, null])
     assert.equal(
-      workoutSchema.safeParse({ ...workout, sets: [{ ...workout.sets[0], completed }] }).success,
+      workoutSchema.safeParse({ ...workout, sets: [{ ...at(workout.sets, 0), completed }] })
+        .success,
       false,
       `completed ${String(completed)}`,
     );
@@ -80,11 +81,11 @@ test('invalid RPE is rejected by the API before any write', async () => {
       for (const [method, path] of [
         ['POST', '/workouts'],
         ['PUT', '/workouts/1'],
-      ]) {
+      ] satisfies [string, string][]) {
         const response: Response = await fetch(`http://127.0.0.1:${address.port}/api${path}`, {
           method,
           headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({ ...workout, version: 1, sets: [{ ...workout.sets[0], rpe }] }),
+          body: JSON.stringify({ ...workout, version: 1, sets: [{ ...at(workout.sets, 0), rpe }] }),
         });
         assert.equal(response.status, 400, `${method} rpe ${String(rpe)}`);
         assert.equal(typeof (await response.json()).error, 'string');
@@ -156,7 +157,7 @@ test(
           'Content-Type': 'application/json',
           ...(key ? { 'Idempotency-Key': key } : {}),
         },
-        body: body === undefined ? undefined : JSON.stringify(body),
+        ...(body === undefined ? {} : { body: JSON.stringify(body) }),
       });
       return { status: response.status, data: await response.json() };
     };

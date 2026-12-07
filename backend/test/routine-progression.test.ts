@@ -21,12 +21,12 @@ import { autoRoutineInput, routineInput } from './routine-fixture.js';
 type Records = {
   date: string;
   exercise: string;
-  sets: { weight: number; reps: number; completed?: boolean | null }[];
+  sets: { weight: number; reps: number; completed?: boolean | null | undefined }[];
 }[];
 type Api = {
   progressionStep(
     level: { weight: number; reps: number },
-    ex: { rep_min?: number; rep_max?: number; weight_step?: number },
+    ex: { rep_min?: number; rep_max?: number; weight_step?: number | undefined },
   ): { level: { weight: number; reps: number }; kind: string };
   deloadWeight(weight: number): number;
   arrangeTargets(
@@ -451,7 +451,7 @@ test('the routine form preview uses the same per-session progression as the serv
     );
   }
   const firstEx = nth(
-    (JSON.parse(JSON.stringify(preview(autoRoutineInput()))) as ReturnType<typeof preview>)[0],
+    nth(JSON.parse(JSON.stringify(preview(autoRoutineInput()))) as ReturnType<typeof preview>, 0),
     0,
   );
   assert.deepEqual(

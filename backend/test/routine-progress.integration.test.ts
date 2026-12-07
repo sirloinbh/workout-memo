@@ -6,6 +6,7 @@ import { Pool, type PoolClient } from 'pg';
 
 import { createApp } from '../src/app.js';
 import { type RoutinePlan, routineSchedule } from '../src/domain.js';
+import { at } from './at.js';
 import { listenApp } from './listen.js';
 import { routineInput } from './routine-fixture.js';
 
@@ -43,7 +44,7 @@ test(
       const response = await fetch(`http://127.0.0.1:${address.port}/api${path}`, {
         method,
         headers: { 'Content-Type': 'application/json' },
-        body: body === undefined ? undefined : JSON.stringify(body),
+        ...(body === undefined ? {} : { body: JSON.stringify(body) }),
       });
       return { status: response.status, data: await response.json() };
     };
@@ -65,11 +66,11 @@ test(
       const id = created.data.id as number;
       routineIds.push(id);
       const slots = routineSchedule(input as RoutinePlan).map((s) => s.date);
-      today = slots[1];
+      today = at(slots, 1);
 
       // An earlier actual record is offered only as a reference value.
       const record = await call('/workouts', 'POST', {
-        date: slots[0],
+        date: at(slots, 0),
         title: prefix,
         sets: [
           { exercise: `${prefix}-Exercise0`, weight: 95.5, reps: 8 },
@@ -81,7 +82,7 @@ test(
       // #31: a newer journal holding only a planned (not completed) set is not the
       // previous record, and planned sets never appear as performance.
       const planned = await call('/workouts', 'POST', {
-        date: slots[0],
+        date: at(slots, 0),
         title: prefix,
         sets: [{ exercise: `${prefix}-Exercise0`, weight: 130, reps: 3, completed: false }],
       });
@@ -107,7 +108,7 @@ test(
           base: { sets: 3, weight: 100.25, reps: 10 },
         });
         assert.deepEqual(progress.data.previous[`${prefix}-Exercise0`.toLowerCase()], {
-          date: slots[0],
+          date: at(slots, 0),
           sets: [
             { weight: 95.5, reps: 8 },
             { weight: 97.5, reps: 7 },
@@ -164,24 +165,24 @@ test(
       });
 
       await t.test('cancel works only on the same day and restores the schedule', async () => {
-        today = slots[2];
-        const late = await call(`/routines/${id}/rests/${slots[1]}`, 'DELETE');
+        today = at(slots, 2);
+        const late = await call(`/routines/${id}/rests/${at(slots, 1)}`, 'DELETE');
         assert.equal(late.status, 409);
-        assert.deepEqual(await rests(id), [slots[1]]);
-        today = slots[1];
-        const cancelled = await call(`/routines/${id}/rests/${slots[1]}`, 'DELETE');
+        assert.deepEqual(await rests(id), [at(slots, 1)]);
+        today = at(slots, 1);
+        const cancelled = await call(`/routines/${id}/rests/${at(slots, 1)}`, 'DELETE');
         assert.equal(cancelled.status, 200);
         assert.equal(cancelled.data.applied, true);
         assert.deepEqual(await rests(id), []);
         assert.equal(cancelled.data.excluded.length, 0);
         assert.equal(cancelled.data.today_plan.target.order, 2);
-        const again = await call(`/routines/${id}/rests/${slots[1]}`, 'DELETE');
+        const again = await call(`/routines/${id}/rests/${at(slots, 1)}`, 'DELETE');
         assert.equal(again.status, 200);
         assert.equal(again.data.applied, false, 'a repeated cancel is a no-op');
       });
 
       await t.test('rests on different days accumulate', async () => {
-        for (const day of [slots[1], slots[2]]) {
+        for (const day of [at(slots, 1), at(slots, 2)]) {
           today = day;
           assert.equal((await call(`/routines/${id}/rests`, 'POST', { date: day })).status, 201);
         }

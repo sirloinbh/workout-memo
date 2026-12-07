@@ -69,7 +69,7 @@ async function withApi(
           'Content-Type': 'application/json',
           ...(cookie ? { cookie: 'sirloinbh.session_token=good' } : {}),
         },
-        body: body === undefined ? undefined : JSON.stringify(body),
+        ...(body === undefined ? {} : { body: JSON.stringify(body) }),
       });
       return { status: response.status, body: (await response.json()) as Record<string, unknown> };
     });

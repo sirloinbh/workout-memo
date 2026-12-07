@@ -44,7 +44,7 @@ test(
       const response = await fetch(base + path, {
         method,
         headers: { 'Content-Type': 'application/json' },
-        body: body === undefined ? undefined : JSON.stringify(body),
+        ...(body === undefined ? {} : { body: JSON.stringify(body) }),
       });
       assert.equal(response.status, status, `${method} ${path}`);
       return response.json();

@@ -8,7 +8,7 @@ import { bodyMeasurementSchema } from '../src/domain.js';
 import { at } from './at.js';
 import { listenApp } from './listen.js';
 
-type Query = { text: string; values?: unknown[] };
+type Query = { text: string; values?: unknown[] | undefined };
 async function withServer(
   respond: (query: Query) => { rows: unknown[]; rowCount?: number } | Promise<never>,
   run: (
@@ -31,8 +31,9 @@ async function withServer(
         method,
         headers: { 'Content-Type': 'application/json' },
         // A string is sent verbatim so tests can submit JSON that JSON.stringify cannot produce.
-        body:
-          body === undefined ? undefined : typeof body === 'string' ? body : JSON.stringify(body),
+        ...(body === undefined
+          ? {}
+          : { body: typeof body === 'string' ? body : JSON.stringify(body) }),
       }),
     );
   } finally {
@@ -98,7 +99,7 @@ test('body measurement API rejects invalid values with 400 before touching stora
         for (const [path, method] of [
           ['/body-measurements', 'POST'],
           ['/body-measurements/1', 'PUT'],
-        ]) {
+        ] satisfies [string, string][]) {
           const response = await call(path, method, body);
           assert.equal(response.status, 400, `${method} ${name}`);
           assert.equal(typeof (await response.json()).error, 'string');

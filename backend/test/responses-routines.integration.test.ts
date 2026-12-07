@@ -5,7 +5,7 @@ import { Pool } from 'pg';
 
 import { createApp } from '../src/app.js';
 import { operations } from '../src/openapi.js';
-import { at } from './at.js';
+import { at, defined } from './at.js';
 import { listenApp } from './listen.js';
 import { type Call } from './response-call.js';
 import { autoRoutineInput, routineInput } from './routine-fixture.js';
@@ -23,7 +23,7 @@ async function serve(pool: Pool, today: string) {
     const response = await fetch(`http://127.0.0.1:${address.port}/api${path}`, {
       method,
       headers: { 'Content-Type': 'application/json' },
-      body: body === undefined ? undefined : JSON.stringify(body),
+      ...(body === undefined ? {} : { body: JSON.stringify(body) }),
     });
     const text = await response.text();
     return { status: response.status, data: text ? JSON.parse(text) : null };
@@ -83,7 +83,8 @@ test(
       });
       assert.equal(replay.status, 200);
       // The 200 replay is the second documented success status; it has the same body shape as the 201.
-      const restSchema = operations['POST /api/routines/:id/rests'].response![1];
+      const restSchema = defined(operations['POST /api/routines/:id/rests'], 'rests operation')
+        .response![1];
       assert.equal(restSchema.safeParse(replay.data).success, true);
       await checked(manual.call, 'GET /api/routine-progress', '/routine-progress');
       const wrongDay = await checked(

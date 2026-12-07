@@ -43,7 +43,7 @@ async function withApi(pool: Pool, run: (call: ApiCall) => Promise<void>) {
       const response = await fetch(base + path, {
         method,
         headers: { 'Content-Type': 'application/json' },
-        body: body === undefined ? undefined : JSON.stringify(body),
+        ...(body === undefined ? {} : { body: JSON.stringify(body) }),
       });
       return { status: response.status, data: await response.json() };
     });

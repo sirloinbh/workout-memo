@@ -31,7 +31,7 @@ test(
       const response = await fetch(base + path, {
         method,
         headers: { 'Content-Type': 'application/json' },
-        body: value ? JSON.stringify(value) : undefined,
+        ...(value ? { body: JSON.stringify(value) } : {}),
       });
       assert.equal(response.status, method === 'POST' ? 201 : 200);
       return response.json();
@@ -46,7 +46,7 @@ test(
         ['2040-12-01', '2040-12-31'],
         ['2040-02-03', '2040-03-01'],
         ['2040-10-15', '2041-01-06'],
-      ]) {
+      ] satisfies [string, string][]) {
         const caseIds: number[] = [];
         for (const date of [adjacent(from, -1), from, to, adjacent(to, 1)]) {
           const created = await request('', 'POST', body(date));
@@ -115,7 +115,7 @@ test(
       const r = await fetch(base + path, {
         method,
         headers: { 'Content-Type': 'application/json' },
-        body: body ? JSON.stringify(body) : undefined,
+        ...(body ? { body: JSON.stringify(body) } : {}),
       });
       return { status: r.status, data: await r.json() };
     };

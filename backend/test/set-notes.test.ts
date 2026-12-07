@@ -16,13 +16,18 @@ test('set notes are optional for older clients and bounded like journal notes', 
   assert.equal(at(workoutSchema.parse(workout).sets, 0).notes, '');
   for (const notes of [null, 123, 'x'.repeat(4001)]) {
     assert.equal(
-      workoutSchema.safeParse({ ...workout, sets: [{ ...workout.sets[0], notes }] }).success,
+      workoutSchema.safeParse({ ...workout, sets: [{ ...at(workout.sets, 0), notes }] }).success,
       false,
     );
   }
   assert.equal(
-    workoutSchema.parse({ ...workout, sets: [{ ...workout.sets[0], notes: 'x'.repeat(4000) }] })
-      .sets[0].notes.length,
+    at(
+      workoutSchema.parse({
+        ...workout,
+        sets: [{ ...at(workout.sets, 0), notes: 'x'.repeat(4000) }],
+      }).sets,
+      0,
+    ).notes.length,
     4000,
   );
 });

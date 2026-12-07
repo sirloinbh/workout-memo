@@ -207,3 +207,23 @@ test('a trend with no buckets says there are no records instead of drawing a cha
   expect(screen.queryByRole('figure')).toBeNull();
   expect(document.body.innerHTML).not.toMatch(/Infinity|NaN/);
 });
+
+// #643: the pace trend can be narrowed with the shared brush; the line chart zooms to the range.
+test('running pace trend narrows to the picked points, and Clear brings all back', async () => {
+  const user = userEvent.setup();
+  renderStats();
+  const pace = () =>
+    [...screen.getByRole('figure', { name: /^Running pace/ }).querySelectorAll('tbody tr')].map(
+      (tr) => tr.querySelector('th')!.textContent,
+    );
+  expect(pace()).toEqual(['11/3', '11/9']);
+  const brush = screen.getByRole('figure', { name: /^Pick a period: Running pace/ });
+  // The overview reads its values back as paces, not as the offset it plots.
+  const first = within(brush).getByRole('button', { name: '11/3: 6:05/km' });
+  expect(within(brush).getByRole('button', { name: '11/9: 5:00/km' })).toBeInTheDocument();
+  await user.click(first);
+  expect(pace()).toEqual(['11/3']);
+  expect(within(brush).getByRole('status')).toHaveTextContent('11/3 to 11/3: 1 point');
+  await user.click(within(brush).getByRole('button', { name: 'Clear' }));
+  expect(pace()).toEqual(['11/3', '11/9']);
+});

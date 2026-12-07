@@ -2,7 +2,6 @@ import { keepPreviousData, useMutation, useQuery, useQueryClient } from '@tansta
 import { Scale } from 'lucide-react';
 import React, { useEffect, useState } from 'react';
 
-import { LineChart } from './components/chart/chart';
 import { fieldLabel, formHint as hint, touchText } from './components/form-styles';
 import { List, ListItem } from './components/list';
 import { AlertBanner } from './components/ui/alert-banner';
@@ -22,6 +21,7 @@ import { requestJson } from './lib/api';
 import { serviceToday } from './lib/format';
 import { AddIcon } from './lib/icons';
 import { cn } from './lib/utils';
+import { RangeLineChart } from './range-line-chart';
 
 export type BodyRecord = {
   id: number;
@@ -392,7 +392,7 @@ function Trend({ metric, rows }: { metric: (typeof metrics)[number]; rows: BodyR
           ? `${fmt(values[0] ?? 0)} ${metric.unit}`
           : `${change > 0 ? '+' : ''}${fmt(change)} ${metric.unit} vs first record`}
       </p>
-      <LineChart
+      <RangeLineChart
         title={`${metric.label} (${metric.unit})`}
         valueLabel={metric.unit}
         data={data}

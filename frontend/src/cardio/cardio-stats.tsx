@@ -2,7 +2,7 @@ import { ChartLine } from 'lucide-react';
 import { useState } from 'react';
 
 import type { CardioKind } from '../../../shared/contract';
-import { BarChart, LineChart } from '../components/chart/chart';
+import { BarChart } from '../components/chart/chart';
 import {
   Table,
   TableBody,
@@ -18,6 +18,7 @@ import { SegmentedControl, type SegmentOption } from '../components/ui/segmented
 import { SkeletonCard } from '../components/ui/skeleton';
 import { rangeDays } from '../date-range';
 import { plural } from '../lib/format';
+import { RangeLineChart } from '../range-line-chart';
 import type { CardioSession } from './api';
 import { CardioRecords } from './cardio-records';
 import { cardioKindLabels, formatDistance, formatDuration, formatPace } from './format';
@@ -311,13 +312,14 @@ function PaceTrend({ sessions }: { sessions: readonly CardioSession[] }) {
   const half = 30;
   const min = -(Math.ceil(high / half) * half) - (low === high ? half : 0);
   const max = -(Math.floor(low / half) * half);
+  const top = high;
   return (
     <div data-slot="cardio-pace" className="flex flex-col gap-2">
       <div className="flex justify-between gap-2 text-meta text-muted-foreground">
         {heading}
         <span>Fastest {formatPace(low)}</span>
       </div>
-      <LineChart
+      <RangeLineChart
         title="Running pace (faster is higher)"
         valueLabel="Pace"
         // "11/3" for "2026-11-03": full dates would widen the label row past a phone.
@@ -325,6 +327,12 @@ function PaceTrend({ sessions }: { sessions: readonly CardioSession[] }) {
           label: `${Number(p.date.slice(5, 7))}/${Number(p.date.slice(8, 10))}`,
           value: -p.pace,
         }))}
+        // The overview strip cannot draw negative values: it plots `top - pace` (faster is higher) and reads it back.
+        overview={points.map((p) => ({
+          label: `${Number(p.date.slice(5, 7))}/${Number(p.date.slice(8, 10))}`,
+          value: top - p.pace,
+        }))}
+        overviewFormat={(v) => formatPace(top - v) ?? ''}
         min={min}
         max={max}
         format={(v) => formatPace(Math.abs(v)) ?? ''}

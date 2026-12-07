@@ -388,7 +388,10 @@ test('the record form, its messages and the list are named for assistive technol
   await ui.user.type(screen.getByRole('spinbutton', { name: 'Weight kg' }), '70.5');
   await ui.change('Measurement date', '2024-03-09');
   await ui.submit();
-  expect(await findLive('status')).toHaveTextContent('Body record saved');
+  // The trend strips (#643) keep their own status lines, so look for the saved message among the regions.
+  await waitFor(() =>
+    expect(screen.getAllByRole('status').map((r) => r.textContent)).toContain('Body record saved'),
+  );
   expect(screen.queryByRole('heading', { name: 'New body record' })).toBeNull();
   // Cancel closes the form without saving.
   await ui.click('Add body record');
@@ -424,4 +427,19 @@ test('hovering a record in a trend chart shows its date and value', async () => 
   expect(ui.chart('Weight').figure.querySelector('[data-slot=chart-tooltip]')).toHaveTextContent(
     '70.5',
   );
+});
+
+// #643: picking points on the overview strip narrows the trend to those records.
+test('a body trend narrows to the picked records and Clear brings all back', async () => {
+  const ui = await openWeek();
+  await waitFor(() => expect(ui.chart('Weight').points).toBe(3));
+  const brush = [...document.querySelectorAll<HTMLElement>('[data-slot=brush-chart]')].find((f) =>
+    f.querySelector('figcaption')?.textContent?.startsWith('Pick a period: Weight ('),
+  )!;
+  expect(brush).toBeDefined();
+  await ui.user.click(within(brush).getAllByRole('button', { pressed: false })[0]!);
+  await waitFor(() => expect(ui.chart('Weight').points).toBe(1));
+  expect(ui.chart('Weight').label).toMatch(/3\/4 70\.5/);
+  await ui.user.click(within(brush).getByRole('button', { name: 'Clear' }));
+  await waitFor(() => expect(ui.chart('Weight').points).toBe(3));
 });

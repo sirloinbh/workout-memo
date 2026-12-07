@@ -50,14 +50,14 @@ test('every operation has a summary, and the CSV and idempotency key details sta
       }
     >
   >;
-  const del = paths['/api/routines/{id}/rests/{date}']!.delete!;
+  const del = paths['/api/routines/{id}/rests/{date}']!['delete']!;
   assert.deepEqual(
     del.parameters!.map((p) => p.name),
     ['id', 'date'],
   );
   assert.equal(del.parameters![1]!.schema.pattern, String.raw`^\d{4}-\d{2}-\d{2}$`);
-  assert.ok(paths['/api/export/workouts.csv']!.get!.responses['200']!.content!['text/csv']);
-  const post = paths['/api/workouts']!.post!;
+  assert.ok(paths['/api/export/workouts.csv']!['get']!.responses['200']!.content!['text/csv']);
+  const post = paths['/api/workouts']!['post']!;
   assert.ok(post.parameters!.some((p) => p.in === 'header' && p.name === 'Idempotency-Key'));
 });
 
@@ -77,8 +77,8 @@ test('request schemas keep the server constraints for sets and goals', () => {
   assert.equal(sets.minItems, 1);
   assert.equal(sets.maxItems, 200);
   assert.deepEqual(sets.items.required, ['exercise', 'weight', 'reps']);
-  assert.equal((sets.items.properties.weight as { maximum: number }).maximum, 99999);
-  assert.equal((sets.items.properties.reps as { type: string }).type, 'integer');
+  assert.equal((sets.items.properties['weight'] as { maximum: number }).maximum, 99999);
+  assert.equal((sets.items.properties['reps'] as { type: string }).type, 'integer');
   const goal = schemaOf(goalSchema) as { required: string[] };
   assert.deepEqual(goal.required, [
     'exercise',
@@ -95,8 +95,9 @@ test('a type JSON Schema cannot express fails instead of being skipped', () => {
 
 test('nullable enums accept null in the document (#364)', () => {
   const schemas = (document.components as { schemas: Record<string, unknown> }).schemas;
-  const feedback = (schemas.Workout as { properties: { feedback: { anyOf: { type: string }[] } } })
-    .properties.feedback;
+  const feedback = (
+    schemas['Workout'] as { properties: { feedback: { anyOf: { type: string }[] } } }
+  ).properties.feedback;
   assert.ok(feedback.anyOf.some((branch) => branch.type === 'null'));
 });
 

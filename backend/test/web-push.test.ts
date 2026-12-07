@@ -6,6 +6,7 @@ import type { Pool } from 'pg';
 
 import { createApp } from '../src/app.js';
 import { createPushService, pushConfigFromEnv, type PushPayload } from '../src/web-push.js';
+import { at } from './at.js';
 import { listenApp } from './listen.js';
 
 // #260: the subscription API and the one-off pushes (#485), without PostgreSQL or a push service.
@@ -49,7 +50,7 @@ async function withApi(
   const auth = createAuthMiddleware({
     authUrl: 'http://shared-auth-api:3110',
     fetch: async (_url, init) => {
-      const cookie = (init?.headers as Record<string, string> | undefined)?.cookie ?? '';
+      const cookie = (init?.['headers'] as Record<string, string> | undefined)?.['cookie'] ?? '';
       return {
         ok: true,
         status: 200,
@@ -149,7 +150,7 @@ test('a subscription is saved for the signed-in user and validated', async () =>
     ]) {
       const response = await call('/push/subscriptions', 'POST', bad);
       assert.equal(response.status, 400, JSON.stringify(bad));
-      assert.equal(typeof response.body.error, 'string');
+      assert.equal(typeof response.body['error'], 'string');
     }
     for (const endpoint of [
       'https://updates.push.services.mozilla.com/wpush/v2/abc',
@@ -188,8 +189,11 @@ test('deleting a subscription is limited to its owner', async () => {
     );
   });
   assert.equal(queries.length, 1);
-  assert.deepEqual(queries[0].params, [subscription.endpoint, 'u1']);
-  assert.match(queries[0].sql, /DELETE FROM push_subscriptions WHERE endpoint=\$1 AND user_id=\$2/);
+  assert.deepEqual(at(queries, 0).params, [subscription.endpoint, 'u1']);
+  assert.match(
+    at(queries, 0).sql,
+    /DELETE FROM push_subscriptions WHERE endpoint=\$1 AND user_id=\$2/,
+  );
 });
 
 test('without sign-in (local development) there is one user', async () => {
@@ -207,7 +211,7 @@ test('without sign-in (local development) there is one user', async () => {
   } finally {
     await new Promise<void>((resolve) => server.close(() => resolve()));
   }
-  assert.deepEqual(queries[0].params, [subscription.endpoint, 'local']);
+  assert.deepEqual(at(queries, 0).params, [subscription.endpoint, 'local']);
 });
 
 const row = { endpoint: subscription.endpoint, p256dh: 'p256dh-key', auth: 'auth-secret' };
@@ -232,8 +236,8 @@ test('a one-off push goes to every subscription of the user', async () => {
     sent.map((s) => s.endpoint),
     [subscription.endpoint, 'https://push.example/send/two'],
   );
-  assert.deepEqual(sent[0].payload, payload);
-  assert.deepEqual(queries[0].params, ['u1']);
+  assert.deepEqual(at(sent, 0).payload, payload);
+  assert.deepEqual(at(queries, 0).params, ['u1']);
 });
 
 test('a service without keys sends nothing', async () => {

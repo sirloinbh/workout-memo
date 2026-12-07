@@ -6,6 +6,7 @@ import { Pool } from 'pg';
 
 import { createApp } from '../src/app.js';
 import { type RoutinePlan, routineSchedule } from '../src/domain.js';
+import { at } from './at.js';
 import { listenApp } from './listen.js';
 import { autoRoutineInput } from './routine-fixture.js';
 
@@ -13,21 +14,21 @@ import { autoRoutineInput } from './routine-fixture.js';
 // this routine active while other files share the dedicated test database.
 test(
   'auto routine targets advance on met records, hold on missed ones and never modify journals',
-  { skip: !process.env.TEST_DATABASE_URL },
+  { skip: !process.env['TEST_DATABASE_URL'] },
   async () => {
-    const pool = new Pool({ connectionString: process.env.TEST_DATABASE_URL });
+    const pool = new Pool({ connectionString: process.env['TEST_DATABASE_URL'] });
     const prefix = `Progression28-${randomUUID()}`;
     let routineId: number | undefined;
     const input = autoRoutineInput();
     input.name = prefix;
     input.start_date = '2096-03-05';
-    const [bench, pullUp, curl] = input.splits[0].exercises.map((e) => {
+    const [bench, pullUp, curl] = at(input.splits, 0).exercises.map((e) => {
       e.exercise = `${prefix}-${e.exercise}`;
       return e.exercise;
     });
     const slots = routineSchedule(input as unknown as RoutinePlan);
-    const third = slots[2].date; // week 1, session 3
-    let today = slots[0].date;
+    const third = at(slots, 2).date; // week 1, session 3
+    let today = at(slots, 0).date;
     const server = await listenApp(createApp(pool, { today: () => today }));
     const address = server.address();
     assert.ok(address && typeof address !== 'string');
@@ -66,7 +67,7 @@ test(
 
       const set = (exercise: string, weight: number, reps: number) => ({ exercise, weight, reps });
       const workout = await call('/workouts', 'POST', {
-        date: slots[0].date,
+        date: at(slots, 0).date,
         title: prefix,
         sets: [
           set(bench, 100, 10),
@@ -147,7 +148,7 @@ test(
       // #83: the same achieved session marked 'hard' holds session 2 at 100x10, so the
       // moved session 3 is projected one step lower (100x11 instead of 100x12).
       const hard = await call(`/workouts/${workout.data.id}`, 'PUT', {
-        date: slots[0].date,
+        date: at(slots, 0).date,
         title: prefix,
         version: 1,
         feedback: 'hard',

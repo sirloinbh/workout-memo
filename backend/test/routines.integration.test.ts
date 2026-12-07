@@ -5,6 +5,7 @@ import { test } from 'node:test';
 import { Pool } from 'pg';
 
 import { createApp } from '../src/app.js';
+import { at } from './at.js';
 import { listenApp } from './listen.js';
 import { type RoutineInput, routineInput, type SavedRoutine } from './routine-fixture.js';
 
@@ -44,7 +45,7 @@ function assertPlan(saved: SavedRoutine, expected: RoutineInput) {
   assert.deepEqual(saved.rest_days, expected.rest_days);
   assert.deepEqual(saved.splits, expected.splits, 'Keep repeats, order, sets and total kg');
   assert.deepEqual(saved.weeks, expected.weeks, 'Keep every manual amount including week 5');
-  assert.equal(saved.weeks[0].week, 1);
+  assert.equal(at(saved.weeks, 0).week, 1);
   assert.equal(saved.weeks.at(-1)?.week, 12);
   assert.deepEqual(
     saved.weeks.filter((week) => week.kind === 'deload').map((week) => week.week),
@@ -77,9 +78,9 @@ function assertPlan(saved: SavedRoutine, expected: RoutineInput) {
 
 test(
   'routine API durably round trips all splits, duplicates, manual goals and the 12-week schedule without creating journals or goals',
-  { skip: !process.env.TEST_DATABASE_URL },
+  { skip: !process.env['TEST_DATABASE_URL'] },
   async (t) => {
-    let pool = new Pool({ connectionString: process.env.TEST_DATABASE_URL });
+    let pool = new Pool({ connectionString: process.env['TEST_DATABASE_URL'] });
     const ids: number[] = [];
     const inputs: RoutineInput[] = [];
     const prefix = `Routine27-${randomUUID()}`;
@@ -93,10 +94,10 @@ test(
               split.exercises.forEach((exercise, index) => {
                 exercise.exercise = `${prefix}-${index}`;
               });
-            input.weeks[7].deload_metric = 'sets';
-            input.weeks[7].amount = 1;
-            input.weeks[11].deload_metric = 'reps';
-            input.weeks[11].amount = 3;
+            at(input.weeks, 7).deload_metric = 'sets';
+            at(input.weeks, 7).amount = 1;
+            at(input.weeks, 11).deload_metric = 'reps';
+            at(input.weeks, 11).amount = 3;
             const created = await call('/routines', 'POST', input);
             assert.equal(created.status, 201);
             const id = (created.data as { id: number }).id;
@@ -114,12 +115,12 @@ test(
       });
       // A fresh server and pool distinguish durable persistence from process memory.
       await pool.end();
-      pool = new Pool({ connectionString: process.env.TEST_DATABASE_URL });
+      pool = new Pool({ connectionString: process.env['TEST_DATABASE_URL'] });
       await withApi(pool, async (call) => {
         for (const [index, id] of ids.entries()) {
           const result = await call(`/routines/${id}`);
           assert.equal(result.status, 200);
-          assertPlan(result.data as SavedRoutine, inputs[index]);
+          assertPlan(result.data as SavedRoutine, at(inputs, index));
         }
       });
       assert.equal(
@@ -145,15 +146,15 @@ test(
 
 test(
   'a routine names an existing machine and an unknown machine is rejected without saving (#82)',
-  { skip: !process.env.TEST_DATABASE_URL },
+  { skip: !process.env['TEST_DATABASE_URL'] },
   async () => {
-    const pool = new Pool({ connectionString: process.env.TEST_DATABASE_URL });
+    const pool = new Pool({ connectionString: process.env['TEST_DATABASE_URL'] });
     const name = `Routine82-${randomUUID()}`;
     const routineIds: number[] = [];
     let machineId: number | undefined;
     try {
       await withApi(pool, async (call) => {
-        const brand = ((await call('/brands')).data as { id: number }[])[0];
+        const brand = at((await call('/brands')).data as { id: number }[], 0);
         const machine = await call('/machines', 'POST', {
           brand_id: brand.id,
           name,
@@ -167,17 +168,17 @@ test(
         const withMachine = structuredClone(input) as RoutineInput & {
           splits: { exercises: { machine_id?: number }[] }[];
         };
-        withMachine.splits[0].exercises[0].machine_id = machineId;
+        at(at(withMachine.splits, 0).exercises, 0).machine_id = machineId;
         const created = await call('/routines', 'POST', withMachine);
         assert.equal(created.status, 201);
         routineIds.push((created.data as { id: number }).id);
         const detail = (await call(`/routines/${routineIds[0]}`)).data as typeof withMachine;
-        assert.equal(detail.splits[0].exercises[0].machine_id, machineId);
-        assert.equal('machine_id' in detail.splits[0].exercises[1], false);
+        assert.equal(at(at(detail.splits, 0).exercises, 0).machine_id, machineId);
+        assert.equal('machine_id' in at(at(detail.splits, 0).exercises, 1), false);
 
         const missing = (await pool.query('SELECT coalesce(max(id), 0) + 1000 id FROM machines'))
           .rows[0].id as number;
-        withMachine.splits[0].exercises[0].machine_id = missing;
+        at(at(withMachine.splits, 0).exercises, 0).machine_id = missing;
         const rejected = await call('/routines', 'POST', withMachine);
         assert.equal(rejected.status, 400);
         assert.match((rejected.data as { error: string }).error, /could not be found/);

@@ -5,6 +5,7 @@ import type { Pool } from 'pg';
 
 import { createApp } from '../src/app.js';
 import { workoutSchema } from '../src/domain.js';
+import { at } from './at.js';
 import { listenApp } from './listen.js';
 
 const set = { exercise: 'Leg Press', machine_id: null, weight: 120.25, reps: 10 };
@@ -29,8 +30,8 @@ test('workout validation accepts zero and fractional total load with optional ma
   for (const weight of [0, 0.25, 120.25]) {
     const parsed = workoutSchema.parse({ ...workout, sets: [{ ...set, weight }] });
     assert.equal(parsed.date, '2024-02-29');
-    assert.equal(parsed.sets[0].weight, weight);
-    assert.equal(parsed.sets[0].machine_id, null);
+    assert.equal(at(parsed.sets, 0).weight, weight);
+    assert.equal(at(parsed.sets, 0).machine_id, null);
   }
 });
 
@@ -86,5 +87,5 @@ test('API rejects invalid workouts on create and update before accessing storage
 // #529: supersets are gone. A client that still sends the old field is not refused, but the value is dropped.
 test('workout validation drops a superset sent by an older client', () => {
   const parsed = workoutSchema.parse({ ...workout, sets: [{ ...set, superset: 1 }] });
-  assert.ok(!('superset' in parsed.sets[0]));
+  assert.ok(!('superset' in at(parsed.sets, 0)));
 });

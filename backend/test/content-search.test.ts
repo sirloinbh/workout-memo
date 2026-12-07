@@ -46,7 +46,7 @@ for (const { name, query, error } of refused) {
   test(`the search refuses ${name}`, async () => {
     const { status, data } = await get(untouchedPool(), `/api/search?${query}`);
     assert.equal(status, 400);
-    assert.equal(data.error, error);
+    assert.equal(data['error'], error);
   });
 }
 
@@ -75,7 +75,7 @@ test('the search asks for the word patterns and answers { results } of content r
   assert.equal(status, 200);
   assert.deepEqual(asked[0]?.params, [['%Chest%', '%day%']]);
   assert.match(asked[0]?.text ?? '', /LIMIT 20/);
-  assert.deepEqual(data.results, [
+  assert.deepEqual(data['results'], [
     {
       title: 'Chest day',
       href: '/?from=2026-11-10&to=2026-11-10',

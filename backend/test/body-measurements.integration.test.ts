@@ -4,6 +4,7 @@ import { test } from 'node:test';
 import { Pool } from 'pg';
 
 import { createApp } from '../src/app.js';
+import { at } from './at.js';
 import { listenApp } from './listen.js';
 
 type Row = {
@@ -20,9 +21,9 @@ const last = '2072-03-31';
 
 test(
   'PostgreSQL body measurements: partial input, one record per date, edit/delete and inclusive ranges',
-  { skip: !process.env.TEST_DATABASE_URL },
+  { skip: !process.env['TEST_DATABASE_URL'] },
   async () => {
-    let pool = new Pool({ connectionString: process.env.TEST_DATABASE_URL });
+    let pool = new Pool({ connectionString: process.env['TEST_DATABASE_URL'] });
     const cleanup = () =>
       pool.query('DELETE FROM body_measurements WHERE date BETWEEN $1 AND $2', [first, last]);
     await cleanup();
@@ -68,8 +69,8 @@ test(
       assert.match(duplicate.data.error, /already.*record|record.*already/i);
       let list = (await call(`?from=2072-02-29&to=2072-02-29`)).data as Row[];
       assert.equal(list.length, 1);
-      assert.equal(list[0].body_fat_percent, null);
-      assert.equal(list[0].body_weight_kg, 72.35);
+      assert.equal(at(list, 0).body_fat_percent, null);
+      assert.equal(at(list, 0).body_weight_kg, 72.35);
 
       // Invalid values never reach a stored row.
       for (const body of [
@@ -163,7 +164,7 @@ test(
       // A fresh server and pool prove the stored precision and NULLs are durable.
       await stop();
       await pool.end();
-      pool = new Pool({ connectionString: process.env.TEST_DATABASE_URL });
+      pool = new Pool({ connectionString: process.env['TEST_DATABASE_URL'] });
       server = await listenApp(createApp(pool));
       base = await start();
       list = (await call(`?from=${first}&to=${last}`)).data as Row[];

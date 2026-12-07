@@ -5,6 +5,7 @@ import type { Pool } from 'pg';
 
 import { createApp } from '../src/app.js';
 import { bodyMeasurementSchema } from '../src/domain.js';
+import { at } from './at.js';
 import { listenApp } from './listen.js';
 
 type Query = { text: string; values?: unknown[] };
@@ -179,6 +180,6 @@ test('body measurement range query passes inclusive YYYY-MM-DD bounds to storage
     },
   );
   assert.equal(queries.length, 1);
-  assert.deepEqual(queries[0].values, ['2024-02-29', '2024-02-29']);
-  assert.match(queries[0].text, /BETWEEN \$1 AND \$2/);
+  assert.deepEqual(at(queries, 0).values, ['2024-02-29', '2024-02-29']);
+  assert.match(at(queries, 0).text, /BETWEEN \$1 AND \$2/);
 });

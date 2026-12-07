@@ -6,11 +6,12 @@ import { test } from 'node:test';
 import { Pool } from 'pg';
 
 import { createApp } from '../src/app.js';
+import { at } from './at.js';
 import { listenApp } from './listen.js';
 
 // #116: cardio goals against PostgreSQL. Each run uses its own schema in the test DB (like
 // cardio.integration.test.ts) so the rows never meet other test files.
-const url = process.env.TEST_DATABASE_URL;
+const url = process.env['TEST_DATABASE_URL'];
 const migrations = new URL('../../database/migrations/', import.meta.url);
 // A fixed "today" so the not-after-today rule is deterministic.
 const today = '2026-11-08';
@@ -112,13 +113,13 @@ test(
       const goals = list.data as unknown as Row[];
       // Deadline first, like the strength goals.
       assert.deepEqual(
-        goals.map((g) => g.goal_type),
+        goals.map((g) => g['goal_type']),
         ['distance', 'record_time'],
       );
       // Exactly 10 km in the week holding today (Sunday 11-08); the session without a
       // distance does not count; the next week has nothing yet.
-      assert.equal(goals[0].achieved, true);
-      assert.deepEqual(goals[0].progress, {
+      assert.equal(at(goals, 0)['achieved'], true);
+      assert.deepEqual(at(goals, 0)['progress'], {
         kind: 'period',
         current: { start: '2026-11-02', end: '2026-11-08', value: 10, achieved: true },
         periods: [
@@ -127,8 +128,8 @@ test(
         ],
         periods_achieved: 1,
       });
-      assert.equal(goals[1].achieved, true);
-      assert.deepEqual(goals[1].progress, { kind: 'record', best: 1800 });
+      assert.equal(at(goals, 1)['achieved'], true);
+      assert.deepEqual(at(goals, 1)['progress'], { kind: 'record', best: 1800 });
 
       // #251: the next goal from the stored targets, starting today (11-08) for the same length.
       const next = await api(`/cardio-goals/${id}/suggestion`);

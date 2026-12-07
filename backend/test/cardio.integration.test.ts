@@ -10,7 +10,7 @@ import { listenApp } from './listen.js';
 
 // #114: cardio sessions against PostgreSQL. Each run uses its own schema in the test DB (like
 // backup.integration.test.ts) so the rows and the unique index never meet other test files.
-const url = process.env.TEST_DATABASE_URL;
+const url = process.env['TEST_DATABASE_URL'];
 const migrations = new URL('../../database/migrations/', import.meta.url);
 // A fixed "today" so the not-after-today rule is deterministic.
 const today = '2026-11-08';
@@ -100,10 +100,10 @@ test(
         duration_sec: 2700,
       });
       assert.equal(ride.status, 201);
-      assert.equal(ride.data.distance_km, null);
-      assert.equal(ride.data.pace_sec_per_km, null);
-      assert.equal(ride.data.speed_kmh, null);
-      assert.equal(ride.data.start_time, null);
+      assert.equal(ride.data['distance_km'], null);
+      assert.equal(ride.data['pace_sec_per_km'], null);
+      assert.equal(ride.data['speed_kmh'], null);
+      assert.equal(ride.data['start_time'], null);
       // 1 m precision survives NUMERIC(8,3).
       const swim = await api('/cardio-sessions', 'POST', {
         date: '2026-11-01',
@@ -111,7 +111,7 @@ test(
         duration_sec: 1500,
         distance_km: 1.025,
       });
-      assert.equal(swim.data.distance_km, 1.025);
+      assert.equal(swim.data['distance_km'], 1.025);
 
       // Rejected: a future date, zero or negative duration.
       for (const body of [
@@ -125,7 +125,7 @@ test(
       }
 
       const list = (path: string) =>
-        api(path).then((r) => (r.data as unknown as Row[]).map((row) => row.kind));
+        api(path).then((r) => (r.data as unknown as Row[]).map((row) => row['kind']));
       assert.deepEqual(await list('/cardio-sessions?from=2026-11-01&to=2026-11-08'), [
         'indoor_cycling',
         'running',
@@ -140,7 +140,7 @@ test(
         [],
       );
 
-      assert.equal((await api(`/cardio-sessions/${id}`)).data.memo, 'Morning run');
+      assert.equal((await api(`/cardio-sessions/${id}`)).data['memo'], 'Morning run');
       assert.deepEqual(await api(`/cardio-sessions/${id}`, 'DELETE'), {
         status: 200,
         data: { ok: true },
@@ -251,7 +251,7 @@ test(
           speed_kmh: null,
         },
       );
-      assert.equal(replaced.data.created_at, first.data.created_at, 'created_at is kept');
+      assert.equal(replaced.data['created_at'], first.data['created_at'], 'created_at is kept');
       const stamps = await pool.query(
         'SELECT updated_at >= created_at AS ok FROM cardio_sessions WHERE id=$1',
         [first.data.id],
@@ -273,7 +273,7 @@ test(
         external_id: 'b',
       });
       assert.equal(clash.status, 409);
-      assert.equal((await api(`/cardio-sessions/${first.data.id}`)).data.kind, 'rowing');
+      assert.equal((await api(`/cardio-sessions/${first.data.id}`)).data['kind'], 'rowing');
 
       assert.deepEqual(await api('/cardio-sessions/999999', 'PUT', run), {
         status: 404,
@@ -302,7 +302,7 @@ test(
       assert.equal(workout.status, 201);
       const linked = await api('/cardio-sessions', 'POST', { ...run, workout_id: workout.data.id });
       assert.equal(linked.status, 201);
-      assert.equal(linked.data.workout_id, workout.data.id);
+      assert.equal(linked.data['workout_id'], workout.data.id);
       assert.deepEqual(await api('/cardio-sessions', 'POST', { ...run, workout_id: 999999 }), {
         status: 400,
         data: { error: 'The strength journal to link does not exist' },
@@ -316,8 +316,8 @@ test(
       assert.equal((await api(`/workouts/${workout.data.id}`, 'DELETE')).status, 200);
       const after = await api(`/cardio-sessions/${linked.data.id}`);
       assert.equal(after.status, 200, 'The cardio session survives');
-      assert.equal(after.data.workout_id, null);
-      assert.equal(after.data.memo, 'Morning run');
+      assert.equal(after.data['workout_id'], null);
+      assert.equal(after.data['memo'], 'Morning run');
     });
   },
 );
@@ -368,15 +368,15 @@ test(
       const low5 = await add('2026-10-03', 'running', 4.9, 1500);
       const low10 = await add('2026-10-03', 'running', 9.8, 3000);
       let r = await records();
-      assert.deepEqual(r.best5k, record(low5, '2026-10-03', 4.9, 1500));
-      assert.deepEqual(r.best10k, record(low10, '2026-10-03', 9.8, 3000));
+      assert.deepEqual(r['best5k'], record(low5, '2026-10-03', 4.9, 1500));
+      assert.deepEqual(r['best10k'], record(low10, '2026-10-03', 9.8, 3000));
       const high5 = await add('2026-10-04', 'running', 5.1, 1450);
       const high10 = await add('2026-10-04', 'running', 10.2, 2900);
       // The same time on a later day does not replace the earlier record.
       await add('2026-10-05', 'running', 5, 1450);
       r = await records();
-      assert.deepEqual(r.best5k, record(high5, '2026-10-04', 5.1, 1450));
-      assert.deepEqual(r.best10k, record(high10, '2026-10-04', 10.2, 2900));
+      assert.deepEqual(r['best5k'], record(high5, '2026-10-04', 5.1, 1450));
+      assert.deepEqual(r['best10k'], record(high10, '2026-10-04', 10.2, 2900));
     });
   },
 );
@@ -401,7 +401,7 @@ test(
       assert.equal(first.status, 201);
       const saved = (first.data as unknown as { sessions: Row[] }).sessions;
       assert.deepEqual(
-        saved.map((s) => [s.external_id, s.date, s.pace_sec_per_km]),
+        saved.map((s) => [s['external_id'], s['date'], s['pace_sec_per_km']]),
         [
           ['2026-11-01T22:10:05Z', '2026-11-02', 360],
           ['2026-11-03T21:30:00Z', '2026-11-04', 360],

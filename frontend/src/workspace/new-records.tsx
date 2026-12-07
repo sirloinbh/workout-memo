@@ -1,4 +1,7 @@
-import { Badge } from '../components/ui/badge';
+import { useState } from 'react';
+
+import { CompletionStamp } from '../components/achievement/completion-stamp';
+import { Confetti } from '../components/success/confetti';
 
 // #477: sets of the log that was just saved that beat the earlier best estimated 1RM of their exercise.
 export type NewRecord = {
@@ -10,17 +13,24 @@ export type NewRecord = {
   previous_best: number;
 };
 
-export function NewRecords({ records }: { records: NewRecord[] }) {
-  if (!records.length) return null;
+/**
+ * #587: each new record carries a still completion stamp, and a short confetti burst plays once per save (not under
+ * reduced motion, where the Confetti shows nothing). The text is the feedback: the section is a live region, so a
+ * screen reader announces the records, and the burst is decorative.
+ */
+function RecordsCard({ records }: { records: NewRecord[] }) {
+  const [playing, setPlaying] = useState(true);
   return (
     <section
       aria-label="New records"
-      className="mb-5 rounded-lg border border-border bg-card p-4 text-body-sm"
+      role="status"
+      className="relative mb-5 rounded-lg border border-border bg-card p-4 text-body-sm"
     >
-      <ul className="grid gap-2">
+      <Confetti active={playing} onDone={() => setPlaying(false)} />
+      <ul className="grid gap-3">
         {records.map((r) => (
-          <li key={r.position} className="flex flex-wrap items-center gap-x-2">
-            <Badge>New record</Badge>
+          <li key={r.position} className="flex flex-wrap items-center gap-x-3 gap-y-1">
+            <CompletionStamp label="New record" />
             <span className="font-medium">{r.exercise}</span>
             <span>
               {r.weight} kg × {r.reps}
@@ -32,5 +42,16 @@ export function NewRecords({ records }: { records: NewRecord[] }) {
         ))}
       </ul>
     </section>
+  );
+}
+
+export function NewRecords({ records }: { records: NewRecord[] }) {
+  if (!records.length) return null;
+  // A new save is a new set of records: remount so the burst plays again.
+  return (
+    <RecordsCard
+      key={records.map((r) => `${r.position}:${r.exercise}:${r.estimated_1rm}`).join('|')}
+      records={records}
+    />
   );
 }

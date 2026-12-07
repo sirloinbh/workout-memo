@@ -17,10 +17,10 @@ export type PushService = ReturnType<typeof createPushService>;
 export function pushConfigFromEnv(
   env: Record<string, string | undefined> = process.env,
 ): PushConfig | null {
-  const publicKey = env.VAPID_PUBLIC_KEY?.trim();
-  const privateKey = env.VAPID_PRIVATE_KEY?.trim();
+  const publicKey = env['VAPID_PUBLIC_KEY']?.trim();
+  const privateKey = env['VAPID_PRIVATE_KEY']?.trim();
   if (!publicKey || !privateKey) return null;
-  const subject = env.VAPID_SUBJECT?.trim() || 'https://workout-memo.daysofme.com';
+  const subject = env['VAPID_SUBJECT']?.trim() || 'https://workout-memo.daysofme.com';
   return { publicKey, privateKey, subject };
 }
 

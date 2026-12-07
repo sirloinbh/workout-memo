@@ -37,11 +37,11 @@ export function createApp(
   pool: Pool,
   options: {
     today?: () => string;
-    auth?: express.RequestHandler;
+    auth?: express.RequestHandler | undefined;
     push?: PushService;
     weeklySummary?: WeeklySummary;
     /** shared-ai's public key (PEM); without it the AI tool routes are off (project-standards#559). */
-    toolsPublicKey?: string;
+    toolsPublicKey?: string | undefined;
   } = {},
 ) {
   const today = options.today ?? (() => seoulToday());

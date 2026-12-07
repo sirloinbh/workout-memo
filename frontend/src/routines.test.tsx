@@ -1,10 +1,11 @@
-import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
+import { act, cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { expect, test, vi } from 'vitest';
 
 import { autoRoutineInput, routineInput } from '../../shared/contract';
 import { App } from './app';
 import { bodyPartLabel } from './labels';
+import { newPlan } from './routines/model';
 import { deferred, json, mockApi } from './test/api';
 import { at, defined } from './test/at';
 import { getLive, queryLive } from './test/live';
@@ -891,4 +892,96 @@ test('a menu link with an untouched routine form just goes', async () => {
   await ui.user.click(within(fullMenu()).getByRole('link', { name: 'My Goals' }));
   await waitFor(() => expect(window.location.pathname).toBe('/goals'));
   expect(leaveQuestion()).toBeNull();
+});
+
+// #669: the changed form is also kept as a local draft, because the browser's Back button cannot be
+// blocked: Back loses nothing and the draft is offered again.
+const routineDraftKey = 'workout-memo:routine-draft:v1';
+const routineDraftCard = () => screen.queryByRole('region', { name: 'Routine draft' });
+
+test('Back from a changed routine form keeps the draft and offers it again (#669)', async () => {
+  const ui = mount();
+  await openRoutines();
+  await ui.click('Create new routine');
+  await ui.change('Routine name', 'My plan');
+  await ui.toStep(2);
+  expect(routineDraftCard()).toBeNull();
+  act(() => window.history.back());
+  await waitFor(() => expect(window.location.pathname).not.toBe('/routines'));
+  await openRoutines();
+  const card = await screen.findByRole('region', { name: 'Routine draft' });
+  expect(screen.queryByRole('navigation', { name: 'Routine steps' })).toBeNull();
+  await ui.user.click(within(card).getByRole('button', { name: 'Restore draft' }));
+  expect(ui.heading()).toHaveTextContent('Step 2 of 4');
+  expect(routineDraftCard()).toBeNull();
+  await ui.toStep(1);
+  expect(
+    defined(ui.labels('Routine name')[0]).querySelector<HTMLInputElement>('input'),
+  ).toHaveValue('My plan');
+  // The restored form still has changes, so Cancel still asks.
+  await ui.click('Cancel');
+  expect(await screen.findByRole('dialog', { name: /unsaved changes/ })).toBeInTheDocument();
+});
+
+test('Discard draft removes the offer and the kept copy (#669)', async () => {
+  localStorage.setItem(
+    routineDraftKey,
+    JSON.stringify({
+      format: 1,
+      savedAt: Date.now(),
+      step: 0,
+      plan: { ...newPlan(), name: 'Old plan' },
+    }),
+  );
+  const ui = mount();
+  await openRoutines();
+  const card = await screen.findByRole('region', { name: 'Routine draft' });
+  await ui.user.click(within(card).getByRole('button', { name: 'Discard draft' }));
+  await waitFor(() => expect(routineDraftCard()).toBeNull());
+  expect(localStorage.getItem(routineDraftKey)).toBeNull();
+});
+
+test('an untouched form is not kept; changes are; Discard in the Cancel question deletes the copy (#669)', async () => {
+  const ui = mount();
+  await openRoutines();
+  await ui.click('Create new routine');
+  expect(localStorage.getItem(routineDraftKey)).toBeNull();
+  await ui.change('Routine name', 'My plan');
+  await waitFor(() => expect(localStorage.getItem(routineDraftKey)).not.toBeNull());
+  await ui.click('Cancel');
+  await ui.user.click(await screen.findByRole('button', { name: 'Discard' }));
+  expect(localStorage.getItem(routineDraftKey)).toBeNull();
+  expect(routineDraftCard()).toBeNull();
+});
+
+test('saving the routine deletes the kept draft (#669)', async () => {
+  const ui = mount();
+  await openRoutines();
+  await ui.click('Create new routine');
+  await ui.change('Routine name', 'My plan');
+  await waitFor(() => expect(localStorage.getItem(routineDraftKey)).not.toBeNull());
+  await ui.toStep(4);
+  await ui.save();
+  await saveSettled();
+  expect(localStorage.getItem(routineDraftKey)).toBeNull();
+});
+
+test('a stored draft that is old, damaged or the wrong shape is ignored (#669)', async () => {
+  for (const stored of [
+    '{not json',
+    JSON.stringify({ format: 1, savedAt: Date.now(), step: 0, plan: { name: 5 } }),
+    JSON.stringify({
+      format: 1,
+      savedAt: Date.now() - 8 * 86400000,
+      step: 0,
+      plan: newPlan(),
+    }),
+    JSON.stringify({ format: 1, savedAt: Date.now(), step: 9, plan: newPlan() }),
+  ]) {
+    localStorage.setItem(routineDraftKey, stored);
+    mount();
+    await openRoutines();
+    expect(routineDraftCard(), stored).toBeNull();
+    cleanup();
+  }
 });

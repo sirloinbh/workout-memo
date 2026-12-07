@@ -16,6 +16,8 @@ import { RequestError, requestJson } from './lib/api';
 import { AddIcon } from './lib/icons';
 import { useApiQuery } from './lib/query';
 import { cn } from './lib/utils';
+import { RoutineDraftRecovery } from './routines/draft-recovery';
+import { clearRoutineDraft, readRoutineDraft, writeRoutineDraft } from './routines/local-draft';
 import {
   type Machine,
   newPlan,
@@ -82,6 +84,12 @@ export function Routines({ exerciseNames = [] }: { exerciseNames?: readonly stri
   const askedFrom = useRef<HTMLButtonElement | null>(null);
   // #647: what the new routine form started with; it is unsaved while it differs.
   const baseline = useRef<string | null>(null);
+  // #669: a draft kept in this browser by an earlier visit, offered until it is restored or discarded.
+  const [stored, setStored] = useState(readRoutineDraft);
+  const discardStored = () => {
+    clearRoutineDraft();
+    setStored(null);
+  };
   const startDraft = () => {
     const fresh = newPlan();
     baseline.current = JSON.stringify(fresh);
@@ -113,6 +121,7 @@ export function Routines({ exerciseNames = [] }: { exerciseNames?: readonly stri
       requestJson<{ id: number }>(routinesPath, { method: 'POST', body: payload(value) }),
     onSuccess: async (result, value) => {
       const saved = { ...(payload(value) as Plan), id: result.id };
+      discardStored();
       setSavedId(result.id);
       setDraft(null);
       setSelected(saved);
@@ -134,11 +143,16 @@ export function Routines({ exerciseNames = [] }: { exerciseNames?: readonly stri
   }, [plansQuery.error]);
   const dirty = !!draft && baseline.current !== null && JSON.stringify(draft) !== baseline.current;
   const unsaved = useUnsavedChanges({ dirty });
+  // #669: while the form has changes it is kept in this browser, so Back loses nothing.
+  useEffect(() => {
+    if (draft && dirty) writeRoutineDraft(draft, step);
+  }, [draft, dirty, step]);
   const { guard } = unsaved;
   const navigate = useNavigate();
   // The routine form lives in this page, so a menu link would drop it. The app's router cannot block a link
   // (BrowserRouter has no useBlocker), so while the form has changes a click on an in-app link asks first.
-  // The browser's own Back button is not covered; closing the tab or reloading is (by the hook).
+  // The browser's own Back button cannot be blocked either, so the form is also kept as a local draft (#669)
+  // and offered again on return; closing the tab or reloading asks as well (by the hook).
   useEffect(() => {
     if (!dirty) return;
     const onClick = (event: MouseEvent) => {
@@ -223,10 +237,27 @@ export function Routines({ exerciseNames = [] }: { exerciseNames?: readonly stri
         cancelLabel="Keep editing"
         returnFocusRef={askedFrom}
         onConfirm={() => {
+          // The user chose to throw the open form away, so its kept copy goes too.
+          if (dirty) discardStored();
           if (replacing === 'new') startDraft();
           else if (replacing) openPlan(replacing);
         }}
       />
+      {!draft && stored && (
+        <RoutineDraftRecovery
+          savedAt={stored.savedAt}
+          onRestore={() => {
+            baseline.current = JSON.stringify(newPlan());
+            setDraft(stored.plan);
+            setStep(stored.step);
+            setSelected(null);
+            setError('');
+            setSavedId(null);
+            setStored(null);
+          }}
+          onDiscard={discardStored}
+        />
+      )}
       {draft && (
         <Card className="mt-5 gap-0 px-4 py-5 shadow-none md:px-6 md:py-6">
           <form
@@ -332,6 +363,7 @@ export function Routines({ exerciseNames = [] }: { exerciseNames?: readonly stri
                   guard(() => {
                     // A failed save's error belongs to the closed draft.
                     setError('');
+                    if (dirty) discardStored();
                     setDraft(null);
                   });
                 }}

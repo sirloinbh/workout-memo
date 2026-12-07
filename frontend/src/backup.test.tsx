@@ -182,9 +182,12 @@ test('downloads are named links and the preview lists one row per table', async 
     'href',
     '/api/backup',
   );
+  // #649: the page has one h1; each section is a titled card (h2) and the preview is an h3.
+  expect(screen.getAllByRole('heading', { level: 1 })).toHaveLength(1);
+  expect(screen.getByRole('heading', { level: 1, name: 'Backup & Export' })).toBeInTheDocument();
   // Each section is a titled card.
   for (const name of ['CSV for analysis', 'Backup for restore (JSON)', 'Restore from backup'])
-    expect(screen.getByRole('heading', { level: 3, name })).toBeInTheDocument();
+    expect(screen.getByRole('heading', { level: 2, name })).toBeInTheDocument();
   await ui.choose(ui.file(JSON.stringify(backup)));
   const rows = within(await screen.findByRole('list', { name: 'Change summary' })).getAllByRole(
     'listitem',
@@ -205,7 +208,7 @@ test('downloads are named links and the preview lists one row per table', async 
   expect(
     within(screen.getByRole('list', { name: 'Conflict' })).getByRole('listitem'),
   ).toHaveTextContent('Arsenal Strength / Leg Press: existing value kept');
-  expect(screen.getByRole('heading', { level: 4 })).toHaveTextContent('Preview · Additions only');
+  expect(screen.getByRole('heading', { level: 3 })).toHaveTextContent('Preview · Additions only');
 });
 
 test('while a restore runs the status says it is restoring, not checking', async () => {

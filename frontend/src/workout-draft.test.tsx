@@ -13,6 +13,7 @@ import {
   mockApi,
 } from './test/api';
 import { getLive } from './test/live';
+import { openPage } from './test/nav';
 
 type Workout = {
   id: number;
@@ -602,4 +603,70 @@ test('unreadable weight text never reaches the draft, so it can still be recover
     .join();
   expect(saved).toMatch(/"weight":100\.25/);
   expect(saved).not.toMatch(/"weight":null/);
+});
+
+// #585: the autosave indicator and the unsaved-changes question.
+const indicator = () => dialog().querySelector<HTMLElement>('[data-slot="autosave-indicator"]')!;
+const question = () => screen.queryByRole('dialog', { name: /unsaved changes/ });
+
+test('the indicator says the input is kept as a draft', async () => {
+  const ui = mount();
+  await fill(ui);
+  expect(indicator()).toHaveAttribute('data-status', 'saved');
+  expect(within(dialog()).getByText('Draft on this device')).toBeInTheDocument();
+});
+
+test('the indicator says so when the draft could not be kept', async () => {
+  const broken = mount([], 'write');
+  await fill(broken);
+  await waitFor(() => expect(indicator()).toHaveAttribute('data-status', 'error'));
+  expect(within(indicator()).getByText('Could not save')).toBeInTheDocument();
+});
+
+test('closing an editor with no changes does not ask', async () => {
+  const ui = mount();
+  await loaded();
+  await ui.user.click(screen.getAllByRole('button', { name: 'Log workout' })[0]);
+  await ui.user.click(within(dialog()).getByRole('button', { name: 'Close' }));
+  expect(screen.queryByRole('region', { name: /New workout record/ })).toBeNull();
+  expect(question()).toBeNull();
+});
+
+test('closing with changes asks first; Keep editing stays and Discard deletes the draft', async () => {
+  const ui = mount();
+  await fill(ui);
+  await ui.user.click(within(dialog()).getByRole('button', { name: 'Close' }));
+  expect(await screen.findByRole('dialog', { name: /unsaved changes/ })).toBeInTheDocument();
+  await ui.user.click(screen.getByRole('button', { name: 'Keep editing' }));
+  await waitFor(() => expect(question()).toBeNull());
+  expect(titleInput()).toHaveValue('Recovery workout');
+  expect(storageSize(), 'the draft is still kept').toBeGreaterThan(0);
+  await ui.user.click(within(dialog()).getByRole('button', { name: 'Close' }));
+  await ui.user.click(await screen.findByRole('button', { name: 'Discard' }));
+  await waitFor(() =>
+    expect(screen.queryByRole('region', { name: /New workout record/ })).toBeNull(),
+  );
+  expect(storageSize(), 'Discard deletes the draft').toBe(0);
+  expect(recoverButtons()).toHaveLength(0);
+  expect(ui.mutations()).toHaveLength(0);
+});
+
+test('Escape with changes asks, and Escape in the question keeps editing', async () => {
+  const ui = mount();
+  await fill(ui);
+  await ui.user.keyboard('{Escape}');
+  expect(await screen.findByRole('dialog', { name: /unsaved changes/ })).toBeInTheDocument();
+  await ui.user.keyboard('{Escape}');
+  await waitFor(() => expect(question()).toBeNull());
+  expect(titleInput()).toHaveValue('Recovery workout');
+});
+
+test('a page change keeps the open editor and its draft, so links need no guard', async () => {
+  const ui = mount();
+  await fill(ui);
+  await openPage('My Goals', ui.user);
+  expect(window.location.pathname).toBe('/goals');
+  expect(titleInput()).toHaveValue('Recovery workout');
+  expect(storageSize()).toBeGreaterThan(0);
+  expect(question()).toBeNull();
 });

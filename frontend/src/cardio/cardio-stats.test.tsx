@@ -46,8 +46,12 @@ function renderStats(list = sessions, records: Records | Response = noRecords) {
   renderWithQuery(<CardioStats from="2026-11-02" to="2026-11-15" sessions={list} />);
   return api;
 }
-const chart = (name: RegExp) =>
-  screen.getAllByRole('img').find((el) => name.test(el.getAttribute('aria-label') ?? ''))!;
+// #654: a bar chart is a named figure; its table has one row per week or month.
+const chart = (name: RegExp) => screen.getByRole('figure', { name });
+const values = (name: RegExp) =>
+  [...chart(name).querySelectorAll('tbody tr')]
+    .map((tr) => `${tr.querySelector('th')!.textContent} ${tr.querySelector('td')!.textContent}`)
+    .join(', ');
 
 test('weekly totals split on the Monday boundary, for all kinds and per kind', async () => {
   renderStats();
@@ -57,39 +61,21 @@ test('weekly totals split on the Monday boundary, for all kinds and per kind', a
   expect(within(totals).getByText('1:45:30')).toBeInTheDocument();
   expect(within(totals).getByText('4 sessions')).toBeInTheDocument();
 
-  expect(chart(/^Total weekly distance/)).toHaveAttribute(
-    'aria-label',
-    'Total weekly distance: week of 11/2 6.52 km, week of 11/9 5 km',
-  );
+  expect(values(/^Total weekly distance/)).toBe('11/2 6.52 km, 11/9 5 km');
   // Per kind: swimming stays in metres.
-  expect(chart(/^Running weekly distance/)).toHaveAttribute(
-    'aria-label',
-    'Running weekly distance: week of 11/2 5.02 km, week of 11/9 5 km',
-  );
-  expect(chart(/^Swimming weekly distance/)).toHaveAttribute(
-    'aria-label',
-    'Swimming weekly distance: week of 11/2 1,500 m, week of 11/9 0 m',
-  );
+  expect(values(/^Running weekly distance/)).toBe('11/2 5.02 km, 11/9 5 km');
+  expect(values(/^Swimming weekly distance/)).toBe('11/2 1,500 m, 11/9 0 m');
 
   await userEvent.click(screen.getByRole('radio', { name: 'Sessions' }));
-  expect(chart(/^Total weekly sessions/)).toHaveAttribute(
-    'aria-label',
-    'Total weekly sessions: week of 11/2 3 sessions, week of 11/9 1 session',
-  );
+  expect(values(/^Total weekly sessions/)).toBe('11/2 3 sessions, 11/9 1 session');
   await userEvent.click(screen.getByRole('radio', { name: 'Time' }));
-  expect(chart(/^Running weekly time/)).toHaveAttribute(
-    'aria-label',
-    'Running weekly time: week of 11/2 40:30, week of 11/9 25:00',
-  );
+  expect(values(/^Running weekly time/)).toBe('11/2 40:30, 11/9 25:00');
 });
 
 test('monthly view and the per-kind table', async () => {
   renderStats();
   await userEvent.click(screen.getByRole('radio', { name: 'Monthly' }));
-  expect(chart(/^Total monthly distance/)).toHaveAttribute(
-    'aria-label',
-    'Total monthly distance: Nov 11.52 km',
-  );
+  expect(values(/^Total monthly distance/)).toBe('Nov 11.52 km');
 
   const table = screen.getByRole('table', { name: 'Totals by type' });
   const rows = within(table).getAllByRole('row').slice(1);
@@ -216,10 +202,8 @@ test('stats and records show placeholders while they first load', async () => {
 
 // #386: no data never becomes -Infinity heights or a label with nothing after the title.
 test('a trend with no buckets says there are no records instead of drawing a chart', () => {
-  renderWithQuery(
-    <Trend title="Distance per week" buckets={[]} unit="week" metric="distance" kind={null} />,
-  );
+  renderWithQuery(<Trend title="Distance per week" buckets={[]} metric="distance" kind={null} />);
   expect(screen.getByText('No records in this period')).toBeInTheDocument();
-  expect(screen.queryByRole('img')).toBeNull();
+  expect(screen.queryByRole('figure')).toBeNull();
   expect(document.body.innerHTML).not.toMatch(/Infinity|NaN/);
 });

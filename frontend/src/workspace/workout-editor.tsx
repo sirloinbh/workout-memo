@@ -1,6 +1,7 @@
 import React, { useEffect, useRef } from 'react';
 
 import { type Feedback, feedbackLevels } from '../../../shared/contract';
+import { AutosaveIndicator } from '../components/inline-edit/autosave-indicator';
 import { ToggleChips } from '../components/toggle-chips';
 import { AlertBanner } from '../components/ui/alert-banner';
 import { Button } from '../components/ui/button';
@@ -10,6 +11,8 @@ import { invalidProps } from '../components/ui/field-props';
 import { Notice } from '../components/ui/notice';
 import { NumberValueInput } from '../components/ui/number-input';
 import { Spinner } from '../components/ui/spinner';
+import { UnsavedChangesDialog } from '../components/unsaved-changes/unsaved-changes-dialog';
+import { useUnsavedChanges } from '../components/unsaved-changes/use-unsaved-changes';
 import { SimilarNameHint } from '../exercise-names';
 import { AddIcon, CloseIcon, ICON_SIZE } from '../lib/icons';
 import { cn } from '../lib/utils';
@@ -72,15 +75,25 @@ export function WorkoutEditor({
     };
   }, []);
   const title = editor.id ? 'Edit workout journal' : 'New workout record';
+  // #585: closing with changes asks first; the local draft is what "Discard" deletes. Route links do not need a guard:
+  // the editor stays mounted over every page, so a page change keeps the input.
+  const unsaved = useUnsavedChanges({ dirty: draft.dirty });
   const close = () => {
     setIssues({});
     setEditor(null);
   };
+  const discard = () => {
+    setIssues({});
+    draft.discardEditor();
+  };
   // Escape closes the editor, except while a save runs. A field that uses Escape itself (an open name list)
   // stops the event first.
+  const requestClose = () => unsaved.guard(draft.dirty ? discard : close);
   const escape = useRef<(e: KeyboardEvent) => void>(() => {});
   escape.current = (e) => {
-    if (e.key === 'Escape' && !e.defaultPrevented && !saving) close();
+    // While the question is open, Escape belongs to it (it keeps editing).
+    if (e.key === 'Escape' && !e.defaultPrevented && !saving && !unsaved.dialogProps.open)
+      requestClose();
   };
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => escape.current(e);
@@ -103,7 +116,7 @@ export function WorkoutEditor({
         >
           {title}
         </h2>
-        <Button type="button" variant="ghost" size="icon" aria-label="Close" onClick={close}>
+        <Button type="button" variant="ghost" size="icon" aria-label="Close" onClick={requestClose}>
           <CloseIcon className={ICON_SIZE.inline} />
         </Button>
       </div>
@@ -448,6 +461,14 @@ export function WorkoutEditor({
             data-slot="editor-footer"
             className="sticky bottom-0 z-10 border-t bg-background pt-3 pb-[max(0.75rem,env(safe-area-inset-bottom))] max-md:bottom-[calc(env(safe-area-inset-bottom)+3.5rem+1px)] max-md:pb-3"
           >
+            {/* #585: whether the input is kept as a draft in this browser while the person types. */}
+            <div className="mb-2 flex items-center gap-2 text-caption text-muted-foreground">
+              <span>Draft on this device</span>
+              <AutosaveIndicator
+                status={saving || saveError ? 'idle' : draft.draftStatus}
+                onRetry={draft.retryDraft}
+              />
+            </div>
             <Button type="submit" className="w-full" disabled={saving}>
               {saving && <Spinner size="sm" aria-hidden />}
               {saving ? 'Saving…' : 'Save record'}
@@ -455,6 +476,10 @@ export function WorkoutEditor({
           </div>
         </fieldset>
       </form>
+      <UnsavedChangesDialog
+        {...unsaved.dialogProps}
+        title="Discard this workout's unsaved changes?"
+      />
     </section>
   );
 }

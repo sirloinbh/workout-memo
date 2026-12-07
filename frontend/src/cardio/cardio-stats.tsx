@@ -2,7 +2,7 @@ import { ChartLine } from 'lucide-react';
 import { useState } from 'react';
 
 import type { CardioKind } from '../../../shared/contract';
-import { LineChart } from '../components/chart/chart';
+import { BarChart, LineChart } from '../components/chart/chart';
 import {
   Table,
   TableBody,
@@ -150,7 +150,6 @@ export function CardioStats({
             <Trend
               title={`Total ${unitName.toLowerCase()} ${metricName}`}
               buckets={bucketsOf(sessions, from, to, unit)}
-              unit={unit}
               metric={metric}
               kind={null}
             />
@@ -171,7 +170,6 @@ export function CardioStats({
                         to,
                         unit,
                       )}
-                      unit={unit}
                       metric={metric}
                       kind={kind}
                       small
@@ -191,20 +189,17 @@ export function CardioStats({
   );
 }
 
-// Bars in the volume chart's style (rounded top, bg-primary), with the values as the image's
-// text alternative. Kinds share one monochrome palette, so each kind gets its own small chart
-// instead of a coloured stack.
+// #654: the shared bar chart (tooltip, and a table for screen readers) under the heading. Kinds share one monochrome
+// palette, so each kind gets its own small chart instead of a coloured stack. X labels are the buckets' short labels.
 export function Trend({
   title,
   buckets,
-  unit,
   metric,
   kind,
   small = false,
 }: {
   title: string;
   buckets: Bucket[];
-  unit: StatUnit;
   metric: Metric;
   kind: CardioKind | null;
   small?: boolean;
@@ -213,58 +208,39 @@ export function Trend({
   const values = buckets.map((b) => value(b, metric));
   // No buckets gives no bars, not -Infinity heights and a label with nothing after the title (#386).
   const max = values.length ? Math.max(...values) : 0;
-  // Up to a year of weeks: only every few labels are drawn so they do not overlap.
-  const labelStep = Math.ceil(buckets.length / (small ? 6 : 12));
-  const name = (b: Bucket) => (unit === 'week' ? `week of ${b.label}` : b.label);
+  const show = (n: number) =>
+    text({ distance_km: n, duration_sec: Math.round(n), count: Math.round(n) }, metric, kind);
   return (
-    <figure className="m-0">
-      <figcaption className="mb-2 flex justify-between gap-2 text-meta text-muted-foreground">
+    <div data-slot="cardio-trend" className="m-0 flex flex-col gap-2">
+      <div className="flex justify-between gap-2 text-meta text-muted-foreground">
         <Heading className="text-body-sm font-semibold text-foreground">{title}</Heading>
         {max > 0 && <span>Max {text(buckets[values.indexOf(max)], metric, kind)}</span>}
-      </figcaption>
+      </div>
       {max === 0 ? (
         // No buckets, or only for distance: the sessions here have time but no distance.
         <p className="text-body-sm text-muted-foreground">
           {buckets.length ? 'No records with a distance' : 'No records in this period'}
         </p>
       ) : (
-        <div
-          data-slot="cardio-trend"
-          className={`flex gap-px border-b border-dashed sm:gap-1 ${small ? 'h-24' : 'h-36'}`}
-          role="img"
-          aria-label={`${title}: ${buckets.map((b) => `${name(b)} ${text(b, metric, kind)}`).join(', ')}`}
-        >
-          {buckets.map((b, i) => (
-            <div key={b.start} className="flex min-w-0 flex-1 flex-col items-center">
-              <div className="flex w-full flex-1 items-end justify-center">
-                <div
-                  data-slot="cardio-bar"
-                  className="w-3/4 max-w-8 min-w-0.5 rounded-t-sm bg-primary"
-                  style={{
-                    height: `${(values[i] / max) * 100}%`,
-                    minHeight: values[i] ? 3 : 0,
-                  }}
-                  title={`${name(b)}: ${text(b, metric, kind)}`}
-                />
-              </div>
-            </div>
-          ))}
+        <div className="max-w-full min-w-0 overflow-x-auto">
+          <BarChart
+            title={title}
+            valueLabel={
+              metric === 'distance' ? 'Distance' : metric === 'duration' ? 'Time' : 'Sessions'
+            }
+            data={buckets.map((b, i) => ({
+              label: b.label,
+              value: values[i] ?? 0,
+            }))}
+            min={0}
+            // Whole sessions on every axis tick: an even top makes the middle tick whole too.
+            {...(metric === 'count' ? { max: Math.max(2, Math.ceil(max / 2) * 2) } : {})}
+            format={show}
+            className="[&_figcaption]:sr-only"
+          />
         </div>
       )}
-      {max > 0 && (
-        <div className="flex gap-px text-meta text-muted-foreground sm:gap-1" aria-hidden="true">
-          {buckets.map((b, i) => (
-            <span key={b.start} className="relative h-5 min-w-0 flex-1 leading-5">
-              {i % labelStep === 0 && (
-                <span className="absolute left-1/2 -translate-x-1/2 whitespace-nowrap">
-                  {b.label}
-                </span>
-              )}
-            </span>
-          ))}
-        </div>
-      )}
-    </figure>
+    </div>
   );
 }
 

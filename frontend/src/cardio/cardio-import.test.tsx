@@ -11,6 +11,7 @@ import { strToU8, zipSync } from 'fflate';
 import { expect, test } from 'vitest';
 
 import { type ApiRequest, json, mockApi } from '../test/api';
+import { at, defined } from '../test/at';
 import { renderWithQuery } from '../test/query';
 import type { CardioSession } from './api';
 import { CardioPanel } from './cardio-panel';
@@ -98,7 +99,7 @@ test('previews the files in start order, names an unreadable one and leaves a lo
   // Only the checked ride is sent.
   await user.click(within(card).getByRole('button', { name: 'Save 1 selected' }));
   await waitFor(() => expect(imports(api.requests)).toHaveLength(1));
-  expect(imports(api.requests)[0].body).toEqual({
+  expect(at(imports(api.requests), 0).body).toEqual({
     sessions: [
       expect.objectContaining({
         kind: 'outdoor_cycling',
@@ -139,7 +140,7 @@ test('edits a row in the form without saving it, then saves the edited values', 
 
   await user.click(within(card).getByRole('button', { name: 'Save 2 selected' }));
   await waitFor(() => expect(imports(api.requests)).toHaveLength(1));
-  const sent = (imports(api.requests)[0].body as { sessions: { memo: string; kind: string }[] })
+  const sent = (at(imports(api.requests), 0).body as { sessions: { memo: string; kind: string }[] })
     .sessions;
   expect(sent.map((s) => [s.kind, s.memo])).toEqual([
     ['running', 'Race'],
@@ -262,22 +263,22 @@ test('a refused import keeps every row and shows the reason on the refused one',
     await within(card).findByText(/nothing was saved\. See the Check column/),
   ).toBeInTheDocument();
   const rows = within(card).getAllByRole('row');
-  expect(within(rows[2]).getByText('This activity was already imported')).toBeInTheDocument();
-  expect(within(rows[1]).getByText('Ready to save')).toBeInTheDocument();
+  expect(within(at(rows, 2)).getByText('This activity was already imported')).toBeInTheDocument();
+  expect(within(at(rows, 1)).getByText('Ready to save')).toBeInTheDocument();
   expect(imports(api.requests)).toHaveLength(1);
 });
 
 // #119 PR 2: FIT files built with the SDK's encoder; only the summary messages are written.
 function fitRun(start: Date, metres = 5012.4) {
   const fileId: Encodable<FileIdMesg> = {
-    mesgNum: Profile.MesgNum.FILE_ID,
+    mesgNum: defined(Profile.MesgNum['FILE_ID']),
     type: 'activity',
     manufacturer: 'garmin',
     product: 0,
     timeCreated: start,
   };
   const session: Encodable<SessionMesg> = {
-    mesgNum: Profile.MesgNum.SESSION,
+    mesgNum: defined(Profile.MesgNum['SESSION']),
     timestamp: start,
     startTime: start,
     sport: 'running',
@@ -308,7 +309,7 @@ test('previews a FIT file from inside a ZIP and saves its summary', async () => 
 
   await user.click(within(card).getByRole('button', { name: 'Save 1 selected' }));
   await waitFor(() => expect(imports(api.requests)).toHaveLength(1));
-  expect(imports(api.requests)[0].body).toEqual({
+  expect(at(imports(api.requests), 0).body).toEqual({
     sessions: [
       expect.objectContaining({
         kind: 'running',
@@ -354,9 +355,9 @@ test('more than 200 chosen rows are saved in batches of 200, in table order', as
   await user.click(within(card).getByRole('button', { name: 'Save 205 selected' }));
   expect(await screen.findByText('Imported 205 cardio records')).toBeInTheDocument();
   const [first, second] = imports(api.requests);
-  expect(sent(first)).toHaveLength(200);
-  expect(sent(first)[0].external_id).toBe('2026-11-05T00:00:00Z');
-  expect(sent(second).map((s) => s.external_id)).toEqual([
+  expect(sent(defined(first))).toHaveLength(200);
+  expect(at(sent(defined(first)), 0).external_id).toBe('2026-11-05T00:00:00Z');
+  expect(sent(defined(second)).map((s) => s.external_id)).toEqual([
     '2026-11-06T09:20:00Z',
     '2026-11-06T09:30:00Z',
     '2026-11-06T09:40:00Z',
@@ -393,7 +394,7 @@ test('a refused batch stops the save and keeps the batches before it', async () 
   // The saved rows leave the table; the refused batch stays with its reason on its third row.
   const rows = within(card).getAllByRole('row');
   expect(rows).toHaveLength(6);
-  expect(within(rows[3]).getByText('The workout time is too long')).toBeInTheDocument();
+  expect(within(at(rows, 3)).getByText('The workout time is too long')).toBeInTheDocument();
   expect(within(card).getByLabelText('Row 1 start time')).toHaveValue('18:20');
   // The panel's list reloads with the saved records while the card stays open.
   await waitFor(() => expect(panelLoads()).toBeGreaterThan(before));

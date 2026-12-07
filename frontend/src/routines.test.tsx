@@ -6,6 +6,7 @@ import { autoRoutineInput, routineInput } from '../../shared/contract';
 import { App } from './app';
 import { bodyPartLabel } from './labels';
 import { deferred, json, mockApi } from './test/api';
+import { at, defined } from './test/at';
 import { getLive, queryLive } from './test/live';
 import { fullMenu, openPage } from './test/nav';
 
@@ -48,19 +49,21 @@ function mount(failPost = false, failReadAfterPost = false, initialPlan: Plan = 
   async function click(label: string) {
     const button = (await screen.findAllByRole('button', { name: label }))[0];
     expect(button, `User can access ${label}`).toBeEnabled();
-    await user.click(button);
+    await user.click(defined(button));
   }
   async function change(label: string, value: string, index = 0, checked?: boolean) {
     const item = labels(label)[index];
     expect(item, `Input label ${label} #${index} exists`).toBeTruthy();
     // #102: rest days use the common Checkbox, a button with role="checkbox".
-    const box = item.querySelector<HTMLElement>('[role="checkbox"]');
+    const box = defined(item).querySelector<HTMLElement>('[role="checkbox"]');
     if (box) {
       if ((box.getAttribute('aria-checked') === 'true') !== checked) await user.click(box);
       expect(box).toHaveAttribute('aria-checked', String(checked));
       return;
     }
-    const input = item.querySelector<HTMLInputElement | HTMLSelectElement>('input, select')!;
+    const input = defined(item).querySelector<HTMLInputElement | HTMLSelectElement>(
+      'input, select',
+    )!;
     expect(input).toBeTruthy();
     if (input instanceof HTMLInputElement && input.type === 'checkbox') {
       if (input.checked !== checked) await user.click(input);
@@ -70,7 +73,7 @@ function mount(failPost = false, failReadAfterPost = false, initialPlan: Plan = 
   const form = () => document.querySelectorAll('form');
   function submit() {
     expect(form()[0]).toBeTruthy();
-    fireEvent.submit(form()[0]);
+    fireEvent.submit(at(form(), 0));
   }
   // #105: the form has four steps. A submit before the last one moves on.
   const heading = () => screen.getByRole('heading', { name: /^Step \d of 4/ });
@@ -171,7 +174,7 @@ for (const failRead of [false, true]) {
     expected.name = 'New routine 27';
     expected.weeks[7] = { week: 8, kind: 'deload', amount: 1, deload_metric: 'sets' };
     expected.weeks[11] = { week: 12, kind: 'deload', amount: 3, deload_metric: 'reps' };
-    expected.splits[0].body_parts = offered(expected.splits[0].body_parts);
+    at(expected.splits, 0).body_parts = offered(at(expected.splits, 0).body_parts);
     await openRoutines();
     await ui.click('Create new routine');
     // #28 rule change: new routines default to automatic targets; this test covers manual mode.
@@ -182,9 +185,10 @@ for (const failRead of [false, true]) {
     await weekdaySchedule(ui);
     ui.next();
     await clearParts();
-    for (const part of expected.splits[0].body_parts) await ui.click(`Add ${bodyPartLabel(part)}`);
+    for (const part of at(expected.splits, 0).body_parts)
+      await ui.click(`Add ${bodyPartLabel(part)}`);
     await ui.click('Add exercise');
-    for (const [i, ex] of expected.splits[0].exercises.entries()) {
+    for (const [i, ex] of at(expected.splits, 0).exercises.entries()) {
       await ui.change('Exercise name', ex.exercise, i);
       await ui.change('Reference sets', String(ex.sets), i);
       await ui.change(
@@ -202,7 +206,7 @@ for (const failRead of [false, true]) {
         ui.text(el).startsWith(`Week ${w.week}`),
       )[0];
       expect(field).toBeTruthy();
-      fireEvent.change(field.querySelector('select')!, {
+      fireEvent.change(defined(field).querySelector('select')!, {
         target: { value: w.deload_metric ?? w.kind },
       });
       await ui.change(
@@ -242,7 +246,7 @@ for (const failRead of [false, true]) {
         reopened.shows(/No split · Start date 2024-02-29 · 3 workouts\/week/).length,
       ).toBeGreaterThan(0);
       expect(reopened.text()).toContain(
-        expected.splits[0].body_parts.map(bodyPartLabel).join(' → '),
+        at(expected.splits, 0).body_parts.map(bodyPartLabel).join(' → '),
       );
       expect(reopened.shows(/Week 5 · Total weight kg \+7\.25/).length).toBeGreaterThan(0);
       expect(reopened.shows(/Week 8 · Deload · Sets -1/).length).toBeGreaterThan(0);
@@ -283,7 +287,7 @@ test('routine editor exposes all five splits and keeps a failed save available f
   expect(screen.getByRole('button', { name: 'Save routine' })).toBeEnabled();
   const posted = ui.requests.find((r) => r.method === 'POST')!.body as Plan;
   expect(posted.split_count).toBe(5);
-  expect(posted.splits[0].body_parts).toEqual(['가슴', '가슴', '가슴']);
+  expect(at(posted.splits, 0).body_parts).toEqual(['가슴', '가슴', '가슴']);
   // #105: earlier steps keep what was entered and are one tap away.
   await ui.click('1. Basics');
   expect(ui.heading()).toHaveTextContent('Step 1 of 4 · Basics');
@@ -306,11 +310,11 @@ test('new routine requires explicit manual amounts and removes only the selected
       ui.text(el).startsWith(`Week ${week}`),
     )[0];
     expect(field).toBeTruthy();
-    const amount = field.querySelector('input')!;
+    const amount = defined(field).querySelector('input')!;
     expect(amount.value, `Week ${week} has no automatic change amount`).toBe('');
     if (week % 4 === 0) {
       expect(ui.text(field)).toMatch(/Deload/);
-      expect(field.querySelector('select')!.value).toBe('');
+      expect(defined(field).querySelector('select')!.value).toBe('');
     }
   }
   await ui.toStep(3);
@@ -324,7 +328,9 @@ test('new routine requires explicit manual amounts and removes only the selected
   )[0];
   expect(partList).toBeTruthy();
   expect(
-    [...partList.querySelectorAll('li')].map((el) => ui.text(el).replace('Delete', '').trim()),
+    [...defined(partList).querySelectorAll('li')].map((el) =>
+      ui.text(el).replace('Delete', '').trim(),
+    ),
     'Removing one occurrence preserves the other occurrence and order',
   ).toEqual(['Back', 'Chest']);
   expect(ui.nonGet()).toHaveLength(0);
@@ -332,27 +338,28 @@ test('new routine requires explicit manual amounts and removes only the selected
 
 test('new routines default to automatic double progression with a 12-week preview', async () => {
   const expected = { ...autoRoutineInput(), schedule_mode: 'weekday' as const };
-  expected.splits[0].body_parts = offered(expected.splits[0].body_parts);
+  at(expected.splits, 0).body_parts = offered(at(expected.splits, 0).body_parts);
   const ui = mount(false, false, expected as unknown as Plan);
   await openRoutines();
   await ui.click('Create new routine');
   const mode = ui.labels('Weekly goal mode')[0];
   expect(mode, 'the form offers a target mode').toBeTruthy();
-  expect(mode.querySelector('select')!.value).toBe('auto');
+  expect(defined(mode).querySelector('select')!.value).toBe('auto');
   await ui.change('Routine name', expected.name);
   await ui.change('Start date', expected.start_date);
   ui.next();
   await weekdaySchedule(ui);
   ui.next();
   await clearParts();
-  await ui.change('Split name', expected.splits[0].name);
-  for (const part of expected.splits[0].body_parts) await ui.click(`Add ${bodyPartLabel(part)}`);
+  await ui.change('Split name', at(expected.splits, 0).name);
+  for (const part of at(expected.splits, 0).body_parts)
+    await ui.click(`Add ${bodyPartLabel(part)}`);
   await ui.click('Add exercise');
   await ui.click('Add exercise');
-  for (const [i, ex] of expected.splits[0].exercises.entries()) {
+  for (const [i, ex] of at(expected.splits, 0).exercises.entries()) {
     const sets = ui.labels('Number of sets')[i];
-    expect(sets.querySelector('input'), 'default 3 sets').toHaveValue(3);
-    const range = (label: string) => ui.labels(label)[i].querySelector('input');
+    expect(defined(sets).querySelector('input'), 'default 3 sets').toHaveValue(3);
+    const range = (label: string) => at(ui.labels(label), i).querySelector('input');
     expect(range('Lower reps')).toHaveValue(8);
     expect(range('Upper reps')).toHaveValue(12);
     await ui.change('Exercise name', ex.exercise, i);
@@ -404,13 +411,17 @@ test('a new routine defaults to a cycle and fills each split count with its cycl
   await ui.change('Start date', '2026-10-21');
   ui.next();
   const value = (label: string) =>
-    ui.labels(label)[0].querySelector<HTMLInputElement | HTMLSelectElement>('input, select')!.value;
+    at(ui.labels(label), 0).querySelector<HTMLInputElement | HTMLSelectElement>('input, select')!
+      .value;
   expect(value('Workout schedule type')).toBe('cycle');
   expect(ui.labels('Rest weekdays')).toHaveLength(0);
   const partsOf = (i: number) =>
-    [...document.querySelectorAll('fieldset')]
-      .filter((el) => ui.text(el).startsWith(`Split ${i + 1}`))[0]
-      .querySelectorAll('ol li');
+    at(
+      [...document.querySelectorAll('fieldset')].filter((el) =>
+        ui.text(el).startsWith(`Split ${i + 1}`),
+      ),
+      0,
+    ).querySelectorAll('ol li');
   const listed = (i: number) =>
     [...partsOf(i)].map((li) => ui.text(li).replace('Delete', '').trim());
   for (const [count, train, rest, parts] of [
@@ -479,10 +490,10 @@ test('a routine exercise can name a machine that the plan keeps (#82)', async ()
   await weekdaySchedule(ui);
   ui.next();
   await clearParts();
-  await ui.change('Split name', expected.splits[0].name);
+  await ui.change('Split name', at(expected.splits, 0).name);
   await ui.click('Add Chest');
   await ui.click('Add exercise');
-  for (const [i, ex] of expected.splits[0].exercises.slice(0, 2).entries()) {
+  for (const [i, ex] of at(expected.splits, 0).exercises.slice(0, 2).entries()) {
     await ui.change('Exercise name', ex.exercise, i);
     await ui.change(
       'Current total weight (kg, including machine base weight)',
@@ -492,17 +503,17 @@ test('a routine exercise can name a machine that the plan keeps (#82)', async ()
     await ui.change('Current reps', String(ex.reps), i);
   }
   await waitFor(() =>
-    expect(ui.labels('Machine')[0].querySelector('option[value="5"]')).not.toBeNull(),
+    expect(at(ui.labels('Machine'), 0).querySelector('option[value="5"]')).not.toBeNull(),
   );
   await ui.change('Machine', '5', 0);
   ui.next();
   await ui.save();
   await saveSettled();
   const post = ui.requests.find((r) => r.method === 'POST');
-  const exercises = (post!.body as Plan).splits[0].exercises as Record<string, unknown>[];
-  expect(exercises[0].machine_id).toBe(5);
+  const exercises = at((post!.body as Plan).splits, 0).exercises as Record<string, unknown>[];
+  expect(at(exercises, 0)['machine_id']).toBe(5);
   // A free exercise omits the field, keeping the plan shape of older routines.
-  expect('machine_id' in exercises[1]).toBe(false);
+  expect('machine_id' in at(exercises, 1)).toBe(false);
   await waitFor(() =>
     expect(ui.shows(/Benchpress \(Hammer · Leg Press\)/).length).toBeGreaterThan(0),
   );
@@ -657,7 +668,7 @@ test('a split takes cardio items with 12 weekly targets that the plan keeps (#11
   const post = ui.requests.find((r) => r.method === 'POST')!.body as {
     splits: { cardio?: unknown }[];
   };
-  expect(post.splits[0].cardio).toEqual([
+  expect(at(post.splits, 0).cardio).toEqual([
     { kind: 'running', intensity: 'zone2', minutes: 30 },
     {
       kind: 'rowing',
@@ -685,7 +696,7 @@ test('removing a cardio item or switching it to distance keeps one target (#117)
   // Trying Interval and coming back keeps the typed distance.
   await ui.change('Intensity', 'interval');
   await ui.change('Intensity', 'tempo');
-  expect(ui.labels('Week 1 km')[0].querySelector('input')).toHaveValue(5);
+  expect(at(ui.labels('Week 1 km'), 0).querySelector('input')).toHaveValue(5);
   // Repeated field names carry their split and item for screen readers.
   expect(
     screen.getByRole('spinbutton', { name: /^Week 1 km \(split 1, cardio 1\)/ }),
@@ -794,9 +805,12 @@ test('changing the split count keeps a split whose body parts were customised (#
   await ui.change('Start date', '2026-10-21');
   ui.next();
   const listed = (i: number) =>
-    [...document.querySelectorAll('fieldset')]
-      .filter((el) => ui.text(el).startsWith(`Split ${i + 1}`))[0]
-      .querySelectorAll('ol li');
+    at(
+      [...document.querySelectorAll('fieldset')].filter((el) =>
+        ui.text(el).startsWith(`Split ${i + 1}`),
+      ),
+      0,
+    ).querySelectorAll('ol li');
   const names = (i: number) => [...listed(i)].map((li) => ui.text(li).replace('Delete', '').trim());
   await ui.change('Split type', '2');
   ui.next();

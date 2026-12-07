@@ -1,6 +1,7 @@
 import { expect, test } from 'vitest';
 
 import { cardioSessionSchemaFor, fieldErrors } from '../../../shared/contract';
+import { at } from '../test/at';
 import type { CardioBody, CardioSession } from './api';
 import { isSameActivity, isSimilarActivity } from './duplicates';
 import { sessionLabel } from './format';
@@ -66,10 +67,12 @@ test('one cell edit among 2,000 rows re-checks one row', () => {
   const edited = rows.map((r, i) =>
     i === index ? { ...r, body: { ...r.body, start_time: '08:30' } } : r,
   );
-  const next = recheck(edited, [], today, { only: affectedBy(edited, index, rows[index].body) });
+  const next = recheck(edited, [], today, {
+    only: affectedBy(edited, index, at(rows, index).body),
+  });
   expect(checkCounter.rows).toBe(1);
-  expect(next[index].body.start_time).toBe('08:30');
-  expect(next[index].check.kind).toBe('ok');
+  expect(at(next, index).body.start_time).toBe('08:30');
+  expect(at(next, index).check.kind).toBe('ok');
   // The other rows are the same objects, not copies.
   expect(next[0]).toBe(rows[0]);
 });
@@ -81,14 +84,14 @@ test('an edit that makes a row look like another re-checks both and follows the 
     i === 1 ? { ...r, body: { ...r.body, date: '2026-11-01' } } : r,
   );
   checkCounter.rows = 0;
-  const next = recheck(edited, [], today, { only: affectedBy(edited, 1, rows[1].body) });
+  const next = recheck(edited, [], today, { only: affectedBy(edited, 1, at(rows, 1).body) });
   expect(checkCounter.rows).toBe(2);
-  expect(next[1].check).toEqual({
+  expect(at(next, 1).check).toEqual({
     kind: 'candidate',
     text: 'Possible duplicate: same as or similar to row 1',
   });
-  expect(next[1].selected).toBe(false);
-  expect(next[0].selected).toBe(true);
+  expect(at(next, 1).selected).toBe(false);
+  expect(at(next, 0).selected).toBe(true);
 });
 
 // The check the table used before the index: every row against every other row. The indexed
@@ -103,7 +106,7 @@ function reference(rows: CheckRow[], existing: CardioSession[]) {
     const stored = existing.find((s) => isSameActivity(s, r.body));
     if (stored) return { kind: 'blocked', text: `Already imported (${sessionLabel(stored)})` };
     const same = (x: CheckRow, j: number) => j < i && isSameActivity(x.body, r.body);
-    const chosenTwin = list.findIndex((x, j) => same(x, j) && x.selected && canSave(checks[j]));
+    const chosenTwin = list.findIndex((x, j) => same(x, j) && x.selected && canSave(at(checks, j)));
     if (chosenTwin >= 0)
       return {
         kind: 'blocked',

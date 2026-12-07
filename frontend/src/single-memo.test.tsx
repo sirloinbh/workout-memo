@@ -4,6 +4,7 @@ import { beforeEach, expect, test } from 'vitest';
 
 import { App } from './app';
 import { fixClock, json, mockApi } from './test/api';
+import { at } from './test/at';
 
 // #532: one memo per workout, written when finishing it. Set memos saved earlier are kept and shown, not edited.
 beforeEach(() => {
@@ -44,7 +45,7 @@ function mount() {
 test('a new workout has no set memo field, only the workout memo', async () => {
   const { user } = mount();
   await waitFor(() => expect(screen.queryByText('Loading records…')).toBeNull());
-  await user.click(screen.getAllByRole('button', { name: 'Log workout' })[0]);
+  await user.click(at(screen.getAllByRole('button', { name: 'Log workout' }), 0));
   const editor = screen.getByRole('region', { name: 'New workout record' });
   expect(within(editor).queryByLabelText(/Set memo/)).toBeNull();
   expect(within(editor).getAllByLabelText('Workout memo')).toHaveLength(1);

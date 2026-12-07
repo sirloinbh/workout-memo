@@ -110,7 +110,7 @@ test('the page reads each file in a worker with progress, then parses the XML it
 test('Cancel stops the worker and the read ends without activities', async () => {
   FakeWorker.all = [];
   class Silent extends FakeWorker {
-    postMessage() {
+    override postMessage() {
       // Never answers: a long unzip.
     }
   }

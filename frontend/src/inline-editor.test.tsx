@@ -4,6 +4,7 @@ import { beforeEach, expect, test } from 'vitest';
 
 import { App } from './app';
 import { fixClock, mockApi } from './test/api';
+import { defined } from './test/at';
 
 // #530: the workout editor opens on the page, not in a dialog.
 beforeEach(() => {
@@ -18,7 +19,7 @@ async function open() {
   render(<App />);
   await waitFor(() => expect(screen.queryByText('Loading records…')).toBeNull());
   const trigger = screen.getAllByRole('button', { name: 'Log workout' })[0];
-  await user.click(trigger);
+  await user.click(defined(trigger));
   return { user, trigger };
 }
 

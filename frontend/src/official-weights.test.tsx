@@ -4,6 +4,7 @@ import { expect, test } from 'vitest';
 
 import { App } from './app';
 import { flushRenders, json, mockApi } from './test/api';
+import { at, defined } from './test/at';
 import { queryLive } from './test/live';
 import { openFromSettings } from './test/nav';
 
@@ -141,7 +142,7 @@ test('machine library shows the linked official reference with basis and source,
 test('journal machine select shows the official reference next to the user base weight', async () => {
   const ui = mount();
   await ui.settle();
-  await ui.user.click(ui.button('Log workout'));
+  await ui.user.click(defined(ui.button('Log workout')));
   const option = document.querySelector('option[value="5"]');
   expect(option).not.toBeNull();
   expect(option!.textContent).toBe(
@@ -153,14 +154,14 @@ test('registering a machine links a reference without filling or changing base w
   const ui = mount();
   await ui.settle();
   await openFromSettings('Machine Library', ui.user);
-  await ui.user.click(ui.button('Add machine'));
-  await ui.user.selectOptions(ui.labelled('Brand', 'select'), '2');
+  await ui.user.click(defined(ui.button('Add machine')));
+  await ui.user.selectOptions(defined(ui.labelled('Brand', 'select')), '2');
   const select = ui.labelled('Official reference', 'select');
-  expect(ui.options(select)).toEqual([
+  expect(ui.options(defined(select))).toEqual([
     'Not linked',
     'Plate-Loaded · Iso-Lateral Bench Press — 7 lb = 3.18 kg · One side',
   ]);
-  await ui.user.selectOptions(select, '11');
+  await ui.user.selectOptions(defined(select), '11');
   // Selected reference details are shown.
   const note = screen.getByRole('note');
   const noteText = note.textContent;
@@ -172,34 +173,34 @@ test('registering a machine links a reference without filling or changing base w
   expect(noteText).toMatch(/not automatically added/);
   expect(note.querySelector('a')).toHaveAttribute('href', bench.source_url);
   // Base weight stays empty.
-  expect(ui.labelled('Base weight', 'input').value).toBe('');
-  await ui.user.type(ui.labelled('Machine name', 'input'), 'Bench');
+  expect(defined(ui.labelled('Base weight', 'input')).value).toBe('');
+  await ui.user.type(defined(ui.labelled('Machine name', 'input')), 'Bench');
   await ui.submit();
   await waitFor(() => expect(ui.mutations()).toHaveLength(1));
-  expect(ui.mutations()[0].path).toBe('/api/machines');
-  expect(ui.mutations()[0].body.official_weight_id).toBe(11);
-  expect(ui.mutations()[0].body.base_weight).toBeNull();
+  expect(at(ui.mutations(), 0).path).toBe('/api/machines');
+  expect(at(ui.mutations(), 0).body['official_weight_id']).toBe(11);
+  expect(at(ui.mutations(), 0).body['base_weight']).toBeNull();
 });
 
 test('unverified references read Official value unconfirmed and changing brand clears a mismatched link', async () => {
   const ui = mount();
   await ui.settle();
   await openFromSettings('Machine Library', ui.user);
-  await ui.user.click(ui.button('Add machine'));
-  await ui.user.selectOptions(ui.labelled('Brand', 'select'), '1');
-  await ui.user.selectOptions(ui.labelled('Official reference', 'select'), '12');
+  await ui.user.click(defined(ui.button('Add machine')));
+  await ui.user.selectOptions(defined(ui.labelled('Brand', 'select')), '1');
+  await ui.user.selectOptions(defined(ui.labelled('Official reference', 'select')), '12');
   const noteText = screen.getByRole('note').textContent;
   expect(noteText).toMatch(/Official reference: Official value unconfirmed/);
   expect(noteText).toMatch(/제조사 공식 자료를 찾지 못했다/);
   expect(noteText).toMatch(/No official source/);
   expect(noteText).not.toMatch(/0 kg/);
-  await ui.user.selectOptions(ui.labelled('Brand', 'select'), '3');
+  await ui.user.selectOptions(defined(ui.labelled('Brand', 'select')), '3');
   expect(screen.queryAllByRole('note')).toHaveLength(0);
   expect(texts('No official reference data for this brand.').length).toBeGreaterThan(0);
-  await ui.user.type(ui.labelled('Machine name', 'input'), 'Other machine');
+  await ui.user.type(defined(ui.labelled('Machine name', 'input')), 'Other machine');
   await ui.submit();
   await waitFor(() => expect(ui.mutations()).toHaveLength(1));
-  expect(ui.mutations()[0].body.official_weight_id).toBeNull();
+  expect(at(ui.mutations(), 0).body['official_weight_id']).toBeNull();
 });
 
 test('a reference load failure does not block machines and is reported in the form', async () => {
@@ -210,7 +211,7 @@ test('a reference load failure does not block machines and is reported in the fo
   expect(
     within(screen.getByRole('list', { name: 'Machine' })).getAllByRole('listitem'),
   ).toHaveLength(1);
-  await ui.user.click(ui.button('Add machine'));
+  await ui.user.click(defined(ui.button('Add machine')));
   expect(texts('Could not load the official reference.').length).toBeGreaterThan(0);
 });
 
@@ -219,11 +220,11 @@ test('Newtech is selectable on register and its references read Official value u
   await ui.settle();
   await openFromSettings('Machine Library', ui.user);
   expect(screen.getByRole('radio', { name: 'Newtech' })).toBeInTheDocument();
-  await ui.user.click(ui.button('Add machine'));
+  await ui.user.click(defined(ui.button('Add machine')));
   const brandSelect = ui.labelled('Brand', 'select');
-  expect(ui.options(brandSelect)).toContain('Newtech');
-  await ui.user.selectOptions(brandSelect, '4');
-  expect(ui.options(ui.labelled('Official reference', 'select'))).toEqual([
+  expect(ui.options(defined(brandSelect))).toContain('Newtech');
+  await ui.user.selectOptions(defined(brandSelect), '4');
+  expect(ui.options(defined(ui.labelled('Official reference', 'select')))).toEqual([
     'Not linked',
     '온힘 · 온힘 라인업 (모델 미확인) — Official value unconfirmed',
   ]);
@@ -264,7 +265,7 @@ test('the machine form names every field and saves notes and the single-joint ch
   const ui = mount();
   await ui.settle();
   await openFromSettings('Machine Library', ui.user);
-  await ui.user.click(ui.button('Add machine'));
+  await ui.user.click(defined(ui.button('Add machine')));
   const dialog = screen.getByRole('dialog', { name: 'Add machine' });
   const form = within(dialog);
   await ui.user.selectOptions(form.getByRole('combobox', { name: 'Brand' }), '2');
@@ -279,7 +280,7 @@ test('the machine form names every field and saves notes and the single-joint ch
   expect(singleJoint).toBeChecked();
   await ui.submit();
   await waitFor(() => expect(ui.mutations()).toHaveLength(1));
-  expect(ui.mutations()[0].body).toMatchObject({
+  expect(at(ui.mutations(), 0).body).toMatchObject({
     brand_id: 2,
     name: 'Cable Fly',
     notes: 'Pin 3',

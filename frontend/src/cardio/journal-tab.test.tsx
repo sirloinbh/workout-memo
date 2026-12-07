@@ -4,6 +4,7 @@ import { expect, test } from 'vitest';
 
 import { App } from '../app';
 import { fixClock, json, mockApi } from '../test/api';
+import { at } from '../test/at';
 import { openPage } from '../test/nav';
 import type { CardioRecords, CardioSession } from './api';
 
@@ -126,7 +127,7 @@ test('the cardio tab uses the journal period, and changing it keeps the tab', as
   const stats = screen.getByRole('region', { name: 'Cardio stats' });
   expect(stats).toHaveTextContent('2026-10-01 ~ 2026-10-10');
   expect(within(stats).getByLabelText('Period total')).toHaveTextContent('5 km');
-  expect(ui.gets('/api/cardio-sessions')[0].url.search).toBe('?from=2026-10-01&to=2026-10-10');
+  expect(at(ui.gets('/api/cardio-sessions'), 0).url.search).toBe('?from=2026-10-01&to=2026-10-10');
 
   // A preset clears the range from the address but keeps the tab.
   await ui.user.click(screen.getByRole('radio', { name: '1 week' }));

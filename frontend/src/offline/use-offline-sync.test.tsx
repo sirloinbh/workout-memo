@@ -1,6 +1,7 @@
 import { act, renderHook, waitFor } from '@testing-library/react';
 import { afterEach, beforeEach, expect, test, vi } from 'vitest';
 
+import { at } from '../test/at';
 import { listQueue, type QueuedSave, type QueueStore, useQueueStore } from './queue';
 import { useOfflineSync } from './use-offline-sync';
 
@@ -42,7 +43,7 @@ test('retry clears the error, resends the save and empties the queue once the se
   const onSynced = vi.fn();
   const { result } = renderHook(() => useOfflineSync({ onSynced }));
   await waitFor(() => expect(result.current.rejected).toHaveLength(1));
-  expect(result.current.rejected[0].error).toBe('Enter a title');
+  expect(at(result.current.rejected, 0).error).toBe('Enter a title');
   fail = false;
   await act(() => result.current.retry('k'));
   await waitFor(() => expect(result.current.queue).toHaveLength(0));

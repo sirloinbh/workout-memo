@@ -1,5 +1,6 @@
 import { afterEach, beforeEach, expect, test, vi } from 'vitest';
 
+import { at } from '../test/at';
 import { enqueueSave, listQueue, type QueuedSave, type QueueStore, useQueueStore } from './queue';
 import { flushQueue } from './sync';
 
@@ -113,8 +114,8 @@ test('a queued edit that conflicts is resent on the current version and reported
   });
   const put = calls.filter((c) => c.method === 'PUT');
   expect(put).toHaveLength(2);
-  expect(JSON.parse(put[1].body).version).toBe(4);
-  expect(put[1].key).not.toBe('old');
+  expect(JSON.parse(at(put, 1).body).version).toBe(4);
+  expect(at(put, 1).key).not.toBe('old');
   expect(await listQueue()).toEqual([]);
 });
 
@@ -129,5 +130,5 @@ test('a conflicting edit of a log that no longer exists stays rejected', async (
       : json(409, { error: 'This record was edited on another device. Keep your draft.' });
   const result = await flushQueue();
   expect(result.sent).toBe(0);
-  expect((await listQueue())[0].error).toMatch(/deleted or moved/);
+  expect(at(await listQueue(), 0).error).toMatch(/deleted or moved/);
 });

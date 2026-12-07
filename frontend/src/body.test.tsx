@@ -4,6 +4,7 @@ import { expect, test } from 'vitest';
 
 import { App } from './app';
 import { fixClock, json, mockApi } from './test/api';
+import { at } from './test/at';
 import { confirmDelete } from './test/confirm';
 import { findLive } from './test/live';
 import { openPage } from './test/nav';
@@ -414,7 +415,7 @@ test('hovering a record in a trend chart shows its date and value', async () => 
   const ui = await openWeek();
   await waitFor(() => expect(page()).toMatch(/1,002\.5/));
   const hits = ui.chart('Weight').figure.querySelectorAll('[data-slot=chart-hit]');
-  fireEvent.pointerEnter(hits[0]);
+  fireEvent.pointerEnter(at(hits, 0));
   expect(
     within(ui.chart('Weight').figure).getByText('3/4', {
       selector: '[data-slot=chart-tooltip] *',

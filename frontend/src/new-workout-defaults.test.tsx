@@ -5,6 +5,7 @@ import { expect, test } from 'vitest';
 import { App } from './app';
 import type { Progress } from './progress-data';
 import { fixClock, json, mockApi } from './test/api';
+import { at } from './test/at';
 import { openPage } from './test/nav';
 
 // #82: a new journal defaults to today (Asia/Seoul), a date title and today's routine sets.
@@ -44,7 +45,7 @@ const withRoutine = (todayPlan: Progress['today_plan']): Progress => ({
   routine: { id: 7, name: '12-week routine' },
   start_date: today,
   status: 'active',
-  today_plan: todayPlan,
+  ...(todayPlan !== undefined && { today_plan: todayPlan }),
   this_week: [],
   weeks: [],
   previous: {},
@@ -76,7 +77,7 @@ async function openEditor(user: ReturnType<typeof userEvent.setup>) {
     ),
   );
   await waitFor(() => expect(screen.queryByText('Loading records…')).toBeNull());
-  await user.click(screen.getAllByRole('button', { name: 'Log workout' })[0]);
+  await user.click(at(screen.getAllByRole('button', { name: 'Log workout' }), 0));
 }
 
 test('a new journal is dated today with a date title even when another day is browsed', async () => {
@@ -91,8 +92,8 @@ test('a new journal is dated today with a date title even when another day is br
   expect(values('Exercise name')).toEqual(['']);
   expect(values('Total weight kg')).toHaveLength(3);
   // Defaults stay editable.
-  await ui.user.clear(inputs('Journal title')[0]);
-  await ui.user.type(inputs('Journal title')[0], 'Lower body day');
+  await ui.user.clear(at(inputs('Journal title'), 0));
+  await ui.user.type(at(inputs('Journal title'), 0), 'Lower body day');
   expect(inputs('Journal title')[0]).toHaveValue('Lower body day');
 });
 

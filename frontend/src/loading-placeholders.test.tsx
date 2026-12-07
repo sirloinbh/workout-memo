@@ -4,6 +4,7 @@ import { expect, test } from 'vitest';
 
 import { App } from './app';
 import { deferred, fixClock, mockApi } from './test/api';
+import { at } from './test/at';
 import { getLive } from './test/live';
 import { openPage } from './test/nav';
 
@@ -120,7 +121,7 @@ test('the journal save button and status line show a spinner while it saves', as
   const user = userEvent.setup();
   render(<App />);
   await waitFor(() => expect(screen.queryByText('Loading records…')).toBeNull());
-  await user.click(screen.getAllByRole('button', { name: 'Log workout' })[0]);
+  await user.click(at(screen.getAllByRole('button', { name: 'Log workout' }), 0));
   fireEvent.change(document.querySelector('input[maxlength="120"]')!, {
     target: { value: 'Lower body' },
   });

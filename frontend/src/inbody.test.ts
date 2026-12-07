@@ -8,6 +8,7 @@ import {
   rowFromText,
   rowsFromCsv,
 } from './inbody';
+import { at, defined } from './test/at';
 
 // #89: parsing never guesses; unreadable values stay empty.
 test('CSV keeps quotes, BOM, CRLF and finds the delimiter', () => {
@@ -53,7 +54,7 @@ test('dates and numbers are normalized only when unambiguous', () => {
     ['2026-02-30', ''],
     ['', ''],
   ])
-    expect(normalizeDate(value), value).toBe(expected);
+    expect(normalizeDate(defined(value)), value).toBe(expected);
   for (const [value, expected] of [
     ['72.4', '72.4'],
     ['72.4kg', '72.4'],
@@ -62,12 +63,12 @@ test('dates and numbers are normalized only when unambiguous', () => {
     ['', ''],
     ['약 70', ''],
   ])
-    expect(normalizeNumber(value), value).toBe(expected);
+    expect(normalizeNumber(defined(value)), value).toBe(expected);
 });
 
 test('CSV rows follow the chosen columns and keep missing values empty', () => {
   const cells = parseCsv('날짜,체중,체지방률\n2026-10-01,72.4,18.3\n2026-10-08,-,18.1\n잘못,71,');
-  const rows = rowsFromCsv(cells, detectColumns(cells[0]));
+  const rows = rowsFromCsv(cells, detectColumns(at(cells, 0)));
   expect(rows).toEqual([
     {
       date: '2026-10-01',

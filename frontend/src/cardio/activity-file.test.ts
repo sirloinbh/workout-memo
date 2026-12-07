@@ -2,6 +2,7 @@ import './activity-deps-lazy';
 
 import { describe, expect, it, vi } from 'vitest';
 
+import { at, defined } from '../test/at';
 import {
   ActivityFileError,
   parseActivityFile,
@@ -64,7 +65,9 @@ describe('activity files (#119)', () => {
     const gpx = `<gpx xmlns="http://www.topografix.com/GPX/1/1"><trk><type>running</type><trkseg>
       <trkpt lat="37.5" lon="127"><time>2026-11-01T22:10:05Z</time></trkpt>
       <trkpt lat="37.51" lon="127"><time>2026-11-01T22:30:15Z</time></trkpt></trkseg></trk></gpx>`;
-    expect(parseGpx('run.gpx', gpx)[0].external_id).toBe(parseTcx('run.tcx', run)[0].external_id);
+    expect(at(parseGpx('run.gpx', gpx), 0).external_id).toBe(
+      at(parseTcx('run.tcx', run), 0).external_id,
+    );
   });
 
   it('converts across midnight and keeps the minute', () => {
@@ -80,21 +83,27 @@ describe('activity files (#119)', () => {
 
   it('maps the three TCX sports and GPX type words', () => {
     const tcx = (sport: string) =>
-      parseTcx(
-        'a.tcx',
-        `<TrainingCenterDatabase><Activities><Activity Sport="${sport}"><Id>2026-11-01T00:00:00Z</Id>
+      at(
+        parseTcx(
+          'a.tcx',
+          `<TrainingCenterDatabase><Activities><Activity Sport="${sport}"><Id>2026-11-01T00:00:00Z</Id>
         <Lap StartTime="2026-11-01T00:00:00Z"><TotalTimeSeconds>60</TotalTimeSeconds></Lap></Activity></Activities></TrainingCenterDatabase>`,
-      )[0].kind;
+        ),
+        0,
+      ).kind;
     expect([tcx('Running'), tcx('Biking'), tcx('Other')]).toEqual([
       'running',
       'outdoor_cycling',
       'other',
     ]);
     const gpx = (type: string) =>
-      parseGpx(
-        'a.gpx',
-        `<gpx><trk><type>${type}</type><trkseg><trkpt lat="1" lon="1"><time>2026-11-01T00:00:00Z</time></trkpt></trkseg></trk></gpx>`,
-      )[0].kind;
+      at(
+        parseGpx(
+          'a.gpx',
+          `<gpx><trk><type>${type}</type><trkseg><trkpt lat="1" lon="1"><time>2026-11-01T00:00:00Z</time></trkpt></trkseg></trk></gpx>`,
+        ),
+        0,
+      ).kind;
     expect(
       [
         'trail_running',
@@ -139,8 +148,8 @@ describe('activity files (#119)', () => {
   });
 
   it('detects the format from the content when the extension is unknown', () => {
-    expect(parseActivityFile('download', run)[0].format).toBe('tcx');
-    expect(parseActivityFile('download.xml', ride)[0].format).toBe('gpx');
+    expect(at(parseActivityFile('download', run), 0).format).toBe('tcx');
+    expect(at(parseActivityFile('download.xml', ride), 0).format).toBe('gpx');
   });
 
   it('keeps the id to whole seconds and reads a time without a zone as UTC', () => {
@@ -149,7 +158,7 @@ describe('activity files (#119)', () => {
         'a.gpx',
         `<gpx><trk><trkseg><trkpt lat="1" lon="1"><time>${time}</time></trkpt></trkseg></trk></gpx>`,
       )[0];
-    expect(gpx('2026-11-01T22:10:05.123Z').external_id).toBe('2026-11-01T22:10:05Z');
+    expect(defined(gpx('2026-11-01T22:10:05.123Z')).external_id).toBe('2026-11-01T22:10:05Z');
     // Never the browser's local time: the same Seoul date and time on every device.
     expect(gpx('2026-11-01T22:10:05')).toMatchObject({
       external_id: '2026-11-01T22:10:05Z',

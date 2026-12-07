@@ -4,6 +4,7 @@ import { expect, test } from 'vitest';
 
 import { App } from './app';
 import { deferred, fixClock, flushRenders, mockApi } from './test/api';
+import { at, defined } from './test/at';
 import { confirmDelete } from './test/confirm';
 import { queryLive } from './test/live';
 
@@ -158,8 +159,8 @@ test('the records form a named list with edit and delete on each row', async () 
   await ui.select('1 day', '2024-03-01');
   const list = await screen.findByRole('list', { name: 'Workout records' });
   const row = within(list).getAllByRole('listitem')[0];
-  expect(within(row).getByRole('button', { name: 'Edit' })).toBeEnabled();
-  expect(within(row).getByRole('button', { name: /^Delete/ })).toBeEnabled();
+  expect(within(defined(row)).getByRole('button', { name: 'Edit' })).toBeEnabled();
+  expect(within(defined(row)).getByRole('button', { name: /^Delete/ })).toBeEnabled();
 });
 
 // #381: while a delete runs its dialog stays open and the page behind it is inert, so the period
@@ -199,7 +200,7 @@ for (const [period, anchor, from, to] of ranges) {
   test(`${period} at ${anchor} requests inclusive ${from} through ${to}`, async () => {
     const ui = mount();
     await loaded();
-    await ui.select(period, anchor);
+    await ui.select(defined(period), defined(anchor));
     expect(ui.workoutQueries().at(-1)).toBe(`/api/workouts?from=${from}&to=${to}`);
     await loaded();
     expect(chart()).toMatch(/0kg/);
@@ -217,18 +218,18 @@ for (const [period, anchor, from, to] of ranges) {
       return value.toISOString().slice(0, 10);
     };
     const ui = mount([
-      workout(1, from, 100),
-      workout(2, to, 200),
-      workout(3, adjacent(from, -1), 900),
-      workout(4, adjacent(to, 1), 900),
+      workout(1, defined(from), 100),
+      workout(2, defined(to), 200),
+      workout(3, adjacent(defined(from), -1), 900),
+      workout(4, adjacent(defined(to), 1), 900),
     ]);
     await loaded();
-    await ui.select(period, anchor);
+    await ui.select(defined(period), defined(anchor));
     await waitFor(() => expect(stat('Total volume')).toBe('3,000kg'));
     expect(stat('Workout days')).toBe(from === to ? '1 day' : '2 days');
     expect(stat('Completed sets')).toBe('2 sets');
     const plotted = [...chart().matchAll(/([\d,.]+)kg/g)].reduce(
-      (sum, match) => sum + Number(match[1].replaceAll(',', '')),
+      (sum, match) => sum + Number(at(match, 1).replaceAll(',', '')),
       0,
     );
     expect(plotted).toBe(3000);
@@ -260,8 +261,8 @@ test('period statistics and graph combine same-day sessions and refresh after ed
   const weight = within(dialog).getAllByRole<HTMLInputElement>('textbox', {
     name: 'Total weight kg',
   })[0];
-  await ui.user.clear(weight);
-  await ui.user.type(weight, '60');
+  await ui.user.clear(defined(weight));
+  await ui.user.type(defined(weight), '60');
   await ui.user.click(within(dialog).getByRole('button', { name: /Save/ }));
   await waitFor(() => expect(stat('Total volume')).toBe('2,202.5kg'));
   expect(chart()).toMatch(/2,202.5kg/);
@@ -298,8 +299,8 @@ test('a delayed edit keeps the page blocked until it finishes, then the new peri
   const weight = within(dialog).getAllByRole<HTMLInputElement>('textbox', {
     name: 'Total weight kg',
   })[0];
-  await ui.user.clear(weight);
-  await ui.user.type(weight, '150');
+  await ui.user.clear(defined(weight));
+  await ui.user.type(defined(weight), '150');
   await ui.user.click(within(dialog).getByRole('button', { name: /Save/ }));
   expect(screen.queryByRole('radio', { name: '1 month' })).toBeNull();
   await ui.user.keyboard('{Escape}');

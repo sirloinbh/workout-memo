@@ -12,6 +12,7 @@ import {
   json,
   mockApi,
 } from './test/api';
+import { at, defined } from './test/at';
 import { getLive } from './test/live';
 import { openPage } from './test/nav';
 
@@ -176,17 +177,17 @@ function matchingButton(label: RegExp) {
 
 async function fill(ui: UI) {
   await loaded();
-  await ui.user.click(screen.getAllByRole('button', { name: 'Log workout' })[0]);
+  await ui.user.click(at(screen.getAllByRole('button', { name: 'Log workout' }), 0));
   // #28: the editor starts with three sets; these scenarios save a single valid set.
   for (let i = 0; i < 2; i++)
-    await ui.user.click(within(dialog()).getAllByRole('button', { name: 'Delete set' })[0]);
+    await ui.user.click(at(within(dialog()).getAllByRole('button', { name: 'Delete set' }), 0));
   expect(exerciseInputs()).toHaveLength(1);
   // #82: the title starts as today's date; these scenarios replace it.
   await ui.user.clear(titleInput());
   await ui.user.type(titleInput(), 'Recovery workout');
-  await ui.user.type(exerciseInputs()[0], 'Squat');
+  await ui.user.type(at(exerciseInputs(), 0), 'Squat');
   // Set the whole value at once, as a paste would; typing is covered by the NumberInput tests.
-  fireEvent.change(weightInputs()[0], { target: { value: '100.25' } });
+  fireEvent.change(at(weightInputs(), 0), { target: { value: '100.25' } });
   await waitFor(() => expect(weightInputs()[0]).toHaveValue('100.25'));
 }
 function submit() {
@@ -205,19 +206,19 @@ test('refresh offers recovery and restores input without affecting server statis
   // #222: the page header's main button waits until the draft is restored or discarded.
   const headers = document.querySelectorAll<HTMLElement>('[data-slot="page-header"]');
   expect(
-    within(headers[headers.length - 1]).getByRole('button', { name: 'Log workout' }),
+    within(at(headers, headers.length - 1)).getByRole('button', { name: 'Log workout' }),
   ).toBeDisabled();
   await second.user.click(matchingButton(/Restore/));
   expect(titleInput()).toHaveValue('Recovery workout');
   expect(exerciseInputs()[0]).toHaveValue('Squat');
-  expect(Number(weightInputs()[0].value)).toBe(100.25);
+  expect(Number(at(weightInputs(), 0).value)).toBe(100.25);
   expect(dialog().querySelector<HTMLInputElement>('input[type="date"][required]')).toHaveValue(
     '2026-10-15',
   );
   expect(second.mutations(), 'recovery never auto-syncs').toHaveLength(0);
   // The draft is no longer waiting, so the header button is enabled again (behind the dialog).
   expect(
-    within(headers[headers.length - 1]).getByRole('button', {
+    within(at(headers, headers.length - 1)).getByRole('button', {
       name: 'Log workout',
       hidden: true,
     }),
@@ -274,9 +275,9 @@ for (const failure of ['offline', 'timeout'] as const) {
     await ui.user.click(matchingButton(/Retry|save again/i));
     await waitFor(() => expect(ui.mutations()).toHaveLength(2));
     const [a, b] = ui.mutations();
-    expect(key(a), 'mutation has retry key').toBeTruthy();
-    expect(key(b)).toBe(key(a));
-    expect(b.body).toEqual(a.body);
+    expect(key(defined(a)), 'mutation has retry key').toBeTruthy();
+    expect(key(defined(b))).toBe(key(defined(a)));
+    expect(defined(b).body).toEqual(defined(a).body);
   });
 }
 
@@ -292,9 +293,9 @@ test('editing content after an uncertain save uses a new request key', async () 
   submit();
   await waitFor(() => expect(ui.mutations()).toHaveLength(2));
   const [a, b] = ui.mutations();
-  expect(key(a), 'first mutation has a retry key').toBeTruthy();
-  expect(key(b), 'changed mutation has a retry key').toBeTruthy();
-  expect(key(b)).not.toBe(key(a));
+  expect(key(defined(a)), 'first mutation has a retry key').toBeTruthy();
+  expect(key(defined(b)), 'changed mutation has a retry key').toBeTruthy();
+  expect(key(defined(b))).not.toBe(key(defined(a)));
 });
 
 test('lost response retains retry key across refresh and acknowledgment clears draft', async () => {
@@ -304,14 +305,14 @@ test('lost response retains retry key across refresh and acknowledgment clears d
   submit();
   await saveFailed();
   expect(storageSize(), 'response loss preserves draft').toBeGreaterThan(0);
-  const firstKey = key(first.mutations()[0]);
+  const firstKey = key(at(first.mutations(), 0));
   const second = mount();
   await loaded();
   await second.user.click(matchingButton(/Restore/));
   submit();
   await saved();
   expect(firstKey, 'initial request contains retry key').toBeTruthy();
-  expect(key(second.mutations()[0]), 'uncertain outcome reuses persisted key').toBe(firstKey);
+  expect(key(at(second.mutations(), 0)), 'uncertain outcome reuses persisted key').toBe(firstKey);
   mount();
   await loaded();
   expect(recoverButtons()).toHaveLength(0);
@@ -396,7 +397,7 @@ test('the request deadline aborts pending transport and permits an explicit retr
   await ui.user.click(matchingButton(/Retry/));
   await waitFor(() => expect(ui.mutations()).toHaveLength(2));
   const [a, b] = ui.mutations();
-  expect(key(b)).toBe(key(a));
+  expect(key(defined(b))).toBe(key(defined(a)));
 });
 
 test('a conflicting device edit is visible and keeps the local draft', async () => {
@@ -416,7 +417,7 @@ test('a phone on local HTTP can generate a UUID key without randomUUID', async (
   submit();
   await saved();
   expect(ui.mutations()).toHaveLength(1);
-  expect(key(ui.mutations()[0])).toMatch(
+  expect(key(at(ui.mutations(), 0))).toMatch(
     /^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/,
   );
   expect(shows(/Saved to server/).length).toBeGreaterThan(0);
@@ -545,9 +546,9 @@ test('refreshing an edit preserves its original revision so newer device data ca
   submit();
   await waitFor(() => expect(second.mutations()).toHaveLength(1));
   const [request] = second.mutations();
-  expect(request.path).toBe('/api/workouts/71');
-  expect((request.body as Workout).version).toBe(3);
-  expect((request.body as Workout).title).toBe('Unsaved edit');
+  expect(defined(request).path).toBe('/api/workouts/71');
+  expect((defined(request).body as Workout).version).toBe(3);
+  expect((defined(request).body as Workout).title).toBe('Unsaved edit');
   await waitFor(() => expect(shows(/edited on another device/).length).toBeGreaterThan(0));
   expect(storageSize(), 'conflicting edit remains recoverable').toBeGreaterThan(0);
 });
@@ -555,11 +556,11 @@ test('refreshing an edit preserves its original revision so newer device data ca
 test('a new journal starts with three empty set rows and keeps the draft flow', async () => {
   const ui = mount();
   await loaded();
-  await ui.user.click(screen.getAllByRole('button', { name: 'Log workout' })[0]);
+  await ui.user.click(at(screen.getAllByRole('button', { name: 'Log workout' }), 0));
   const names = exerciseInputs();
   // #28, #531: the editor starts with 3 sets of one exercise, so one name field.
   expect(names).toHaveLength(1);
-  expect(names[0].value).toBe('');
+  expect(at(names, 0).value).toBe('');
   expect(weightInputs(), '#28: the editor starts with 3 sets').toHaveLength(3);
   expect(weightInputs().every((e) => Number(e.value) === 0)).toBe(true);
   expect(storageSize(), 'the three-row editor is a local draft').toBeGreaterThan(0);
@@ -596,7 +597,7 @@ test('a set card steps weight by 5 kg and reps by one, with number keypads', asy
 test('unreadable weight text never reaches the draft, so it can still be recovered', async () => {
   const first = mount();
   await fill(first);
-  fireEvent.change(weightInputs()[0], { target: { value: '100.2x' } });
+  fireEvent.change(at(weightInputs(), 0), { target: { value: '100.2x' } });
   expect(weightInputs()[0]).toHaveValue('100.25');
   const saved = storageKeys()
     .map((k) => localStorage.getItem(k))
@@ -626,7 +627,7 @@ test('the indicator says so when the draft could not be kept', async () => {
 test('closing an editor with no changes does not ask', async () => {
   const ui = mount();
   await loaded();
-  await ui.user.click(screen.getAllByRole('button', { name: 'Log workout' })[0]);
+  await ui.user.click(at(screen.getAllByRole('button', { name: 'Log workout' }), 0));
   await ui.user.click(within(dialog()).getByRole('button', { name: 'Close' }));
   expect(screen.queryByRole('region', { name: /New workout record/ })).toBeNull();
   expect(question()).toBeNull();

@@ -18,3 +18,5 @@
 - Keyboard and screen reader paths are the shared brush's: drag, click, Shift+click, Shift+arrow keys, Escape or "Clear", and a status line naming the selected period.
 - The strip starts its value axis at 0 (shared brush behaviour), so a body weight strip looks flat; the zoomed line chart below keeps the fitted axis.
 - A new period with fewer records keeps the part of the range that still fits, else shows everything.
+- Tap targets (#104): the strip's points are at least 44px wide (the first CI run failed the 768px touch checks at 30px), so a long series scrolls sideways inside the strip while the title and the status line stay in view.
+- Visual baselines: 4 files updated from the CI `visual-baselines` artifact (`body-360/390/768/1280.png`), only the Body screen, because each trend now has the strip above its chart.

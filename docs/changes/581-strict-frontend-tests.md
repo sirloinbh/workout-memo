@@ -15,9 +15,9 @@ Part of #581 (epic #574): the last frontend errors under the strictest preset of
 
 ## Notes
 
-- `components/toggle-chips.test.tsx` (not a managed file) is fixed here. The three errors in the managed `components/layout/ai-shell.test.tsx` are fixed centrally (design-system 1.6.1) and arrive with the next sync PR.
+- `components/toggle-chips.test.tsx` (not a managed file) is fixed here. The managed `ai-shell.test.tsx` and `vitals.ts` fixes arrived with sync PR #675.
 - The backend tests are a separate change by another lane, with the same helper shape in `backend/test/at.ts`.
-- Verified with the preset extended locally in `frontend/tsconfig.json` (uncommitted): only the three errors in the managed `ai-shell.test.tsx` remain.
+- Verified with the preset extended locally in `frontend/tsconfig.json` (uncommitted): no errors remain, in the frontend or the backend.
 
 ## Verification
 

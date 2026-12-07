@@ -13,6 +13,8 @@ type Draft = {
   request?: { key: string; body: string; path: string; method: string };
 };
 const draftKey = 'workout-memo:draft:v1';
+/** What the editor holds, without the screen-only set keys; two equal snapshots mean no change (#585). */
+const snapshot = (value: Partial<Workout>) => JSON.stringify(withoutSetKeys(value));
 const draftLifetime = 7 * 86400000;
 function retryKey() {
   if (typeof crypto.randomUUID === 'function') return crypto.randomUUID();
@@ -96,9 +98,17 @@ export function useWorkoutDraft({
   onSaved: () => Promise<unknown>;
 }) {
   const [editor, updateEditorRaw] = useState<Partial<Workout> | null>(null);
+  // #585: what the editor held when it opened (or was restored); the editor is unsaved while it differs.
+  const baseline = useRef<string | null>(null);
+  const track = (value: Partial<Workout> | null) => {
+    if (!value) baseline.current = null;
+    else baseline.current ??= snapshot(value);
+  };
   const updateEditor = (value: Partial<Workout> | null) => {
     if (value) setNewRecords([]);
-    updateEditorRaw(withSetKeys(value));
+    const keyed = withSetKeys(value);
+    track(keyed);
+    updateEditorRaw(keyed);
   };
   const [initialDraft] = useState(readDraft);
   const [recovery, setRecovery] = useState(initialDraft.draft);
@@ -110,14 +120,18 @@ export function useWorkoutDraft({
   const [issues, setIssues] = useState<Record<string, string>>({});
   const draft = useRef<Draft | null>(initialDraft.draft);
   const workoutSaving = useRef(false);
+  // #585: whether the draft in this browser is up to date, for the editor's autosave indicator.
+  const [draftStatus, setDraftStatus] = useState<'idle' | 'saved' | 'error'>('idle');
   function persist(value: Draft | null) {
     draft.current = value;
     try {
       if (value) localStorage.setItem(draftKey, JSON.stringify(value));
       else localStorage.removeItem(draftKey);
       setStorageWarning('');
+      setDraftStatus(value ? 'saved' : 'idle');
       return true;
     } catch {
+      setDraftStatus('error');
       setStorageWarning(
         'Local storage error: saving or clearing the draft failed. If you reload, you may lose your input or see an older draft again.',
       );
@@ -127,6 +141,7 @@ export function useWorkoutDraft({
   function setEditor(value: Partial<Workout> | null) {
     if (workoutSaving.current) return;
     const keyed = withSetKeys(value);
+    track(keyed);
     updateEditorRaw(keyed);
     if (keyed) {
       setNewRecords([]);
@@ -163,8 +178,23 @@ export function useWorkoutDraft({
     sets[i] = { ...current, completed };
     setEditor({ ...latest, sets });
   }
-  async function saveWorkout() {
-    if (!editor || workoutSaving.current) return;
+  /** #585: leaves the editor and deletes its local draft; for "Discard" in the unsaved-changes question. */
+  function discardEditor() {
+    if (workoutSaving.current) return;
+    persist(null);
+    setRecovery(null);
+    setSaveState('Draft discarded');
+    track(null);
+    updateEditorRaw(null);
+  }
+  /** #585: tries again to keep the current input as a local draft after the indicator said it could not. */
+  function retryDraft() {
+    if (editor)
+      persist({ format: 1, savedAt: Date.now(), editor, request: draft.current?.request });
+  }
+  /** Resolves true when the workout was saved on the server or queued on the phone. */
+  async function saveWorkout(): Promise<boolean> {
+    if (!editor || workoutSaving.current) return false;
     // #64: the server's schema checks the input first; nothing is sent while it is invalid.
     // An emptied weight or reps field is undefined; NaN makes the schema answer "Enter ... as a number" (#383).
     const payload = withoutSetKeys(editor);
@@ -179,7 +209,7 @@ export function useWorkoutDraft({
     setIssues(checked.success ? {} : fieldErrors(checked.error));
     if (!checked.success) {
       setSaveState('Check your input · Not sent to the server');
-      return;
+      return false;
     }
     workoutSaving.current = true;
     setSaving(true);
@@ -203,6 +233,7 @@ export function useWorkoutDraft({
       updateEditor(null);
       setSaveState('Saved to server');
       await onSaved();
+      return true;
     } catch (e) {
       // #476: an unreachable server leaves the save on the phone's queue; it is sent when back online.
       // The retry key travels with it, so a save the server did receive is not created twice.
@@ -223,7 +254,7 @@ export function useWorkoutDraft({
         setSaveError('');
         setSaveState('Saved on this phone · Will be sent when you are back online');
         onQueued?.();
-        return;
+        return true;
       }
       setSaveState('Save failed · Unknown whether the server saved it');
       setSaveError(
@@ -233,6 +264,7 @@ export function useWorkoutDraft({
             ? ' It is also kept as a draft on this device, so you can restore it after a reload.'
             : ''),
       );
+      return false;
     } finally {
       workoutSaving.current = false;
       setSaving(false);
@@ -255,6 +287,11 @@ export function useWorkoutDraft({
     renameSet,
     markSet,
     saveWorkout,
+    discardEditor,
+    retryDraft,
+    draftStatus,
+    /** #585: the editor is open and differs from what it opened with. */
+    dirty: !!editor && baseline.current !== null && snapshot(editor) !== baseline.current,
   };
 }
 export type WorkoutDraftState = ReturnType<typeof useWorkoutDraft>;

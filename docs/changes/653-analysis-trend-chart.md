@@ -14,4 +14,4 @@
 
 ## Notes
 
-A date with no best weight is a gap (`—`) instead of a zero-height bar. The analysis visual baselines change (regenerated from the CI artifact).
+A date with no best weight is a gap (`—`) instead of a zero-height bar. 2 files under `e2e/__screenshots__/ui-visual.spec.ts/` were updated from the CI `visual-baselines` artifact: `analysis` at 768 and 1280 (the trend is not drawn at 360 and 390). The artifact also held slightly different `backup` images, but that test passed and the screen is not part of this change, so they were not taken.

@@ -7,7 +7,7 @@ import { App } from './app';
 import { bodyPartLabel } from './labels';
 import { deferred, json, mockApi } from './test/api';
 import { getLive, queryLive } from './test/live';
-import { openPage } from './test/nav';
+import { fullMenu, openPage } from './test/nav';
 
 // The editor tests drive a long multi-step form; under CPU load a single one has taken over
 // the shared 15 s limit, so this file allows a minute per test (#380).
@@ -588,6 +588,8 @@ test('the routine form goes forward one checked step at a time and back to any e
   // A new routine starts again at step 1.
   await ui.toStep(3);
   await ui.click('Cancel');
+  // #647: the form has changes, so Cancel asks before it throws them away.
+  await ui.user.click(await screen.findByRole('button', { name: 'Discard' }));
   await ui.click('Create new routine');
   expect(ui.heading()).toHaveTextContent('Step 1 of 4');
 });
@@ -819,4 +821,60 @@ test('the Routine Builder page has a single h1 from the page header', async () =
   const h1 = screen.getAllByRole('heading', { level: 1 });
   expect(h1).toHaveLength(1);
   expect(h1[0]).toHaveTextContent('Routine Builder');
+});
+
+// #647: the new routine form asks before its changes are thrown away.
+const leaveQuestion = () => screen.queryByRole('dialog', { name: /unsaved changes/ });
+
+test('Cancel on an untouched routine form closes it without asking', async () => {
+  const ui = mount();
+  await openRoutines();
+  await ui.click('Create new routine');
+  await ui.click('Cancel');
+  await waitFor(() =>
+    expect(screen.queryByRole('navigation', { name: 'Routine steps' })).toBeNull(),
+  );
+  expect(leaveQuestion()).toBeNull();
+});
+
+test('Cancel after a change asks; Keep editing keeps the form and Discard closes it', async () => {
+  const ui = mount();
+  await openRoutines();
+  await ui.click('Create new routine');
+  await ui.change('Routine name', 'My plan');
+  await ui.click('Cancel');
+  expect(await screen.findByRole('dialog', { name: /unsaved changes/ })).toBeInTheDocument();
+  await ui.user.click(screen.getByRole('button', { name: 'Keep editing' }));
+  await waitFor(() => expect(leaveQuestion()).toBeNull());
+  expect(screen.getByRole('navigation', { name: 'Routine steps' })).toBeInTheDocument();
+  await ui.click('Cancel');
+  await ui.user.click(await screen.findByRole('button', { name: 'Discard' }));
+  await waitFor(() =>
+    expect(screen.queryByRole('navigation', { name: 'Routine steps' })).toBeNull(),
+  );
+});
+
+test('a menu link with a changed routine form asks first; Keep editing stays, Discard leaves', async () => {
+  const ui = mount();
+  await openRoutines();
+  await ui.click('Create new routine');
+  await ui.change('Routine name', 'My plan');
+  await ui.user.click(within(fullMenu()).getByRole('link', { name: 'My Goals' }));
+  expect(await screen.findByRole('dialog', { name: /unsaved changes/ })).toBeInTheDocument();
+  expect(window.location.pathname).toBe('/routines');
+  await ui.user.click(screen.getByRole('button', { name: 'Keep editing' }));
+  await waitFor(() => expect(leaveQuestion()).toBeNull());
+  expect(window.location.pathname).toBe('/routines');
+  await ui.user.click(within(fullMenu()).getByRole('link', { name: 'My Goals' }));
+  await ui.user.click(await screen.findByRole('button', { name: 'Discard' }));
+  await waitFor(() => expect(window.location.pathname).toBe('/goals'));
+});
+
+test('a menu link with an untouched routine form just goes', async () => {
+  const ui = mount();
+  await openRoutines();
+  await ui.click('Create new routine');
+  await ui.user.click(within(fullMenu()).getByRole('link', { name: 'My Goals' }));
+  await waitFor(() => expect(window.location.pathname).toBe('/goals'));
+  expect(leaveQuestion()).toBeNull();
 });

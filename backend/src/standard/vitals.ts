@@ -42,7 +42,7 @@ export const MAX_BODY_BYTES = 1024;
 /** The path of the screen without a query or fragment (they can hold personal text) and with numbers as `:id`, so rows group per screen. */
 export function normalizePath(raw: unknown): string | undefined {
   if (typeof raw !== 'string' || !raw.startsWith('/')) return undefined;
-  const path = (raw.split(/[?#]/)[0] ?? '').replace(/\/\d+(?=\/|$)/g, '/:id');
+  const path = raw.split(/[?#]/)[0].replace(/\/\d+(?=\/|$)/g, '/:id');
   return path.length > 0 && path.length <= MAX_PATH ? path : undefined;
 }
 

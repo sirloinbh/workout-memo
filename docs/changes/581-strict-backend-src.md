@@ -11,11 +11,12 @@
 | `shared/contract.ts` (and its generated copy `backend/src/contract.ts`)                       | New `nth(list, index)` that returns the item or throws a `RangeError`, used where an index was already checked; the slot placement loop reads the target once and checks it; `rank` has an explicit tuple type; `progressionStep` accepts `undefined` for its optional fields |
 | `backend/src/app.ts`                                                                          | `auth` and `toolsPublicKey` options accept an explicit `undefined`                                                                                                                                                                                                            |
 | `backend/src/server.ts`, `web-push.ts`, `backup.ts`, `backup-schema.ts`, `routes/workouts.ts` | Environment variables, `res.locals` and `req.params` are read with bracket access                                                                                                                                                                                             |
-| `backend/src/records.ts`, `standard/vitals.ts`                                                | The last row and the first split part are checked instead of assumed                                                                                                                                                                                                          |
+| `backend/src/records.ts`                                                                      | The last row is checked instead of assumed                                                                                                                                                                                                                                    |
 
 ## Notes
 
 - No `!` or `as` was added. `nth` throws where the old code would have thrown a `TypeError` on `undefined`, so behavior for valid input is unchanged.
+- `backend/src/standard/vitals.ts` (one error, `raw.split(...)[0].replace`) is a managed file and is left for the central templates (`templates/vitals/backend/src/standard/vitals.ts`); four errors in managed kit tests (`components/layout/ai-shell.test.tsx`, `components/toggle-chips.test.tsx`) are in the same position.
 - Verified locally with the preset extended in `backend/tsconfig.json` and `frontend/tsconfig.json` (uncommitted): the backend source and `shared/contract.ts` report no errors. The backend tests (`backend/test`, about 640 errors) and the frontend are the next steps.
 
 ## Verification

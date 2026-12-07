@@ -1,6 +1,6 @@
 # Next steps
 
-Last updated: **2026-11-18 (Asia/Seoul)**. Update the same file on every working day. Before acting, check the real state of GitHub and the worker again.
+Last updated: **2026-12-07 (Asia/Seoul)**. Update the same file on every working day. Before acting, check the real state of GitHub and the worker again.
 
 ## Update rules
 
@@ -17,8 +17,19 @@ Last updated: **2026-11-18 (Asia/Seoul)**. Update the same file on every working
 | 2     | [#110](https://github.com/sirloinbh/workout-memo/issues/110), [#111](https://github.com/sirloinbh/workout-memo/issues/111) Android package and Play Store (P4) | Groundwork merged (#342): `assetlinks.json` is served (`[]`) and the TWA build guide is in `docs/mobile-app.md`. Package `kr.sirloinbh.workoutmemo`, Play App Signing, PWABuilder | The user builds with PWABuilder and keeps the keystore; then a PR adds the fingerprint to `assetlinks.json`. Open risk: if production is IP-limited, Google cannot fetch the file (fix in `shared-aws-infrastructure`) |
 | 3     | [#120](https://github.com/sirloinbh/workout-memo/issues/120) Nike Run Club import (P4, needs-user)                                                             | Not started                                                                                                                                                                       | Needs the user's Nike data export and its file format                                                                                                                                                                  |
 
+## Blocked on other repos
+
+| Target                                                                                                         | Waiting for            |
+| -------------------------------------------------------------------------------------------------------------- | ---------------------- |
+| [#584](https://github.com/sirloinbh/workout-memo/issues/584) swipe delete with an undo toast                   | design-system#121      |
+| [#643](https://github.com/sirloinbh/workout-memo/issues/643) drag-to-select range on the line charts           | design-system#264      |
+| [#573](https://github.com/sirloinbh/workout-memo/issues/573) scope every table and query to the signed-in user | project-standards#1319 |
+
+The 2026-12-06/07 lane run finished everything else on epic [#574](https://github.com/sirloinbh/workout-memo/issues/574); see the [2026-12-07 log](../daily/2026-12-07.md).
+
 ## User steps
 
+- Check the new screens on the live site at 390x844 and 1440x900 (2026-12-06/07 run): the bottom tab bar, the grouped Settings list, the new charts and bullet goals, the record stamp, and the workout and routine drafts (Back from a changed routine form, then Restore). The deployed commit was not verified by the agents; only main CI and a production health 200.
 - #260 Web Push: the VAPID keys are set. On each device, turn on rest notifications in Settings and check a push on a real phone (together with the #110 phone check).
 - [#110](https://github.com/sirloinbh/workout-memo/issues/110), [#111](https://github.com/sirloinbh/workout-memo/issues/111): build with PWABuilder following `docs/mobile-app.md`, keep the keystore offline, send the SHA-256 fingerprint, and create the Play developer account.
 - [#120](https://github.com/sirloinbh/workout-memo/issues/120) Nike Run Club: request your own data in the Nike account settings and say what file format arrived.

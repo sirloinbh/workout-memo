@@ -381,7 +381,7 @@ function Trend({ metric, rows }: { metric: (typeof metrics)[number]; rows: BodyR
     high = Math.max(...values);
   // A flat series still gets a visible axis; otherwise the line sits 10% inside the extremes.
   const pad = low === high ? 1 : (high - low) * 0.1;
-  const change = values.length > 1 ? values.at(-1)! - values[0] : null;
+  const change = values.length > 1 ? (values.at(-1) ?? 0) - (values[0] ?? 0) : null;
   return (
     <div
       data-slot="body-trend"
@@ -389,7 +389,7 @@ function Trend({ metric, rows }: { metric: (typeof metrics)[number]; rows: BodyR
     >
       <p className="text-right text-meta text-muted-foreground">
         {change === null
-          ? `${fmt(values[0])} ${metric.unit}`
+          ? `${fmt(values[0] ?? 0)} ${metric.unit}`
           : `${change > 0 ? '+' : ''}${fmt(change)} ${metric.unit} vs first record`}
       </p>
       <LineChart

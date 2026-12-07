@@ -276,7 +276,8 @@ export function Routines({ exerciseNames = [] }: { exerciseNames?: readonly stri
               tabIndex={-1}
               className="mb-3 text-body font-semibold outline-none"
             >
-              Step {step + 1} of {routineSteps.length} · {stepName(routineSteps[step], draft)}
+              Step {step + 1} of {routineSteps.length} ·{' '}
+              {stepName(routineSteps[step] ?? routineSteps[0], draft)}
             </h3>
             {step === 0 && <BasicsStep draft={draft} setDraft={setDraft} />}
             {step === 1 && <ScheduleStep draft={draft} setDraft={setDraft} />}

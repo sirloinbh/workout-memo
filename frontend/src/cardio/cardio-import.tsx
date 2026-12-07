@@ -1,6 +1,7 @@
 import { useQueryClient } from '@tanstack/react-query';
 import { useEffect, useMemo, useRef, useState } from 'react';
 
+import { nth } from '../../../shared/contract';
 import { formHint, touchText } from '../components/form-styles';
 import { AlertBanner } from '../components/ui/alert-banner';
 import { Button } from '../components/ui/button';
@@ -171,7 +172,7 @@ export function CardioImport({
         i === index ? { ...r, result: undefined, selected, touched: true } : r,
       );
       return recheck(next, existing, today, {
-        only: affectedBy(next, index, next[index].body),
+        only: affectedBy(next, index, nth(next, index).body),
         defaults: false,
       });
     });
@@ -184,7 +185,7 @@ export function CardioImport({
         i === index ? { ...r, result: undefined, body: { ...r.body, ...change } } : r,
       );
       return recheck(next, existing, today, {
-        only: affectedBy(next, index, current[index].body),
+        only: affectedBy(next, index, nth(current, index).body),
       });
     });
 

@@ -142,7 +142,7 @@ export function parseTcx(file: string, text: string): ImportedActivity[] {
     const laps = children(activity, 'Lap');
     if (!laps.length) throw new ActivityFileError(`${name}: No laps (summary values) found.`);
     const start =
-      instantOf(laps[0].getAttribute('StartTime') ?? '') ??
+      instantOf(laps[0]?.getAttribute('StartTime') ?? '') ??
       instantOf(textOf(child(activity, 'Id')));
     if (!start) throw new ActivityFileError(`${name}: No start time found.`);
     let seconds = 0;
@@ -164,9 +164,8 @@ export function parseTcx(file: string, text: string): ImportedActivity[] {
         heartSeconds += lapSeconds;
         heartSum += average * lapSeconds;
       }
-      const maximum = child(lap, 'MaximumHeartRateBpm')
-        ? numberOf(child(child(lap, 'MaximumHeartRateBpm'), 'Value'))
-        : null;
+      const maximumElement = child(lap, 'MaximumHeartRateBpm');
+      const maximum = maximumElement ? numberOf(child(maximumElement, 'Value')) : null;
       if (maximum !== null) maxHeart = Math.max(maxHeart ?? 0, maximum);
       // Lap/Cadence is the bike's rpm in the schema. Running cadence lives in an extension
       // whose unit (one foot or both) differs between exporters, so it is not read.
@@ -385,7 +384,7 @@ export type ReadResult = {
 // reads FIT files and hands the XML text back to the page, which parses it (#387).
 export type DeferredXml = { file: string; text: string };
 export type ReadOptions = {
-  xml?: 'parse' | 'defer';
+  xml?: 'parse' | 'defer' | undefined;
   // Called after each entry of the chosen ZIP, so a large export shows progress.
   onProgress?: (done: number, total: number) => void;
 };
@@ -461,7 +460,9 @@ export async function readActivityFile(
         return failed(`${file}: No TCX, GPX or FIT files found in the ZIP file.`);
       let done = 0;
       for (const path of paths) {
-        const inner = await readActivityFile(nameOf(path), entries[path], depth + 1, {
+        const bytes = entries[path];
+        if (!bytes) continue;
+        const inner = await readActivityFile(nameOf(path), bytes, depth + 1, {
           xml: options.xml,
         });
         out.activities.push(...inner.activities);

@@ -43,18 +43,18 @@ export function CardioPanel({
   from: string;
   to: string;
   // The service date (Asia/Seoul): a session may not be after it. Tests may pin it.
-  today?: string;
+  today?: string | undefined;
   // Strength workouts the form may link to; it offers those on the session's date.
   workouts: readonly LinkableWorkout[];
   // Called with the list on screen whenever it or its state changes ([] while a new period
   // loads, with 'loading'; [] after a failed first load, with 'error').
-  onSessionsChange?: (sessions: CardioSession[], status: CardioListStatus) => void;
+  onSessionsChange?: ((sessions: CardioSession[], status: CardioListStatus) => void) | undefined;
   // Called after a session is saved or deleted (or found already deleted).
-  onChanged?: () => void;
+  onChanged?: (() => void) | undefined;
   // #117: when set, the form opens for a new session filled in from a routine's cardio item;
   // onPresetUsed tells the caller it was taken, so a later render does not open it again.
-  preset?: CardioPreset | null;
-  onPresetUsed?: () => void;
+  preset?: CardioPreset | null | undefined;
+  onPresetUsed?: (() => void) | undefined;
 }) {
   const queryClient = useQueryClient();
   // #575: the period's sessions come from a query keyed by the range, so a new period starts empty

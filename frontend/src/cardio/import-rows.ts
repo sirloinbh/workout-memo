@@ -20,7 +20,7 @@ export type Row = {
   // The save check, kept on the row and updated only for the rows an edit can affect (#387).
   check: Check;
   // The server's reason after a refused save, until the row is changed.
-  result?: string;
+  result?: string | undefined;
 };
 
 // One request carries at most this many rows (the API's limit, backend/src/routes/cardio.ts).
@@ -56,7 +56,10 @@ export function rangeOf(rows: readonly Pick<Row, 'body' | 'readDate'>[]) {
   if (!dates.length) return null;
   const shift = addDays;
   dates.sort();
-  return { from: shift(dates[0], -1), to: shift(dates[dates.length - 1], 1) };
+  const first = dates[0];
+  const last = dates[dates.length - 1];
+  if (first === undefined || last === undefined) return null;
+  return { from: shift(first, -1), to: shift(last, 1) };
 }
 
 // The preview table shows this many rows at a time (#387): a whole-account export can hold

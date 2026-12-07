@@ -36,7 +36,7 @@ export function parseDuration(parts: DurationParts): { seconds: number } | { err
   if (values.every((text) => text === '')) return { error: 'Enter a workout time' };
   if (values.some((text) => text !== '' && !/^\d+$/.test(text)))
     return { error: 'Enter hours, minutes, and seconds as whole numbers 0 or more' };
-  const [hours, minutes, seconds] = values.map(Number);
+  const [hours = NaN, minutes = NaN, seconds = NaN] = values.map(Number);
   if (minutes > 59 || seconds > 59) return { error: 'Enter minutes and seconds from 0 to 59' };
   const total = hours * 3600 + minutes * 60 + seconds;
   if (total === 0) return { error: 'The workout time must be at least 1 second' };

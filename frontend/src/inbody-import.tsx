@@ -1,6 +1,6 @@
 import React, { useState } from 'react';
 
-import { bodyMeasurementSchema, fieldErrors } from '../../shared/contract';
+import { bodyMeasurementSchema, fieldErrors, nth } from '../../shared/contract';
 import { fieldLabel as stackedLabel, selectField, touchText } from './components/form-styles';
 import {
   Table,
@@ -38,7 +38,7 @@ const labels: Record<Target, string> = {
   body_fat_percent: 'Body fat %',
   skeletal_muscle_kg: 'Skeletal muscle mass kg',
 };
-type Row = PreviewRow & { selected: boolean; result?: string };
+type Row = PreviewRow & { selected: boolean; result?: string | undefined };
 type Csv = { cells: string[][]; columns: Record<Target, number | null> };
 
 // The same shared contract the server uses (#64): empty values are NULL, never 0.
@@ -112,7 +112,7 @@ export function InbodyImport({
         setError('Choose a CSV file with a header row and measurements.');
         return;
       }
-      const columns = detectColumns(cells[0]);
+      const columns = detectColumns(nth(cells, 0));
       setCsv({ cells, columns });
       preview(rowsFromCsv(cells, columns));
       setStatus(
@@ -201,7 +201,7 @@ export function InbodyImport({
                   onChange={(e) => remap(t, e.target.value === '' ? null : Number(e.target.value))}
                 >
                   <option value="">None</option>
-                  {csv.cells[0].map((h, i) => (
+                  {nth(csv.cells, 0).map((h, i) => (
                     <option key={i} value={i}>
                       {h || `Column ${i + 1}`}
                     </option>

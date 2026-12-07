@@ -1,4 +1,5 @@
 import { cardioSessionSchemaFor, fieldErrors } from '../../../shared/contract';
+import { nth } from '../../../shared/contract';
 import { addDays } from '../components/period-nav/periods';
 import type { CardioBody, CardioSession } from './api';
 import { isSameActivity, isSimilarActivity } from './duplicates';
@@ -85,13 +86,13 @@ function checkRow(body: CardioBody, index: number, ctx: Context): Check {
   if (!parsed.success)
     return { kind: 'invalid', text: Object.values(fieldErrors(parsed.error)).join(' · ') };
   const stored = candidates(ctx.existingLookup, body)
-    .map((i) => ctx.existing[i])
+    .map((i) => nth(ctx.existing, i))
     .filter((s) => isSameActivity(s, body))[0];
   if (stored) return { kind: 'blocked', text: `Already imported (${sessionLabel(stored)})` };
   const before = candidates(ctx.rowLookup, body).filter((j) => j < index);
-  const same = (j: number) => isSameActivity(ctx.work[j].body, body);
+  const same = (j: number) => isSameActivity(nth(ctx.work, j).body, body);
   const chosenTwin = before.find(
-    (j) => same(j) && ctx.work[j].selected && canSave(ctx.work[j].check),
+    (j) => same(j) && nth(ctx.work, j).selected && canSave(nth(ctx.work, j).check),
   );
   if (chosenTwin !== undefined)
     return {
@@ -99,14 +100,14 @@ function checkRow(body: CardioBody, index: number, ctx: Context): Check {
       text: `Same activity as row ${chosenTwin + 1}. Clear that row's selection to choose this one`,
     };
   const similar = candidates(ctx.existingLookup, body)
-    .map((i) => ctx.existing[i])
+    .map((i) => nth(ctx.existing, i))
     .filter((s) => isSimilarActivity(s, body))[0];
   if (similar)
     return {
       kind: 'candidate',
       text: `Possible duplicate: existing record ${sessionLabel(similar)}`,
     };
-  const twin = before.find((j) => same(j) || isSimilarActivity(ctx.work[j].body, body));
+  const twin = before.find((j) => same(j) || isSimilarActivity(nth(ctx.work, j).body, body));
   if (twin !== undefined)
     return { kind: 'candidate', text: `Possible duplicate: same as or similar to row ${twin + 1}` };
   return { kind: 'ok', text: 'Ready to save' };
@@ -136,11 +137,12 @@ export function recheck<T extends CheckRow>(
   // block the user's choice (review round 2).
   const chosenLater = (row: T, i: number) =>
     row.body.external_id !== null &&
-    (ctx.rowLookup.byExternal.get(externalKey(row.body)) ?? []).some(
-      (j) => j > i && rows[j].touched && rows[j].selected && isSameActivity(rows[j].body, row.body),
-    );
+    (ctx.rowLookup.byExternal.get(externalKey(row.body)) ?? []).some((j) => {
+      const other = nth(rows, j);
+      return j > i && other.touched && other.selected && isSameActivity(other.body, row.body);
+    });
   for (const i of order) {
-    const row = rows[i];
+    const row = nth(rows, i);
     const follows = defaults && !row.touched;
     // The row's own choice does not change its check, only the rows after it see it.
     work[i] = follows ? { ...row, selected: false } : row;
@@ -159,11 +161,11 @@ export function affectedBy(rows: readonly CheckRow[], index: number, before: Car
   const lookup = buildLookup(rows.map((r) => r.body));
   const found = new Set<number>([index]);
   const around = (body: CardioBody) =>
-    candidates(lookup, body).filter((j) => related(body, rows[j].body));
+    candidates(lookup, body).filter((j) => related(body, nth(rows, j).body));
   for (const j of around(before)) found.add(j);
   const queue = [index, ...found];
   for (let n = 0; n < queue.length; n++)
-    for (const j of around(rows[queue[n]].body))
+    for (const j of around(nth(rows, nth(queue, n)).body))
       if (!found.has(j)) {
         found.add(j);
         queue.push(j);

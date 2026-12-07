@@ -1,6 +1,6 @@
 import React, { useEffect, useRef } from 'react';
 
-import { type Feedback, feedbackLevels } from '../../../shared/contract';
+import { type Feedback, feedbackLevels, nth } from '../../../shared/contract';
 import { AutosaveIndicator } from '../components/inline-edit/autosave-indicator';
 import { ToggleChips } from '../components/toggle-chips';
 import { AlertBanner } from '../components/ui/alert-banner';
@@ -200,8 +200,8 @@ export function WorkoutEditor({
             Completed {editor.sets?.filter(done).length ?? 0} / {editor.sets?.length ?? 0} sets
           </p>
           {setGroups(editor.sets ?? []).map((group) => {
-            const first = group.indexes[0];
-            const head = editor.sets![first];
+            const first = nth(group.indexes, 0);
+            const head = nth(editor.sets ?? [], first);
             const lastIndex = group.indexes.at(-1)!;
             // The group's machine and name apply to every set in it.
             const patchGroup = (patch: Partial<SetRow>) =>
@@ -280,7 +280,7 @@ export function WorkoutEditor({
                   )}
                 </div>
                 {group.indexes.map((i) => {
-                  const s = editor.sets![i];
+                  const s = nth(editor.sets ?? [], i);
                   return (
                     // #105: one card per set; weight and reps take − / + presses and a number
                     // keypad, and the completion button spans the card for a one-handed tap.
@@ -407,7 +407,7 @@ export function WorkoutEditor({
                     // The next set of this exercise is planned until it is marked completed; it follows the group.
                     const sets = [...editor.sets!];
                     sets.splice(lastIndex + 1, 0, {
-                      ...editor.sets![lastIndex],
+                      ...nth(editor.sets ?? [], lastIndex),
                       completed: false,
                       rpe: null,
                       // The memo belongs to the whole workout, so a new set does not copy an older set's memo.

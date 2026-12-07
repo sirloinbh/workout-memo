@@ -129,7 +129,7 @@ export function CardioGoalForm({
     const whole = (text: string, max: number) =>
       text.trim() === '' || (/^\d+$/.test(text.trim()) && Number(text.trim()) <= max);
     if (usesTime && !(whole(draft.minutes, 44640) && whole(draft.seconds, 59)))
-      found.target_duration_sec =
+      found['target_duration_sec'] =
         'Enter minutes (whole number, 0 or more) and seconds (whole number, 0–59)';
     // Metres must be whole (the schema keeps 1 m precision) and the message speaks in metres.
     const metres = num(draft.distance);
@@ -141,7 +141,7 @@ export function CardioGoalForm({
       !Number.isNaN(metres) &&
       (!Number.isInteger(metres) || metres <= 0 || metres > 10_000_000)
     )
-      found.target_distance_km =
+      found['target_distance_km'] =
         'Enter a swimming goal distance as a whole number from 1 to 10,000,000 m';
     if (!parsed.success || Object.keys(found).length) {
       setErrors(found);

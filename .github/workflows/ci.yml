@@ -71,9 +71,17 @@ jobs:
       - name: Dependency licenses (warning only, allow list in docs/dependency-policy.md)
         run: node .standards/license-check.mjs
       - name: SBOM (CycloneDX, from the lockfile)
-        run: npm sbom --package-lock-only --sbom-format cyclonedx > sbom.cdx.json || echo "::warning title=SBOM::npm sbom failed. Check this step's log."
+        # npm sbom stops with EINVALIDPURLTYPE when the root package has no version, and the apps' root package.json has none (#1569).
+        # A version is set for this step only and package.json is put back right after.
+        # The file goes to the runner temp folder, not the workspace: the apps run prettier --check . and would fail on it.
+        run: |
+          cp package.json "$RUNNER_TEMP/package.json.sbom-backup"
+          if [ "$(npm pkg get version)" = "{}" ]; then npm pkg set version=0.0.0; fi
+          npm sbom --package-lock-only --sbom-format cyclonedx > "$RUNNER_TEMP/sbom.cdx.json" || echo "::warning title=SBOM::npm sbom failed. Check this step's log."
+          cp "$RUNNER_TEMP/package.json.sbom-backup" package.json
+          [ -s "$RUNNER_TEMP/sbom.cdx.json" ] || { rm -f "$RUNNER_TEMP/sbom.cdx.json"; echo "::warning title=SBOM::the SBOM file is empty, so no sbom artifact is uploaded."; }
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
-        with: { name: sbom, path: sbom.cdx.json, retention-days: 30, if-no-files-found: warn }
+        with: { name: sbom, path: '${{ runner.temp }}/sbom.cdx.json', retention-days: 30, if-no-files-found: warn }
       - name: DB migration
         # Rule: docs/conventions/database.md (#27). The e2e job runs the same vendored script (#697).
         # .standards/ci-migrate.sh applies all files once with psql (Docker init order), then runs db:migrate to record them.

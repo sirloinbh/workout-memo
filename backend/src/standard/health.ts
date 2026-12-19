@@ -16,7 +16,7 @@
 const COMMIT_PATTERN = /^[0-9a-f]{7,40}$/;
 
 export function appCommit(env: Record<string, string | undefined> = process.env): string | null {
-  const value = env.APP_COMMIT?.trim().toLowerCase();
+  const value = env['APP_COMMIT']?.trim().toLowerCase();
   return value && COMMIT_PATTERN.test(value) ? value : null;
 }
 

@@ -4,9 +4,8 @@ The sync raised `@sirloinbh/auth-client` to 1.2.0 and `eslint-plugin-jsx-a11y-x`
 
 ## Change
 
-| File | Content |
-| --- | --- |
-| `package-lock.json` | Regenerated with `npm install --ignore-scripts --package-lock-only` |
+- `package-lock.json`: regenerated with `npm install --ignore-scripts --package-lock-only`.
+- `backend/src/standard/health.ts`: reads `env['APP_COMMIT']` (project-standards#1694), so `tsc` passes with `noPropertyAccessFromIndexSignature`.
 
 ## Checks
 

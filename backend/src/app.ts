@@ -25,6 +25,7 @@ import { registerLevelRoutes } from './standard/level.js';
 import { apiRateLimit } from './standard/rate-limit.js';
 import { registerToolRoutes } from './standard/tools.js';
 import { registerVitalsRoutes } from './standard/vitals.js';
+import { scopedPool, userScope } from './user-scope.js';
 import { createPushService, type PushService } from './web-push.js';
 import { createWeeklySummary, type WeeklySummary } from './weekly-summary.js';
 // BIGINT values (row_number(), audit_log ids) come back as numbers, and a value above 2^53 throws (ADR-0025).
@@ -34,7 +35,7 @@ types.setTypeParser(1082, (value) => value);
 
 // Feature routes live in routes/; the REST contract is documented in docs/api.md.
 export function createApp(
-  pool: Pool,
+  basePool: Pool,
   options: {
     today?: () => string;
     auth?: express.RequestHandler | undefined;
@@ -45,6 +46,9 @@ export function createApp(
   } = {},
 ) {
   const today = options.today ?? (() => seoulToday());
+  // With the sign-in on, every request's queries run as the signed-in user (#573). A local run without sign-in
+  // uses the plain pool.
+  const pool = options.auth ? scopedPool(basePool) : basePool;
   const app = express();
   app.disable('x-powered-by');
   // project-standards#552: a request ID and one JSON log line for every request, a 401 included.
@@ -56,7 +60,10 @@ export function createApp(
     res.json({ status: 'ok' });
   });
   // #303: the shared sign-in guards every /api route except /api/health, before any route registers.
-  if (options.auth) app.use('/api', options.auth);
+  if (options.auth) {
+    app.use('/api', options.auth);
+    app.use('/api', userScope());
+  }
   app.get('/api/me', meHandler);
   // Backup routes parse their own 10MB body, so they register before the 256kb parser.
   registerBackupRoutes(app, pool, today);

@@ -60,7 +60,14 @@ test('with a session the API answers and /api/me returns the user', async () => 
     assert.equal(me.status, 200);
     // auth-client 1.2.0 adds role, plan, timeZone, locale and consentVersion to /me.
     assert.deepEqual(await me.json(), {
-      user: { ...user, role: 'user', plan: 'free', timeZone: 'Asia/Seoul', locale: 'ko', consentVersion: null },
+      user: {
+        ...user,
+        role: 'user',
+        plan: 'free',
+        timeZone: 'Asia/Seoul',
+        locale: 'ko',
+        consentVersion: null,
+      },
     });
     assert.equal((await fetch(`${base}/brands`, signedIn)).status, 200);
   });

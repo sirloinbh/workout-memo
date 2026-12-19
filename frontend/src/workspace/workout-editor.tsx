@@ -308,13 +308,16 @@ export function WorkoutEditor({
                 </div>
                 {group.indexes.map((i) => {
                   const s = nth(editor.sets ?? [], i);
+                  // The gap under a swipeable card belongs to its wrapper, so the hidden Delete button never shows in it.
+                  const swipeable = (editor.sets?.length ?? 0) > 1;
                   const row = (
                     // #105: one card per set; weight and reps take − / + presses and a number
                     // keypad, and the completion button spans the card for a one-handed tap.
                     <div
                       data-slot="set-row"
                       className={cn(
-                        'mb-3 grid gap-x-3 gap-y-2.5 rounded-lg border border-border bg-card p-3 md:grid-cols-2',
+                        'grid gap-x-3 gap-y-2.5 rounded-lg border border-border bg-card p-3 md:grid-cols-2',
+                        !swipeable && 'mb-3',
                         done(s) && 'border-primary/60',
                       )}
                     >
@@ -421,11 +424,11 @@ export function WorkoutEditor({
                   );
                   // #584: swipe left (or Tab to the hidden button) deletes the set and offers Undo. The last
                   // set stays, so a lone set is a plain card.
-                  return (editor.sets?.length ?? 0) > 1 ? (
+                  return swipeable ? (
                     <SwipeToDelete
                       key={s._key ?? i}
                       itemLabel={`set ${i + 1}`}
-                      className="rounded-lg"
+                      className="mb-3 rounded-lg"
                       onDelete={() => removeSet(i)}
                     >
                       {row}

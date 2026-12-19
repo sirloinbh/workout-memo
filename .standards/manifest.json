@@ -336,7 +336,7 @@
     },
     "backend/src/standard/health.ts": {
       "mode": "full",
-      "sha256": "cf54e90b6aba8ab3ba9cd784707f229a24cdfc2505578f932537d0e76b5e8144",
+      "sha256": "033b913bc09cad18d90dffc2e86055490075b2e41d71cc7de564ed87919c9544",
       "source": "templates/app/backend/src/standard/health.ts"
     },
     "backend/src/standard/http.ts": {

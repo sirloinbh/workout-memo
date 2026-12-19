@@ -23,11 +23,6 @@ export type Access = { ownerUserId: string | undefined; isolated: boolean };
 // tables) and what reaches shared or whole-file state.
 const ownerOnlyPaths = ['/level', '/backup/restore'];
 
-/** True when the running request is the owner's (or when no access rule is set, as in tests and local runs). */
-export function currentIsOwner(): boolean {
-  return current.getStore()?.owner ?? true;
-}
-
 /** Whether the connection's role is subject to row-level security: not a superuser and without BYPASSRLS. */
 export async function dbIsolated(pool: Pick<Pool, 'query'>): Promise<boolean> {
   const { rows } = await pool.query<{ isolated: boolean }>(

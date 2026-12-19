@@ -70,24 +70,16 @@ export async function saveVitals(db: VitalsDb, samples: VitalSample[]): Promise<
     values.push(s.name, s.value, s.path, s.device);
     return `($${i * 4 + 1}, $${i * 4 + 2}, $${i * 4 + 3}, $${i * 4 + 4})`;
   });
-  await db.query(
-    `INSERT INTO web_vitals (name, value, path, device) VALUES ${rows.join(', ')}`,
-    values,
-  );
+  await db.query(`INSERT INTO web_vitals (name, value, path, device) VALUES ${rows.join(', ')}`, values);
 }
 
 /** Deletes samples past the retention. */
 export async function pruneVitals(db: VitalsDb): Promise<void> {
-  await db.query(
-    `DELETE FROM web_vitals WHERE created_at < now() - make_interval(days => ${RETENTION_DAYS})`,
-  );
+  await db.query(`DELETE FROM web_vitals WHERE created_at < now() - make_interval(days => ${RETENTION_DAYS})`);
 }
 
 /** Registers `POST /api/vitals`: 204 when stored, 400 for a body that is not a beacon, 204 without storing past the per-minute cap. */
-export function registerVitalsRoutes(
-  app: Express,
-  deps: { db: VitalsDb; now?: () => number },
-): void {
+export function registerVitalsRoutes(app: Express, deps: { db: VitalsDb; now?: () => number }): void {
   const now = deps.now ?? Date.now;
   let windowStart = 0;
   let count = 0;
@@ -122,13 +114,7 @@ export function registerVitalsRoutes(
       res.status(204).end();
     } catch (error) {
       // A lost sample is not worth an error screen; the message is logged, the body never is.
-      console.error(
-        JSON.stringify({
-          level: 'error',
-          event: 'vitals_save_failed',
-          message: error instanceof Error ? error.message : 'unknown',
-        }),
-      );
+      console.error(JSON.stringify({ level: 'error', event: 'vitals_save_failed', message: error instanceof Error ? error.message : 'unknown' }));
       res.status(204).end();
     }
   });

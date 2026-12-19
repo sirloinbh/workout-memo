@@ -1,12 +1,23 @@
 import { fireEvent, render, screen, waitFor, within } from '@testing-library/react';
+import { act } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
-import { expect, test } from 'vitest';
+import { expect, test, vi } from 'vitest';
 
 import { App } from './app';
+import { toastWithUndo } from './components/toasts/toasts';
 import { deferred, fixClock, flushRenders, mockApi } from './test/api';
 import { at, defined } from './test/at';
-import { confirmDelete } from './test/confirm';
 import { queryLive } from './test/live';
+
+// #584: a delete waits for its Undo toast; the test lets that window end by hand.
+vi.mock('./components/toasts/toasts', () => ({ toastWithUndo: vi.fn() }));
+const lastUndo = () => {
+  const options = vi.mocked(toastWithUndo).mock.lastCall?.[0];
+  if (!options) throw new Error('no undo toast was shown');
+  return options;
+};
+/** Lets the undo window of the last delete end, which sends the DELETE. */
+const expireDelete = () => act(() => lastUndo().onExpire?.());
 
 type Workout = {
   id: number;
@@ -68,6 +79,7 @@ function mount(initial: Workout[] = []) {
     flush: () => flushRenders(api),
     requests: api.requests,
     workoutQueries,
+    writes: () => api.requests.filter((r) => r.method !== 'GET'),
     holdNextWorkouts() {
       const gate = deferred();
       holdWorkouts = gate.promise;
@@ -160,12 +172,12 @@ test('the records form a named list with edit and delete on each row', async () 
   const list = await screen.findByRole('list', { name: 'Workout records' });
   const row = within(list).getAllByRole('listitem')[0];
   expect(within(defined(row)).getByRole('button', { name: 'Edit' })).toBeEnabled();
-  expect(within(defined(row)).getByRole('button', { name: /^Delete/ })).toBeEnabled();
+  expect(within(defined(row)).getByRole('button', { name: 'Delete Record 1' })).toBeEnabled();
 });
 
-// #381: while a delete runs its dialog stays open and the page behind it is inert, so the period
-// cannot change mid-delete; when it finishes, the selected period refetches without the record.
-test('a delayed delete keeps its dialog open, then refreshes the selected period', async () => {
+// #584: a delete hides the row and waits for its Undo toast; when the window ends and the request
+// finishes, the selected period refetches without the record.
+test('a delayed delete hides the row at once, then refreshes the selected period', async () => {
   const ui = mount([
     workout(1, '2024-02-29', 100),
     workout(2, '2024-03-01', 200),
@@ -176,13 +188,14 @@ test('a delayed delete keeps its dialog open, then refreshes the selected period
   await waitFor(() => expect(rows()).toHaveLength(1));
   const pending = ui.holdNextMutation();
   await ui.user.click(screen.getByRole('button', { name: 'Delete Record 1' }));
-  await confirmDelete(ui.user);
-  expect(screen.getByRole('dialog')).toBeInTheDocument();
+  expect(rows()).toHaveLength(0);
+  expect(ui.writes()).toHaveLength(0);
   const requestCount = ui.workoutQueries().length;
+  expireDelete();
+  await waitFor(() => expect(ui.writes()).toHaveLength(1));
   pending.resolve();
   await waitFor(() => expect(ui.workoutQueries()).toHaveLength(requestCount + 1));
   expect(ui.workoutQueries().at(-1)).toBe('/api/workouts?from=2024-02-29&to=2024-02-29');
-  await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
   await waitFor(() => expect(stat('Total volume')).toBe('0kg'));
   expect(queryLive('alert')).toBeNull();
 });
@@ -267,7 +280,7 @@ test('period statistics and graph combine same-day sessions and refresh after ed
   await waitFor(() => expect(stat('Total volume')).toBe('2,202.5kg'));
   expect(chart()).toMatch(/2,202.5kg/);
   await ui.user.click(screen.getByRole('button', { name: 'Delete Record 3' }));
-  await confirmDelete(ui.user);
+  expireDelete();
   await waitFor(() => expect(stat('Total volume')).toBe('1,602.5kg'));
   expect(stat('Workout days')).toBe('1 day');
   expect(stat('Completed sets')).toBe('3 sets');
@@ -275,10 +288,10 @@ test('period statistics and graph combine same-day sessions and refresh after ed
   expect(rows()).toHaveLength(2);
   for (const id of [1, 2]) {
     await ui.user.click(screen.getByRole('button', { name: `Delete Record ${id}` }));
-    await confirmDelete(ui.user);
+    expireDelete();
     await waitFor(() => expect(rows()).toHaveLength(2 - id));
   }
-  expect(stat('Workout days')).toBe('0 days');
+  await waitFor(() => expect(stat('Workout days')).toBe('0 days'));
   expect(stat('Completed sets')).toBe('0 sets');
   expect(stat('Total volume')).toBe('0kg');
   expect(chart()).not.toMatch(/[1-9][\d,.]*kg/);
@@ -387,18 +400,18 @@ test('workout list card names its count, links to the journal and starts a recor
   expect(screen.getByRole('region', { name: 'New workout record' })).toBeInTheDocument();
 });
 
-// #381: a double click on Delete sends one DELETE, not a second one that would answer 404.
-test('double-clicking the delete confirmation sends one DELETE', async () => {
+// #381, #584: a double click on Delete hides the row once and sends one DELETE, not a second one that would answer 404.
+test('double-clicking delete sends one DELETE', async () => {
   const ui = mount([workout(1, '2024-03-01', 200)]);
   await loaded();
   await ui.select('1 day', '2024-03-01');
   const pending = ui.holdNextMutation();
-  await ui.user.click(await screen.findByRole('button', { name: 'Delete Record 1' }));
-  const button = within(screen.getByRole('dialog')).getByRole('button', { name: 'Delete' });
-  await ui.user.dblClick(button);
+  await ui.user.dblClick(await screen.findByRole('button', { name: 'Delete Record 1' }));
+  expect(vi.mocked(toastWithUndo)).toHaveBeenCalledTimes(1);
+  expireDelete();
   pending.resolve();
-  await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
-  expect(ui.requests.filter((r) => r.method === 'DELETE')).toHaveLength(1);
+  await waitFor(() => expect(rows()).toHaveLength(0));
+  await waitFor(() => expect(ui.requests.filter((r) => r.method === 'DELETE')).toHaveLength(1));
   expect(queryLive('alert')).toBeNull();
 });
 
@@ -411,4 +424,17 @@ test('the volume card has one visible title and no legend', async () => {
     .closest('[data-slot=card]')!;
   expect(card.querySelector('[data-slot=card-action]')).toBeNull();
   expect(card.querySelector('figure')).toHaveClass('[&_figcaption]:sr-only');
+});
+
+test('Undo brings a deleted journal back and sends nothing', async () => {
+  const ui = mount([workout(1, '2024-02-29', 100)]);
+  await loaded();
+  await ui.select('1 day', '2024-02-29');
+  await waitFor(() => expect(rows()).toHaveLength(1));
+  await ui.user.click(screen.getByRole('button', { name: 'Delete Record 1' }));
+  expect(rows()).toHaveLength(0);
+  expect(lastUndo().message).toBe('Deleted "Record 1"');
+  act(() => lastUndo().onUndo());
+  await waitFor(() => expect(rows()).toHaveLength(1));
+  expect(ui.writes()).toHaveLength(0);
 });

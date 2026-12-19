@@ -3,11 +3,15 @@ import userEvent from '@testing-library/user-event';
 import { expect, test, vi } from 'vitest';
 
 import { App } from './app';
+import { toastWithUndo } from './components/toasts/toasts';
 import { deviceNow, json, mockApi } from './test/api';
 import { at, defined } from './test/at';
 import { fakeClock, installFakeTimerHarness, waitForFake as waitFor } from './test/fake-timers';
 
 installFakeTimerHarness();
+
+// #584: the undo toast is replaced so a test can press Undo without a toaster on fake timers.
+vi.mock('./components/toasts/toasts', () => ({ toastWithUndo: vi.fn() }));
 
 type SetInput = {
   exercise: string;
@@ -274,4 +278,23 @@ test('deleting the second of three sets keeps the third set completed and its un
   // The quick second tap right after completing is a double tap: the guard follows the set, not the index.
   await ui.user.click(defined(completion(1)));
   expect(pressed(1), 'a repeat tap does not undo it').toBe('true');
+});
+
+// #584: Delete set offers Undo, which puts the set back in the same place with its state.
+test('Undo puts a deleted set back at its place, still completed', async () => {
+  const ui = mount();
+  await openNew(ui);
+  await ui.user.click(defined(completion(1)));
+  expect(pressed(1)).toBe('true');
+  await ui.user.click(at(screen.getAllByRole('button', { name: 'Delete set' }), 1));
+  expect(screen.getAllByRole('button', { name: /Set \d+ done/ })).toHaveLength(2);
+  expect(pressed(1), 'the former third set moved up').toBe('false');
+
+  const toastOptions = vi.mocked(toastWithUndo).mock.lastCall?.[0];
+  expect(toastOptions?.message).toBe('Set 2 deleted');
+  act(() => toastOptions?.onUndo());
+  expect(screen.getAllByRole('button', { name: /Set \d+ done/ })).toHaveLength(3);
+  expect(pressed(0)).toBe('false');
+  expect(pressed(1), 'the restored second set is completed again').toBe('true');
+  expect(pressed(2)).toBe('false');
 });

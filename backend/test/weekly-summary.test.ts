@@ -61,11 +61,14 @@ test('the text lists days, volume, records and, when there are goals, their prog
 const user = { id: 'u1', email: 'me@example.com', name: 'Me', image: null };
 function fakePool() {
   const queries: { sql: string; params: unknown[] }[] = [];
+  const query = async (sql: string, params: unknown[] = []) => {
+    queries.push({ sql, params });
+    return { rows: /SELECT enabled/.test(sql) ? [{ enabled: true }] : [] };
+  };
+  // A signed-in request's queries run on a connection that is told the user (#573), so the fake has one.
   const pool = {
-    query: async (sql: string, params: unknown[] = []) => {
-      queries.push({ sql, params });
-      return { rows: /SELECT enabled/.test(sql) ? [{ enabled: true }] : [] };
-    },
+    query,
+    connect: async () => ({ query, release: () => undefined }),
   } as unknown as Pool;
   return { pool, queries };
 }

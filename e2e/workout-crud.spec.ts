@@ -63,9 +63,11 @@ test('Create, view, edit, and delete workout journals in the browser and store t
   await expect(row(page)).toContainText('600 kg');
 
   // Delete
-  await page.getByRole('button', { name: `Delete ${title}` }).click();
-  await page.getByRole('dialog').getByRole('button', { name: 'Delete', exact: true }).click();
+  // #584: the row goes at once and the request is sent when the Undo toast ends (6 seconds).
+  await page.getByRole('button', { name: `Delete ${title}`, exact: true }).click();
   await expect(row(page)).toHaveCount(0);
+  await expect(page.getByRole('button', { name: 'Undo' })).toBeVisible();
+  await expect(page.getByRole('button', { name: 'Undo' })).toBeHidden({ timeout: 15_000 });
   await page.reload();
   await showDay(page);
   await expect(row(page)).toHaveCount(0);

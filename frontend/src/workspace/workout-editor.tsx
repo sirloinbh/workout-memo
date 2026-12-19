@@ -425,7 +425,7 @@ export function WorkoutEditor({
                     <SwipeToDelete
                       key={s._key ?? i}
                       itemLabel={`set ${i + 1}`}
-                      className="mb-3 rounded-lg"
+                      className="rounded-lg"
                       onDelete={() => removeSet(i)}
                     >
                       {row}

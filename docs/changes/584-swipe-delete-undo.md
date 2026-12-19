@@ -16,3 +16,7 @@ Deleting a set in the editor and deleting a workout journal no longer asks first
 ## Tests
 
 `npm run test -w frontend -- src/period.test.tsx src/set-completion.test.tsx src/workout-draft.test.tsx`: passed. `npm run lint`, `npm run typecheck`, `npm run format:check` passed. Full suite and e2e run in CI. A swipe check on a phone stays a user step.
+
+## Follow-up: controls inside a swipe row keep their clicks
+
+Design-system 1.9.0 (the sync in #684) made `SwipeToDelete` capture the pointer on every press in its row. A captured pointer sends the release elsewhere, so a click on a button inside the row never fired: "Delete set" did nothing and main CI (`workout-crud`, `offline-save`) failed after the #686 merge. `workspace/own-press.ts` is put on the content of each swipe row (set card, journal row): a press that starts on a button, link, field or summary stops there, and a press on plain area still swipes. The shared component should capture only after a clear horizontal move; that fix belongs in sirloinbh/design-system (reported to the coordinator).

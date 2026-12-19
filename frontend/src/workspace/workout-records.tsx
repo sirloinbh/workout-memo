@@ -24,6 +24,7 @@ import {
   vol,
   type Workout,
 } from './model';
+import { ownPress } from './own-press';
 import { useWrite } from './use-write';
 
 export type RecordsProps = {
@@ -130,7 +131,10 @@ export function WorkoutRecords({
                 onDelete={() => remove(w)}
                 className="w-full"
               >
-                <div className="flex min-h-11 flex-wrap items-center gap-3 py-4 md:flex-nowrap md:gap-4">
+                <div
+                  className="flex min-h-11 flex-wrap items-center gap-3 py-4 md:flex-nowrap md:gap-4"
+                  onPointerDown={ownPress}
+                >
                   <div className="flex size-12 shrink-0 flex-col items-center justify-center rounded-md bg-muted">
                     <strong className="text-title leading-none font-medium">
                       {Number(cleanDate(w.date).slice(8))}

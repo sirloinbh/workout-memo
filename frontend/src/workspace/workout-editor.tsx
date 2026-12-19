@@ -32,6 +32,7 @@ import {
   statusNotice,
   weightStep,
 } from './model';
+import { ownPress } from './own-press';
 import type { WorkoutDraftState } from './use-workout-draft';
 
 /**
@@ -315,6 +316,7 @@ export function WorkoutEditor({
                     // keypad, and the completion button spans the card for a one-handed tap.
                     <div
                       data-slot="set-row"
+                      onPointerDown={ownPress}
                       className={cn(
                         'grid gap-x-3 gap-y-2.5 rounded-lg border border-border bg-card p-3 md:grid-cols-2',
                         !swipeable && 'mb-3',

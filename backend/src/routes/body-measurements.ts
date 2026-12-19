@@ -26,7 +26,7 @@ export function registerBodyMeasurementRoutes(app: express.Express, pool: Pool) 
     const b = bodyMeasurementSchema.parse(req.body);
     // One record per date: an existing date is a 409, never an implicit overwrite.
     const r = await pool.query(
-      `INSERT INTO body_measurements(date,body_weight_kg,body_fat_percent,skeletal_muscle_kg) VALUES($1,$2,$3,$4) ON CONFLICT (date) DO NOTHING RETURNING ${bodyColumns}`,
+      `INSERT INTO body_measurements(date,body_weight_kg,body_fat_percent,skeletal_muscle_kg) VALUES($1,$2,$3,$4) ON CONFLICT (user_id, date) DO NOTHING RETURNING ${bodyColumns}`,
       [b.date, b.body_weight_kg, b.body_fat_percent, b.skeletal_muscle_kg],
     );
     if (r.rowCount) res.status(201).json(r.rows[0]);

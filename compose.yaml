@@ -33,6 +33,8 @@ services:
       VAPID_SUBJECT: ${VAPID_SUBJECT:-}
       # #346: shared-ai's public key; set, the API serves its AI tools at /internal/tools (#334).
       AI_TOOLS_PUBLIC_KEY: ${AI_TOOLS_PUBLIC_KEY:-}
+      # The shared-auth user id of the owner (#573): while the database role skips row-level security, only this user may use the API.
+      OWNER_USER_ID: ${OWNER_USER_ID:-}
     networks:
       default: {}
       shared-auth: {}

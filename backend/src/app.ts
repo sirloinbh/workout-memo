@@ -25,7 +25,7 @@ import { registerLevelRoutes } from './standard/level.js';
 import { apiRateLimit } from './standard/rate-limit.js';
 import { registerToolRoutes } from './standard/tools.js';
 import { registerVitalsRoutes } from './standard/vitals.js';
-import { scopedPool, userScope } from './user-scope.js';
+import { type Access, scopedPool, toolsAsCaller, userScope } from './user-scope.js';
 import { createPushService, type PushService } from './web-push.js';
 import { createWeeklySummary, type WeeklySummary } from './weekly-summary.js';
 // BIGINT values (row_number(), audit_log ids) come back as numbers, and a value above 2^53 throws (ADR-0025).
@@ -39,6 +39,8 @@ export function createApp(
   options: {
     today?: () => string;
     auth?: express.RequestHandler | undefined;
+    /** Who may use the API while the database does not keep users apart (#573); see user-scope.ts. Unset: everyone. */
+    access?: Access | undefined;
     push?: PushService;
     weeklySummary?: WeeklySummary;
     /** shared-ai's public key (PEM); without it the AI tool routes are off (project-standards#559). */
@@ -62,7 +64,7 @@ export function createApp(
   // #303: the shared sign-in guards every /api route except /api/health, before any route registers.
   if (options.auth) {
     app.use('/api', options.auth);
-    app.use('/api', userScope());
+    app.use('/api', userScope(options.access));
   }
   app.get('/api/me', meHandler);
   // Backup routes parse their own 10MB body, so they register before the 256kb parser.
@@ -93,7 +95,7 @@ export function createApp(
   // #822: shared-ai signs the tool and jti claims (project-standards#670), so the app requires them.
   registerToolRoutes(app, {
     app: 'workout-memo',
-    tools,
+    tools: options.auth ? toolsAsCaller(tools) : tools,
     pool,
     publicKey: options.toolsPublicKey,
     requireBinding: true,

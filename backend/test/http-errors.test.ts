@@ -172,7 +172,7 @@ test('routes registered before the JSON 404 still answer, including the backup r
   await withApi(
     () => ({ rows: [] }),
     async (base) => {
-      assert.deepEqual(await call(base + '/health'), { status: 200, body: { status: 'ok' } });
+      assert.deepEqual(await call(base + '/health'), { status: 200, body: { status: 'ok', commit: null } });
       // The backup routes come first with their own parser; a broken body still reaches the handler.
       assert.deepEqual(
         await call(base + '/backup/preview', {

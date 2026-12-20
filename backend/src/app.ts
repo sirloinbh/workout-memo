@@ -20,6 +20,7 @@ import { appErrors } from './routes/shared.js';
 import { registerWeightStepRoutes } from './routes/weight-steps.js';
 import { registerWorkoutRoutes } from './routes/workouts.js';
 import { setInt8Parser } from './standard/db.js';
+import { healthBody } from './standard/health.js';
 import { errorHandler, notFound, requestLog } from './standard/http.js';
 import { registerLevelRoutes } from './standard/level.js';
 import { apiRateLimit } from './standard/rate-limit.js';
@@ -57,7 +58,7 @@ export function createApp(
   // #361: the health check registers before the sign-in, so it never depends on the auth package skipping it.
   app.get('/api/health', async (_req, res) => {
     await pool.query('SELECT 1');
-    res.json({ status: 'ok' });
+    res.json(healthBody());
   });
   // #303: the shared sign-in guards every /api route except /api/health, before any route registers.
   if (options.auth) {

@@ -17,7 +17,7 @@ type Workout = z.infer<typeof workoutSchema>;
 export async function listWorkouts(db: Db, range: { from: string; to: string }) {
   return (
     await db.query(
-      `SELECT w.*,COALESCE(json_agg(to_jsonb(s) - 'superset' ORDER BY s.position) FILTER(WHERE s.id IS NOT NULL),'[]') sets FROM workouts w LEFT JOIN sets s ON s.workout_id=w.id WHERE w.date BETWEEN $1 AND $2 GROUP BY w.id ORDER BY w.date DESC,w.id DESC`,
+      `SELECT w.id,w.date,w.title,w.notes,w.created_at,w.version,w.feedback,COALESCE(json_agg(to_jsonb(s) - 'superset' - 'user_id' ORDER BY s.position) FILTER(WHERE s.id IS NOT NULL),'[]') sets FROM workouts w LEFT JOIN sets s ON s.workout_id=w.id WHERE w.date BETWEEN $1 AND $2 GROUP BY w.id ORDER BY w.date DESC,w.id DESC`,
       [range.from, range.to],
     )
   ).rows;

@@ -29,7 +29,7 @@ export function registerWeightStepRoutes(app: express.Express, pool: Pool, today
     else
       await pool.query(
         `INSERT INTO exercise_weight_steps(exercise, weight_step) VALUES($1,$2)
-         ON CONFLICT (exercise) DO UPDATE SET weight_step=EXCLUDED.weight_step`,
+         ON CONFLICT (user_id, exercise) DO UPDATE SET weight_step=EXCLUDED.weight_step`,
         [key, s.weight_step],
       );
     res.json({

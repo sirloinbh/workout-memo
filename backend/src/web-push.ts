@@ -1,5 +1,5 @@
 import type { Pool } from 'pg';
-import webpush from 'web-push';
+import { sendNotification } from 'web-push';
 
 import type { PushSubscriptionInput } from './contract.js';
 
@@ -41,7 +41,7 @@ function webPushSender(config: PushConfig): PushSender {
       urgency: 'high' as const,
       timeout: sendTimeoutMs,
     };
-    await webpush.sendNotification(subscription, JSON.stringify(payload), requestOptions);
+    await sendNotification(subscription, JSON.stringify(payload), requestOptions);
   };
 }
 

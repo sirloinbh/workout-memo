@@ -2,6 +2,7 @@ import type { Pool } from 'pg';
 
 import { exerciseKeySql } from './domain.js';
 import { newRecordsFor } from './records.js';
+import { runAsUser } from './user-scope.js';
 import type { PushPayload, PushService } from './web-push.js';
 
 // #485: the weekly summary push. Sunday 21:00 Asia/Seoul (user decision, 2026-11-25), off until turned on, and
@@ -71,24 +72,28 @@ export function createWeeklySummary(
   const now = options.now ?? Date.now;
   const log = options.log ?? ((message: string) => console.error(message));
 
-  /** The summary of Monday `from` to Sunday, or null when that week has no completed workout. */
-  async function buildSummary(from: string): Promise<WeekSummary | null> {
+  /**
+   * The summary of Monday `from` to Sunday for one user, or null when that week has no completed workout. The user
+   * filter is explicit as well as the row-level policy, so the numbers are one person's even while the database role
+   * skips the policy (#573).
+   */
+  async function buildSummary(from: string, userId: string): Promise<WeekSummary | null> {
     const to = isoDate(Date.parse(`${from}T00:00:00Z`) + 6 * dayMs);
     const totals = (
       await pool.query(
         `SELECT count(DISTINCT w.id)::int workouts, count(DISTINCT w.date)::int days,
                 coalesce(sum(s.weight * s.reps), 0)::float8 volume
          FROM workouts w JOIN sets s ON s.workout_id=w.id
-         WHERE s.completed AND w.date BETWEEN $1 AND $2`,
-        [from, to],
+         WHERE s.completed AND w.date BETWEEN $1 AND $2 AND w.user_id = $3`,
+        [from, to, userId],
       )
     ).rows[0] as { workouts: number; days: number; volume: number };
     if (!totals.workouts) return null;
     const ids = (
       await pool.query(
         `SELECT DISTINCT w.id FROM workouts w JOIN sets s ON s.workout_id=w.id
-         WHERE s.completed AND w.date BETWEEN $1 AND $2`,
-        [from, to],
+         WHERE s.completed AND w.date BETWEEN $1 AND $2 AND w.user_id = $3`,
+        [from, to, userId],
       )
     ).rows as { id: number }[];
     let records = 0;
@@ -99,11 +104,11 @@ export function createWeeklySummary(
         `SELECT count(*)::int total,
                 count(*) FILTER (WHERE EXISTS(
                   SELECT 1 FROM sets s JOIN workouts w ON w.id=s.workout_id
-                  WHERE s.completed AND ${exerciseKeySql('s.exercise')}=${exerciseKeySql('g.exercise')}
+                  WHERE s.completed AND w.user_id = g.user_id AND ${exerciseKeySql('s.exercise')}=${exerciseKeySql('g.exercise')}
                     AND s.weight>=g.target_weight AND s.reps>=g.target_reps
                     AND w.date BETWEEN g.start_date AND LEAST(g.deadline, $2::date)))::int achieved
-         FROM goals g WHERE g.start_date <= $2::date AND g.deadline >= $1::date`,
-        [from, to],
+         FROM goals g WHERE g.start_date <= $2::date AND g.deadline >= $1::date AND g.user_id = $3`,
+        [from, to, userId],
       )
     ).rows[0] as { total: number; achieved: number };
     return {
@@ -121,7 +126,7 @@ export function createWeeklySummary(
   /**
    * Sends the summary when it is due. The week is claimed first (one UPDATE sets `last_sent_week` for every user
    * who has it on and has not had this week), so a restart or two overlapping checks never send it twice. A week
-   * with no workouts is claimed too, and nothing is sent. Returns how many users were notified.
+   * with no workouts is claimed too, and nothing is sent to that user. Returns how many users were notified.
    */
   async function sendDue(): Promise<number> {
     const week = dueWeek(now());
@@ -133,12 +138,22 @@ export function createWeeklySummary(
         [week],
       )
     ).rows as { user_id: string }[];
-    if (!claimed.length) return 0;
-    const summary = await buildSummary(week);
-    if (!summary) return 0;
-    const payload = summaryPayload(summary);
-    await Promise.all(claimed.map(({ user_id }) => push.sendToUser(user_id, payload)));
-    return claimed.length;
+    // Each user gets their own week: built as that user, so a job on a role that row-level security applies to sees
+    // that user's rows, and a user with no workout that week gets nothing.
+    const results = await Promise.all(
+      claimed.map(async ({ user_id }) => {
+        try {
+          const summary = await runAsUser(user_id, () => buildSummary(week, user_id));
+          if (!summary) return 0;
+          await push.sendToUser(user_id, summaryPayload(summary));
+          return 1;
+        } catch (error) {
+          log(`Weekly summary for one user failed: ${(error as Error).message}`);
+          return 0;
+        }
+      }),
+    );
+    return results.reduce<number>((sum, n) => sum + n, 0);
   }
 
   let timer: NodeJS.Timeout | null = null;

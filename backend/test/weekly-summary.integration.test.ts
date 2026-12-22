@@ -38,14 +38,22 @@ async function isolated(run: (pool: Pool) => Promise<void>) {
   }
 }
 
-async function workout(pool: Pool, date: string, sets: [string, number, number, boolean?][]) {
+async function workout(
+  pool: Pool,
+  date: string,
+  sets: [string, number, number, boolean?][],
+  userId = 'u1',
+) {
   const id = (
-    await pool.query(`INSERT INTO workouts(date, title) VALUES($1, 'x') RETURNING id`, [date])
+    await pool.query(
+      `INSERT INTO workouts(date, title, user_id) VALUES($1, 'x', $2) RETURNING id`,
+      [date, userId],
+    )
   ).rows[0].id as number;
   for (const [i, [exercise, weight, reps, completed]] of sets.entries())
     await pool.query(
-      'INSERT INTO sets(workout_id, exercise, weight, reps, position, completed) VALUES($1,$2,$3,$4,$5,$6)',
-      [id, exercise, weight, reps, i, completed ?? true],
+      'INSERT INTO sets(workout_id, exercise, weight, reps, position, completed, user_id) VALUES($1,$2,$3,$4,$5,$6,$7)',
+      [id, exercise, weight, reps, i, completed ?? true, userId],
     );
 }
 
@@ -77,9 +85,10 @@ test(
         ['Bench', 60, 8, false],
       ]);
       await pool.query(
-        `INSERT INTO goals(exercise, target_weight, target_reps, start_date, deadline)
-       VALUES ('Squat', 105, 5, '2026-11-01', '2026-12-01'), ('Bench', 80, 5, '2026-11-01', '2026-12-01'),
-              ('Deadlift', 100, 5, '2026-01-01', '2026-02-01')`,
+        `INSERT INTO goals(exercise, target_weight, target_reps, start_date, deadline, user_id)
+       VALUES ('Squat', 105, 5, '2026-11-01', '2026-12-01', 'u1'), ('Bench', 80, 5, '2026-11-01', '2026-12-01', 'u1'),
+              ('Deadlift', 100, 5, '2026-01-01', '2026-02-01', 'u1'),
+              ('Squat', 300, 5, '2026-11-01', '2026-12-01', 'u2')`,
       );
 
       // Nobody turned it on: nothing is sent.
@@ -138,6 +147,7 @@ test(
 
       // The week after, with a workout, goes to both users.
       await workout(pool, '2026-12-02', [['Squat', 50, 10]]);
+      await workout(pool, '2026-12-02', [['Squat', 50, 10]], 'u2');
       clock.value = Date.parse('2026-12-06T12:00:00Z');
       assert.equal(await weekly.sendDue(), 2);
       assert.equal(sent.length, 3);
@@ -154,5 +164,24 @@ test('a failed claim race sends once when two checks overlap', { skip: !url }, a
     const results = await Promise.all([weekly.sendDue(), weekly.sendDue()]);
     assert.deepEqual(results.sort(), [0, 1]);
     assert.equal(sent.length, 1);
+  });
+});
+
+// #573: each user's summary is built from that user's own rows (explicit filter and row-level security).
+test('each user gets a summary of their own workouts only', { skip: !url }, async () => {
+  await isolated(async (pool) => {
+    const { sent, push, weekly } = setup(pool, { value: sunday21 });
+    await push.saveSubscription('u1', sub(1));
+    await push.saveSubscription('u2', sub(2));
+    await weekly.setEnabled('u1', true);
+    await weekly.setEnabled('u2', true);
+    await workout(pool, '2026-11-17', [['Squat', 100, 5]], 'u1');
+    await workout(pool, '2026-11-18', [['Squat', 100, 5]], 'u1');
+    await workout(pool, '2026-11-19', [['Bench', 40, 10]], 'u2');
+    await workout(pool, '2026-11-19', [['Bench', 40, 10]], 'u3');
+    assert.equal(await weekly.sendDue(), 2);
+    const bodyOf = (endpoint: string) => sent.find((s) => s.endpoint === endpoint)?.payload.body;
+    assert.match(bodyOf(sub(1).endpoint) ?? '', /^2 workout days · 1,000 kg/);
+    assert.match(bodyOf(sub(2).endpoint) ?? '', /^1 workout day · 400 kg/);
   });
 });

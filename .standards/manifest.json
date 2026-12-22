@@ -1,5 +1,5 @@
 {
-  "centralSha": "5c025fedb2b6f934540311f31f8a9fc1312f1423",
+  "centralSha": "32585565d4be8e94e6bb44b3fe9f8c667ce64520",
   "profile": "app",
   "project": "workout-memo",
   "files": {
@@ -140,7 +140,7 @@
     },
     ".github/dependabot.yml": {
       "mode": "full",
-      "sha256": "2f0727942c37c1e62ac3900734354a479510ea7ef3ca16231aef9b2ab4701c9c",
+      "sha256": "48e27a53380589ad09d8aa10c92b3c0028b9e34487daa7779c4f7ed6d86c83bc",
       "source": "templates/app/.github/dependabot.yml"
     },
     ".github/ISSUE_TEMPLATE/task.md": {
@@ -581,7 +581,7 @@
     },
     "frontend/nginx.conf": {
       "mode": "full",
-      "sha256": "483b0fc322fdaf38fd5537e7fde8d9d65e3e8b7fe1a2528d4ce0a0fc264dc812",
+      "sha256": "b34354db5060728f4e5eb160dfeeb9db681d2344e2c89c7dc7e1c917b82d7774",
       "source": "templates/app/frontend/nginx.conf.tmpl"
     },
     "frontend/package.json": {
@@ -2484,7 +2484,7 @@
         "devDependencies.typescript-eslint": "8.73.0",
         "devDependencies.@playwright/test": "1.63.0",
         "devDependencies.@axe-core/playwright": "4.13.0",
-        "devDependencies.@lhci/cli": "0.16.1",
+        "devDependencies.@lhci/cli": "0.18.0",
         "devDependencies.concurrently": "9.2.5"
       },
       "source": "templates/index.json"

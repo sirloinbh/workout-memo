@@ -6,6 +6,7 @@ import { z } from 'zod/v4';
 
 import { seoulToday } from './contract.js';
 import { dateRange, workoutSchema } from './domain.js';
+import { scheduleItems, scheduleRange } from './schedule-items.js';
 import { defineTool } from './standard/tools.js';
 import type { Db } from './store/db.js';
 import { findRetry, insertWorkout, listWorkouts, summary } from './store/workouts.js';
@@ -30,6 +31,16 @@ export const tools = [
     run: async ({ date }, { db }: { db: Db }) => ({
       result: await todaySummary(db, date ?? seoulToday()),
     }),
+  }),
+  defineTool({
+    name: 'schedule_items',
+    description:
+      'Planned workouts between two Asia/Seoul dates (YYYY-MM-DD, at most 62 days), in date order: the training days of the routine in effect, done when a journal exists that day. Titles are split names; no journal titles or notes.',
+    input: scheduleRange,
+    access: 'read',
+    action: 'read',
+    entity: 'schedule',
+    run: async (range, { db }: { db: Db }) => ({ result: await scheduleItems(db, range) }),
   }),
   defineTool({
     name: 'list_workouts',

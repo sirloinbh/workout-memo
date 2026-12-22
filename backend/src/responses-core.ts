@@ -142,9 +142,21 @@ const searchSchema = z.object({
 const pushConfigSchema = z.object({ enabled: z.boolean(), public_key: z.string().nullable() });
 const weeklySummarySchema = z.object({ enabled: z.boolean() });
 
+const settingsResponse = z.object({
+  settings: z.object({
+    timeZone: z.string(),
+    weightUnit: z.enum(['kg', 'lb']),
+    currency: z.string().regex(/^[A-Z]{3}$/),
+  }),
+  // The example keeps the screen tests (MSW answers from this schema) on the app, not on the first-run guide.
+  saved: z.boolean().meta({ example: true }),
+});
+
 export const coreResponses: Responses = {
   'GET /api/health': ['Health', healthSchema],
   'GET /api/me': ['Me', meSchema],
+  'GET /api/settings': ['Settings', settingsResponse],
+  'PUT /api/settings': ['Settings', settingsResponse],
   'GET /api/search': ['SearchResults', searchSchema],
   'GET /api/brands': ['BrandList', z.array(brandSchema)],
   'GET /api/official-machine-weights': ['OfficialWeightList', z.array(officialWeightSchema)],

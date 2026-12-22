@@ -20,6 +20,19 @@ BEGIN
     'audit_log', 'body_measurements', 'cardio_goals', 'cardio_sessions', 'exercise_body_parts',
     'exercise_weight_steps', 'goals', 'machines', 'routine_rests', 'routines', 'sets', 'workout_requests', 'workouts'
   ] LOOP
+    -- audit_log is append-only (019): its trigger rejects every UPDATE, so the backfill below cannot touch it. A column
+    -- added with a constant default is stored as table metadata (PostgreSQL 11+): existing rows read as the owner with
+    -- no row rewrite and no UPDATE, and the trigger stays untouched.
+    IF tbl = 'audit_log' AND NOT EXISTS (
+      SELECT 1 FROM information_schema.columns
+      WHERE table_schema = current_schema() AND table_name = 'audit_log' AND column_name = 'user_id'
+    ) THEN
+      SELECT count(*) INTO missing FROM audit_log;
+      IF missing > 0 AND owner IS NULL THEN
+        RAISE EXCEPTION 'app.owner_id is not set, but audit_log has % rows to give to the owner', missing;
+      END IF;
+      EXECUTE format('ALTER TABLE audit_log ADD COLUMN user_id text NOT NULL DEFAULT %L', coalesce(owner, 'local'));
+    END IF;
     EXECUTE format('ALTER TABLE %I ADD COLUMN IF NOT EXISTS user_id text', tbl);
     EXECUTE format('SELECT count(*) FROM %I WHERE user_id IS NULL', tbl) INTO missing;
     IF missing > 0 AND owner IS NULL THEN

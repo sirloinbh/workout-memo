@@ -31,3 +31,7 @@ Every table of user data gets a `user_id` and a row-level security policy, so on
 ## Verification
 
 See the PR body.
+
+## Fix after the first deploy attempt (2026-12-22)
+
+Migration 028 failed on the server with `audit_log is append-only (UPDATE rejected)`: the backfill `UPDATE` hit the append-only trigger of migration 019. The transaction rolled back, nothing changed, and the old version kept running. 028 now adds `audit_log.user_id` with the owner as a constant default (`ADD COLUMN ... NOT NULL DEFAULT '<owner>'`), which PostgreSQL stores as table metadata, so no row is rewritten and the trigger is never touched. Tested on a scratch database restored from the pre-merge dump: all 26 audit rows carry the owner id, an `UPDATE` on `audit_log` is still rejected afterwards.

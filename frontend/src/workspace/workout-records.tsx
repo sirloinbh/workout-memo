@@ -1,13 +1,15 @@
 import { ArrowRight } from 'lucide-react';
+import { useState } from 'react';
 
 import { List, ListItem } from '../components/list';
+import { toastWithUndo } from '../components/toasts/toasts';
+import { SwipeToDelete } from '../components/touch-actions/swipe-to-delete';
 import { AlertBanner } from '../components/ui/alert-banner';
 import { Badge } from '../components/ui/badge';
 import { Button } from '../components/ui/button';
 import { Card, CardAction, CardHeader, CardTitle } from '../components/ui/card';
 import { EmptyState } from '../components/ui/empty-state';
 import { SkeletonList } from '../components/ui/skeleton';
-import { useConfirmDelete } from '../components/use-confirm-delete';
 import { monthNames } from '../date';
 import { plural } from '../lib/format';
 import { AddIcon, DayLogIcon, DeleteIcon, ICON_SIZE } from '../lib/icons';
@@ -37,7 +39,7 @@ export type RecordsProps = {
 
 /** The "Workout records" card; the dashboard adds a link to the journal. */
 export function WorkoutRecords({
-  workouts,
+  workouts: all,
   loading,
   machines,
   recovery,
@@ -49,12 +51,35 @@ export function WorkoutRecords({
   // #576: the card owns its delete; the workout lists refetch.
   const write = useWrite();
   const saving = busy || write.saving;
-  // #381: one request per delete, asked in a dialog instead of the browser's confirm().
-  const deleting = useConfirmDelete<{ id: number; title: string }>({
-    title: () => 'Delete this workout journal and its sets?',
-    description: 'The journal and all of its sets are deleted. This cannot be undone.',
-    onConfirm: (w) => write.run(() => api('/workouts/' + w.id, 'DELETE')),
-  });
+  // #584: a deleted journal is hidden at once and sent to the server when the Undo toast ends.
+  const [hidden, setHidden] = useState<ReadonlySet<number>>(new Set());
+  const workouts = hidden.size ? all.filter((w) => !hidden.has(w.id)) : all;
+  const unhide = (id: number) =>
+    setHidden((current) => {
+      const next = new Set(current);
+      next.delete(id);
+      return next;
+    });
+  const remove = (w: Workout) => {
+    setHidden((current) => new Set(current).add(w.id));
+    toastWithUndo({
+      message: `Deleted "${w.title}"`,
+      onUndo: () => unhide(w.id),
+      onExpire: () =>
+        void write.run(
+          async () => {
+            try {
+              await api('/workouts/' + w.id, 'DELETE');
+            } catch (cause) {
+              // The journal comes back, and the error shows above the list.
+              unhide(w.id);
+              throw cause;
+            }
+          },
+          () => unhide(w.id),
+        ),
+    });
+  };
   return (
     <Card className="gap-0 py-0 shadow-none">
       <CardHeader className="px-4 pt-5 md:px-6 md:pt-6">
@@ -99,93 +124,96 @@ export function WorkoutRecords({
       ) : (
         <List aria-label="Workout records" className="px-4 py-1 md:px-6 md:py-3">
           {workouts.map((w) => (
-            <ListItem
-              data-slot="workout-row"
-              className="flex-wrap gap-3 py-4 md:flex-nowrap md:gap-4"
-              key={w.id}
-            >
-              <div className="flex size-12 shrink-0 flex-col items-center justify-center rounded-md bg-muted">
-                <strong className="text-title leading-none font-medium">
-                  {Number(cleanDate(w.date).slice(8))}
-                </strong>
-                <small className="mt-1 text-meta leading-none text-foreground">
-                  {monthNames[Number(cleanDate(w.date).slice(5, 7)) - 1]}
-                </small>
-              </div>
-              <div className="min-w-0 flex-1 [overflow-wrap:anywhere] max-md:basis-[calc(100%-3.625rem)]">
-                <h3 className="text-body-sm font-semibold">{w.title}</h3>
-                <p className="mt-1 text-meta text-muted-foreground">
-                  {dateLabel(w.date)} ·{' '}
-                  {Array.from(new Set(w.sets.map((s) => s.exercise))).join(', ')}
-                </p>
-                {w.feedback && (
-                  <p className="mt-1 text-meta text-muted-foreground">
-                    Effort {feedbackLabels[w.feedback]}
-                  </p>
-                )}
-                {w.notes && <p className="mt-1 text-meta text-muted-foreground">{w.notes}</p>}
-                <details className="mt-1 text-body-sm">
-                  <summary>View set records</summary>
-                  <ol>
-                    {w.sets.map((s, i) => (
-                      <li key={i}>
-                        {s.exercise} · {fmt(Number(s.weight))}kg × {plural(s.reps ?? 0, 'rep')} ·{' '}
-                        {machines.find((m) => m.id === s.machine_id)?.name ?? 'No machine'}
-                        {s.rpe != null && ` · RPE ${fmt(Number(s.rpe))}`}
-                        {!done(s) && ' · Incomplete (excluded from stats)'}
-                        {s.notes && <p>{s.notes}</p>}
-                      </li>
-                    ))}
-                  </ol>
-                </details>
-              </div>
-              <div className="text-right text-meta text-muted-foreground max-md:mr-auto max-md:ml-14.5 max-md:text-left">
-                <strong className="text-body-sm font-medium text-foreground">
-                  {fmt(vol(w))} <small className="text-meta text-muted-foreground">kg</small>
-                </strong>
-                <span className="mt-1 block">{plural(w.sets.filter(done).length, 'set')}</span>
-                {w.sets.some((s) => !done(s)) && (
-                  <span className="mt-1 block">
-                    Incomplete {w.sets.filter((s) => !done(s)).length}
-                  </span>
-                )}
-              </div>
-              <Button
-                variant="ghost"
-                size="sm"
-                disabled={recovery || saving}
-                onClick={() =>
-                  !recovery &&
-                  setEditor({
-                    ...w,
-                    version: w.version ?? 1,
-                    date: cleanDate(w.date),
-                    sets: w.sets.map((s) => ({
-                      ...s,
-                      weight: Number(s.weight),
-                      completed: done(s),
-                      rpe: s.rpe == null ? null : Number(s.rpe),
-                    })),
-                  })
-                }
+            <ListItem data-slot="workout-row" className="block py-0" key={w.id}>
+              <SwipeToDelete
+                itemLabel={`journal ${w.title}`}
+                onDelete={() => remove(w)}
+                className="w-full"
               >
-                Edit
-              </Button>
-              <Button
-                variant="ghost"
-                size="icon"
-                className="text-muted-foreground"
-                aria-label={`Delete ${w.title}`}
-                disabled={saving}
-                onClick={(e) => deleting.ask(w, e.currentTarget)}
-              >
-                <DeleteIcon className={ICON_SIZE.inline} />
-              </Button>
+                <div className="flex min-h-11 flex-wrap items-center gap-3 py-4 md:flex-nowrap md:gap-4">
+                  <div className="flex size-12 shrink-0 flex-col items-center justify-center rounded-md bg-muted">
+                    <strong className="text-title leading-none font-medium">
+                      {Number(cleanDate(w.date).slice(8))}
+                    </strong>
+                    <small className="mt-1 text-meta leading-none text-foreground">
+                      {monthNames[Number(cleanDate(w.date).slice(5, 7)) - 1]}
+                    </small>
+                  </div>
+                  <div className="min-w-0 flex-1 [overflow-wrap:anywhere] max-md:basis-[calc(100%-3.625rem)]">
+                    <h3 className="text-body-sm font-semibold">{w.title}</h3>
+                    <p className="mt-1 text-meta text-muted-foreground">
+                      {dateLabel(w.date)} ·{' '}
+                      {Array.from(new Set(w.sets.map((s) => s.exercise))).join(', ')}
+                    </p>
+                    {w.feedback && (
+                      <p className="mt-1 text-meta text-muted-foreground">
+                        Effort {feedbackLabels[w.feedback]}
+                      </p>
+                    )}
+                    {w.notes && <p className="mt-1 text-meta text-muted-foreground">{w.notes}</p>}
+                    <details className="mt-1 text-body-sm">
+                      <summary>View set records</summary>
+                      <ol>
+                        {w.sets.map((s, i) => (
+                          <li key={i}>
+                            {s.exercise} · {fmt(Number(s.weight))}kg × {plural(s.reps ?? 0, 'rep')}{' '}
+                            · {machines.find((m) => m.id === s.machine_id)?.name ?? 'No machine'}
+                            {s.rpe != null && ` · RPE ${fmt(Number(s.rpe))}`}
+                            {!done(s) && ' · Incomplete (excluded from stats)'}
+                            {s.notes && <p>{s.notes}</p>}
+                          </li>
+                        ))}
+                      </ol>
+                    </details>
+                  </div>
+                  <div className="text-right text-meta text-muted-foreground max-md:mr-auto max-md:ml-14.5 max-md:text-left">
+                    <strong className="text-body-sm font-medium text-foreground">
+                      {fmt(vol(w))} <small className="text-meta text-muted-foreground">kg</small>
+                    </strong>
+                    <span className="mt-1 block">{plural(w.sets.filter(done).length, 'set')}</span>
+                    {w.sets.some((s) => !done(s)) && (
+                      <span className="mt-1 block">
+                        Incomplete {w.sets.filter((s) => !done(s)).length}
+                      </span>
+                    )}
+                  </div>
+                  <Button
+                    variant="ghost"
+                    size="sm"
+                    disabled={recovery || saving}
+                    onClick={() =>
+                      !recovery &&
+                      setEditor({
+                        ...w,
+                        version: w.version ?? 1,
+                        date: cleanDate(w.date),
+                        sets: w.sets.map((s) => ({
+                          ...s,
+                          weight: Number(s.weight),
+                          completed: done(s),
+                          rpe: s.rpe == null ? null : Number(s.rpe),
+                        })),
+                      })
+                    }
+                  >
+                    Edit
+                  </Button>
+                  <Button
+                    variant="ghost"
+                    size="icon"
+                    className="text-muted-foreground"
+                    aria-label={`Delete ${w.title}`}
+                    disabled={saving}
+                    onClick={() => remove(w)}
+                  >
+                    <DeleteIcon className={ICON_SIZE.inline} />
+                  </Button>
+                </div>
+              </SwipeToDelete>
             </ListItem>
           ))}
         </List>
       )}
-      {deleting.dialog}
     </Card>
   );
 }

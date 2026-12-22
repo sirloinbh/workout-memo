@@ -8239,10 +8239,17 @@
           "status": {
             "type": "string",
             "const": "ok"
+          },
+          "commit": {
+            "type": [
+              "string",
+              "null"
+            ]
           }
         },
         "required": [
-          "status"
+          "status",
+          "commit"
         ],
         "additionalProperties": false
       },

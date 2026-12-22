@@ -3,7 +3,7 @@ import { z } from 'zod/v4';
 import { dateText, okResponse, type Responses } from './responses.js';
 
 // Core routes (#596): health, user, reference data, journals, goals, body records, names, search, push.
-const healthSchema = z.object({ status: z.literal('ok') });
+const healthSchema = z.object({ status: z.literal('ok'), commit: z.string().nullable() });
 // The shared sign-in sets the user; the test app runs without it, so the test skips this route.
 const meSchema = z.object({
   user: z.object({

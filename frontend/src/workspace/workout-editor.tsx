@@ -2,7 +2,9 @@ import React, { useEffect, useRef } from 'react';
 
 import { type Feedback, feedbackLevels, nth } from '../../../shared/contract';
 import { AutosaveIndicator } from '../components/inline-edit/autosave-indicator';
+import { toastWithUndo } from '../components/toasts/toasts';
 import { ToggleChips } from '../components/toggle-chips';
+import { SwipeToDelete } from '../components/touch-actions/swipe-to-delete';
 import { AlertBanner } from '../components/ui/alert-banner';
 import { Button } from '../components/ui/button';
 import { Combobox } from '../components/ui/combobox';
@@ -59,6 +61,31 @@ export function WorkoutEditor({
   const invalid = (key: string) => invalidProps(key, issues[key]);
   const issue = (key: string) => <FieldError name={key}>{issues[key]}</FieldError>;
   const heading = useRef<HTMLHeadingElement>(null);
+  // The editor as it is now, for an Undo pressed some seconds after a set was deleted. Null once this editor closes.
+  const latest = useRef<typeof editor | null>(editor);
+  useEffect(() => {
+    latest.current = editor;
+    return () => {
+      latest.current = null;
+    };
+  }, [editor]);
+  /** #584: removes set `i` at once; Undo puts it back at the same place while the editor is still open. */
+  const removeSet = (i: number) => {
+    const sets = editor.sets ?? [];
+    const removed = sets[i];
+    if (!removed || sets.length <= 1) return;
+    setEditor({ ...editor, sets: sets.filter((_, j) => j !== i) });
+    toastWithUndo({
+      message: `Set ${i + 1} deleted`,
+      onUndo: () => {
+        const current = latest.current;
+        if (!current) return;
+        const now = current.sets ?? [];
+        const at = Math.min(i, now.length);
+        setEditor({ ...current, sets: [...now.slice(0, at), removed, ...now.slice(at)] });
+      },
+    });
+  };
   useEffect(() => {
     const opener = document.activeElement;
     heading.current?.focus();
@@ -281,16 +308,18 @@ export function WorkoutEditor({
                 </div>
                 {group.indexes.map((i) => {
                   const s = nth(editor.sets ?? [], i);
-                  return (
+                  // The gap under a swipeable card belongs to its wrapper, so the hidden Delete button never shows in it.
+                  const swipeable = (editor.sets?.length ?? 0) > 1;
+                  const row = (
                     // #105: one card per set; weight and reps take − / + presses and a number
                     // keypad, and the completion button spans the card for a one-handed tap.
                     <div
                       data-slot="set-row"
                       className={cn(
-                        'mb-3 grid gap-x-3 gap-y-2.5 rounded-lg border border-border bg-card p-3 md:grid-cols-2',
+                        'grid gap-x-3 gap-y-2.5 rounded-lg border border-border bg-card p-3 md:grid-cols-2',
+                        !swipeable && 'mb-3',
                         done(s) && 'border-primary/60',
                       )}
-                      key={s._key ?? i}
                     >
                       <div className="flex flex-wrap items-center justify-between gap-x-2 md:col-span-2">
                         <span
@@ -309,12 +338,7 @@ export function WorkoutEditor({
                             className="text-muted-foreground"
                             disabled={editor.sets!.length === 1}
                             aria-label="Delete set"
-                            onClick={() => {
-                              setEditor({
-                                ...editor,
-                                sets: editor.sets!.filter((_, j) => j !== i),
-                              });
-                            }}
+                            onClick={() => removeSet(i)}
                           >
                             <CloseIcon className={ICON_SIZE.inline} />
                           </Button>
@@ -397,6 +421,20 @@ export function WorkoutEditor({
                         {done(s) ? 'Done · tap again to cancel' : 'Done'}
                       </Button>
                     </div>
+                  );
+                  // #584: swipe left (or Tab to the hidden button) deletes the set and offers Undo. The last
+                  // set stays, so a lone set is a plain card.
+                  return swipeable ? (
+                    <SwipeToDelete
+                      key={s._key ?? i}
+                      itemLabel={`set ${i + 1}`}
+                      className="mb-3 rounded-lg"
+                      onDelete={() => removeSet(i)}
+                    >
+                      {row}
+                    </SwipeToDelete>
+                  ) : (
+                    <React.Fragment key={s._key ?? i}>{row}</React.Fragment>
                   );
                 })}
                 <button

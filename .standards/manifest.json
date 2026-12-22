@@ -1,5 +1,5 @@
 {
-  "centralSha": "32585565d4be8e94e6bb44b3fe9f8c667ce64520",
+  "centralSha": "d9b05ba1b515e3e85e04b4ef010042a8eb1c72f4",
   "profile": "app",
   "project": "workout-memo",
   "files": {
@@ -140,7 +140,7 @@
     },
     ".github/dependabot.yml": {
       "mode": "full",
-      "sha256": "48e27a53380589ad09d8aa10c92b3c0028b9e34487daa7779c4f7ed6d86c83bc",
+      "sha256": "1c5cd595477f7a4d3134fd03b66894f09db160772e75128f75a37a833dc06b2f",
       "source": "templates/app/.github/dependabot.yml"
     },
     ".github/ISSUE_TEMPLATE/task.md": {
@@ -157,6 +157,11 @@
       "mode": "full",
       "sha256": "09cf54a9dc2bbaaae32b6a9f56fbf6dce0bf60c34e5b9cdbca86b9eabd7e6d68",
       "source": ".github/workflows/reusable-app-ci.yml"
+    },
+    ".github/workflows/dependabot-auto-merge.yml": {
+      "mode": "full",
+      "sha256": "3fb11b426456003afabb0de73843f9087c4f06f9765b77d268beaaf1c7290e85",
+      "source": "templates/app/.github/workflows/dependabot-auto-merge.yml"
     },
     ".github/workflows/screenshots.yml": {
       "mode": "full",
@@ -185,7 +190,7 @@
     },
     ".prettierignore": {
       "mode": "section",
-      "sha256": "66dcb4525d1413a62e5179b7aac883c0ff2586960c4a70eece2f0d2dd57a82f3",
+      "sha256": "31bd1624c300068711904e19bdc56b897af681443971ace611fd2d60696834ec",
       "source": "templates/app/.prettierignore.tmpl"
     },
     ".standards/blocked-packages.json": {
@@ -506,7 +511,7 @@
     },
     "deploy/remote-deploy.sh": {
       "mode": "full",
-      "sha256": "7e8b6e73295c28985ae7e73729c500819f299eb5f7133d577550be366e8e8610",
+      "sha256": "147819ee97d57b6471167ecb2886150933fc3cad7cd0a12374906512ec24e264",
       "source": "templates/deploy/deploy/remote-deploy.sh.tmpl"
     },
     "deploy/report.service": {
@@ -536,7 +541,7 @@
     },
     "deploy/ssm-get.sh": {
       "mode": "full",
-      "sha256": "e71ac619eff3e6481054b54468ebe269d000b9af071d818ab1f9e5d1257a7704",
+      "sha256": "f9a7bfdb22ed29d3414ad43aaa7180f392cbe32a4c1b00980174f943ec73e4de",
       "source": "templates/deploy/deploy/ssm-get.sh.tmpl"
     },
     "e2e/readme-screenshots.spec.ts": {

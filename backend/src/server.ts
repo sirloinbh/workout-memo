@@ -3,7 +3,7 @@ import { Pool } from 'pg';
 import { createApp } from './app.js';
 import { listenHost, sharedAuth } from './standard/auth.js';
 import { createPool } from './standard/db.js';
-import { accessFromEnv } from './user-scope.js';
+import { accessFromEnv, scopedPool } from './user-scope.js';
 import { createPushService, pushConfigFromEnv } from './web-push.js';
 import { createWeeklySummary } from './weekly-summary.js';
 
@@ -17,7 +17,8 @@ const access = auth ? await accessFromEnv(pool) : undefined;
 // #260: Web Push (the weekly summary) is on only when the VAPID keys are set (docs/deployment.md).
 const push = createPushService(pool, { config: pushConfigFromEnv() });
 // #485: the Sunday 21:00 weekly summary push, sent only to users who turned it on.
-const weekly = createWeeklySummary(pool, push);
+// #573: it builds each user's summary as that user, so its pool follows the user the job names.
+const weekly = createWeeklySummary(auth ? scopedPool(pool) : pool, push);
 const stopWeekly = weekly.start();
 const server = createApp(pool, {
   auth,

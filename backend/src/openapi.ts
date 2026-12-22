@@ -42,6 +42,12 @@ const idempotencyKeyHeader = {
 };
 
 const restBody = z.object({ date });
+// #1327: per-user settings (backend/src/standard/user-settings.ts).
+const settingsInput = z.object({
+  timeZone: z.string(),
+  weightUnit: z.enum(['kg', 'lb']),
+  currency: z.string().regex(/^[A-Z]{3}$/),
+});
 // Every registered route must appear here exactly once (checked when building).
 const baseOperations: Record<string, Operation> = {
   'GET /api/health': {
@@ -51,6 +57,16 @@ const baseOperations: Record<string, Operation> = {
   'GET /api/me': {
     summary: 'The signed-in user. { "user": { id, email, name, image } }',
     status: [200, 401, 503],
+  },
+  'GET /api/settings': {
+    summary:
+      "Read the signed-in user's time zone, weight unit and currency (saved: false until they save)",
+    status: [200, 401],
+  },
+  'PUT /api/settings': {
+    summary: "Save the signed-in user's time zone, weight unit and currency",
+    body: ['SettingsInput', settingsInput],
+    status: [200, 400, 401],
   },
   'GET /api/search': {
     summary:

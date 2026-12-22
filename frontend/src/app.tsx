@@ -13,6 +13,7 @@ import { SkeletonCard } from './components/ui/skeleton';
 import { Toaster } from './components/ui/sonner';
 import { dateTitle } from './date';
 import { candidateNames, type ExerciseName } from './exercise-name-match';
+import { FirstRunGuide } from './first-run-guide';
 import { AddIcon, DashboardIcon, DayLogIcon, SettingsIcon } from './lib/icons';
 import { createQueryClient, useApiQuery } from './lib/query';
 import { reportWebVitals } from './lib/vitals';
@@ -110,7 +111,9 @@ export function App() {
     <QueryClientProvider client={client}>
       <BrowserRouter>
         <SignInGate>
-          <Workspace />
+          <FirstRunGuide>
+            <Workspace />
+          </FirstRunGuide>
         </SignInGate>
       </BrowserRouter>
     </QueryClientProvider>

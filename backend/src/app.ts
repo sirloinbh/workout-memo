@@ -25,6 +25,7 @@ import { errorHandler, notFound, requestLog } from './standard/http.js';
 import { registerLevelRoutes } from './standard/level.js';
 import { apiRateLimit } from './standard/rate-limit.js';
 import { registerToolRoutes } from './standard/tools.js';
+import { settingsHandlers } from './standard/user-settings.js';
 import { registerVitalsRoutes } from './standard/vitals.js';
 import { type Access, scopedPool, toolsAsCaller, userScope } from './user-scope.js';
 import { createPushService, type PushService } from './web-push.js';
@@ -73,6 +74,10 @@ export function createApp(
   // #119: up to 200 imported cardio sessions; its own 2MB body limit.
   registerCardioImportRoute(app, pool, today);
   app.use(express.json({ limit: '256kb' }));
+  // #1327: per-user time zone, weight unit and currency; `saved: false` tells the first-run guide to show.
+  const settings = settingsHandlers(pool);
+  app.get('/api/settings', settings.get);
+  app.put('/api/settings', settings.put);
   registerRoutineRoutes(app, pool, today);
   registerSearchRoutes(app, pool);
   registerMachineRoutes(app, pool);

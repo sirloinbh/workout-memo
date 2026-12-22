@@ -11,7 +11,7 @@
   },
   "dependencies": {
     "@garmin/fitsdk": "21.223.0",
-    "@hookform/resolvers": "5.9.1",
+    "@hookform/resolvers": "7.0.12",
     "@sirloinbh/auth-client": "1.2.0",
     "@sirloinbh/design-tokens": "1.1.1",
     "@sirloinbh/goal-levels": "1.0.0",

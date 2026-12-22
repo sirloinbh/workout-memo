@@ -1,5 +1,5 @@
 {
-  "centralSha": "bfe62b3c7de09df428d228623a95038f374a1c05",
+  "centralSha": "b0841347371f539e72f6cb677ba9ed1ae1ba77f6",
   "profile": "app",
   "project": "workout-memo",
   "files": {
@@ -466,7 +466,7 @@
     },
     "deploy/autodeploy.sh": {
       "mode": "full",
-      "sha256": "2c21cca2fefdd81cb3bff7411fb0f13b6933b595be9953a7ecff1883e79fcaf4",
+      "sha256": "2785eed3c26ead4d73765ac4e33fdeb150f8ba1e01cbaeb1c00c8e2613ac96ec",
       "source": "templates/deploy/deploy/autodeploy.sh.tmpl"
     },
     "deploy/autodeploy.timer": {
@@ -481,7 +481,7 @@
     },
     "deploy/backup.sh": {
       "mode": "full",
-      "sha256": "642286a0ef1932741485de71d7834530bb7e8ce641d65478d6144f25a7b4e3d2",
+      "sha256": "c98717a33df12036b462e9fe4d2cd4504af755ffd62deff90815ebfce933fa8f",
       "source": "templates/deploy/deploy/backup.sh.tmpl"
     },
     "deploy/backup.timer": {

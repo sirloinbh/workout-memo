@@ -1,5 +1,5 @@
 {
-  "centralSha": "4a522a7cbe7bcc77362a29c43e8fbacb9c188af3",
+  "centralSha": "5b14fc6663b2c6eb05b13e27e7a1a1d861e56057",
   "profile": "app",
   "project": "workout-memo",
   "files": {
@@ -155,7 +155,7 @@
     },
     ".github/workflows/ci.yml": {
       "mode": "full",
-      "sha256": "09cf54a9dc2bbaaae32b6a9f56fbf6dce0bf60c34e5b9cdbca86b9eabd7e6d68",
+      "sha256": "1f32da8a495614f8176f037515af88dbbda3015c99b934bb5e06f27a6758b990",
       "source": ".github/workflows/reusable-app-ci.yml"
     },
     ".github/workflows/dependabot-auto-merge.yml": {
@@ -165,7 +165,7 @@
     },
     ".github/workflows/screenshots.yml": {
       "mode": "full",
-      "sha256": "57b4a438273ded1d1d8c5295c71886657b4c16a973f36c69494684e3297b312f",
+      "sha256": "7dfd68ed2871187e77cdd3763aac44d9d25b96516d8d4de127705854f0866d3b",
       "source": "templates/screenshots/.github/workflows/screenshots.yml.tmpl"
     },
     ".gitignore": {
@@ -481,7 +481,7 @@
     },
     "deploy/backup.sh": {
       "mode": "full",
-      "sha256": "43952df93430749022bab03a3078d470457075a2e17e5cf32eaea36582b05e7e",
+      "sha256": "2899e616339ee5085dbfa888597454e9c0ea9df5a3bdde2f96224d5584e7be91",
       "source": "templates/deploy/deploy/backup.sh.tmpl"
     },
     "deploy/backup.timer": {

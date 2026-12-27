@@ -81,7 +81,13 @@ jobs:
           cp "$RUNNER_TEMP/package.json.sbom-backup" package.json
           [ -s "$RUNNER_TEMP/sbom.cdx.json" ] || { rm -f "$RUNNER_TEMP/sbom.cdx.json"; echo "::warning title=SBOM::the SBOM file is empty, so no sbom artifact is uploaded."; }
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        # Optional artifact: a failed upload (storage quota full) must not skip the migrations and tests below (#1766).
+        id: sbom-upload
+        continue-on-error: true
         with: { name: sbom, path: '${{ runner.temp }}/sbom.cdx.json', retention-days: 30, if-no-files-found: warn }
+      - name: Warn when the sbom upload failed
+        if: always() && steps.sbom-upload.outcome == 'failure'
+        run: echo "::warning title=Artifact upload::the sbom artifact was not uploaded. Check the upload step's log (for example, the artifact storage quota)."
       - name: DB migration
         # Rule: docs/conventions/database.md (#27). The e2e job runs the same vendored script (#697).
         # .standards/ci-migrate.sh applies all files once with psql (Docker init order), then runs db:migrate to record them.
@@ -153,8 +159,13 @@ jobs:
           }
           JS
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        id: lighthouse-upload
         if: always() && steps.lighthouse.outcome != 'skipped'
+        continue-on-error: true
         with: { name: lighthouse-report, path: .lighthouseci, retention-days: 7, if-no-files-found: ignore }
+      - name: Warn when the lighthouse-report upload failed
+        if: always() && steps.lighthouse-upload.outcome == 'failure'
+        run: echo "::warning title=Artifact upload::the lighthouse-report artifact was not uploaded. Check the upload step's log (for example, the artifact storage quota)."
       - name: Deploy script syntax check
         run: |
           shopt -s nullglob

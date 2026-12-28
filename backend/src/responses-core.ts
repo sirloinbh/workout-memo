@@ -178,6 +178,7 @@ export const coreResponses: Responses = {
   'GET /api/push/config': ['PushConfig', pushConfigSchema],
   'POST /api/push/subscriptions': ['Ok', okResponse],
   'DELETE /api/push/subscriptions': ['Ok', okResponse],
+  'DELETE /api/push/subscription': ['Ok', okResponse],
   'GET /api/push/weekly-summary': ['WeeklySummarySetting', weeklySummarySchema],
   'PUT /api/push/weekly-summary': ['WeeklySummarySetting', weeklySummarySchema],
 };

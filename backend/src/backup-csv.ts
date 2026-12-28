@@ -1,11 +1,9 @@
-// A spreadsheet runs text that starts with these characters as a formula (CSV injection).
-const formulaStart = /^[=+\-@\t\r]/;
-export function csvCell(value: string | number | null | undefined) {
-  if (value === null || value === undefined) return '';
-  let text = String(value);
-  if (typeof value === 'string' && formulaStart.test(text)) text = "'" + text;
-  return /[",\r\n]/.test(text) ? '"' + text.replaceAll('"', '""') + '"' : text;
-}
+// Cells are escaped by the shared helper (#711, standard/files.ts): text a spreadsheet would run as a formula gets
+// a leading apostrophe. This file keeps the byte order mark, so Excel reads Korean text.
+import { csvCell } from './standard/files.js';
+
+export { csvCell };
+
 export const toCsv = (rows: (string | number | null | undefined)[][]) =>
   String.fromCharCode(0xfeff) + rows.map((row) => row.map(csvCell).join(',') + '\r\n').join('');
 

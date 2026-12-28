@@ -15,10 +15,11 @@ const pool = createPool(new Pool({ connectionString: process.env['DATABASE_URL']
 // With the sign-in on, who may use the API depends on whether the database role keeps users apart (#573).
 const access = auth ? await accessFromEnv(pool) : undefined;
 // #260: Web Push (the weekly summary) is on only when the VAPID keys are set (docs/deployment.md).
-const push = createPushService(pool, { config: pushConfigFromEnv() });
+// #573, #765: the push and summary code names the user of each query, so both use the pool that follows it.
+const userPool = auth ? scopedPool(pool) : pool;
+const push = createPushService(userPool, { config: pushConfigFromEnv() });
 // #485: the Sunday 21:00 weekly summary push, sent only to users who turned it on.
-// #573: it builds each user's summary as that user, so its pool follows the user the job names.
-const weekly = createWeeklySummary(auth ? scopedPool(pool) : pool, push);
+const weekly = createWeeklySummary(userPool, push);
 const stopWeekly = weekly.start();
 const server = createApp(pool, {
   auth,

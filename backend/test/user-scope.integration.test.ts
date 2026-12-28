@@ -20,16 +20,19 @@ const asHeader: express.RequestHandler = (req, _res, next) => {
 async function withUsers(
   pool: Pool,
   access: { ownerUserId: string | undefined; isolated: boolean },
-  run: (call: (user: string, path: string, method?: string) => Promise<Response>) => Promise<void>,
+  run: (
+    call: (user: string, path: string, method?: string, body?: unknown) => Promise<Response>,
+  ) => Promise<void>,
 ) {
   const server = await listenApp(createApp(pool, { auth: asHeader, access }));
   const address = server.address();
   assert.ok(address && typeof address !== 'string');
   try {
-    await run((user, path, method = 'GET') =>
+    await run((user, path, method = 'GET', body) =>
       fetch(`http://127.0.0.1:${String(address.port)}${path}`, {
         method,
-        headers: { 'x-test-user': user },
+        headers: { 'x-test-user': user, 'content-type': 'application/json' },
+        ...(body === undefined ? {} : { body: JSON.stringify(body) }),
       }),
     );
   } finally {
@@ -129,7 +132,23 @@ test(
       // B's backup and CSV export hold none of A's rows.
       const backupOfB = await call('user-b', '/api/backup');
       assert.equal(backupOfB.status, 200);
-      assert.doesNotMatch(await backupOfB.text(), /A-only-workout/);
+      const fileOfB = await backupOfB.text();
+      assert.doesNotMatch(fileOfB, /A-only-workout/);
+      // The Level data is the owner's: it is not in B's file, and B's preview does not touch it.
+      assert.equal('level' in (JSON.parse(fileOfB) as { data: object }).data, false);
+      const fileOfOwner = (await (await call('owner', '/api/backup')).json()) as { data: object };
+      assert.equal('level' in fileOfOwner.data, true);
+      const preview = await call('user-b', '/api/backup/preview', 'POST', { backup: fileOfOwner });
+      assert.equal(preview.status, 200);
+      const summary = (await preview.json()) as {
+        tables: { level: Record<string, number> };
+        conflicts: string[];
+      };
+      assert.deepEqual(summary.tables.level, { added: 0, skipped: 0, conflicts: 0, deleted: 0 });
+      assert.equal(
+        summary.conflicts.some((line) => line.startsWith('Level')),
+        false,
+      );
       const csvOfB = await call('user-b', '/api/export/workouts.csv');
       assert.doesNotMatch(await csvOfB.text(), /A-only-workout/);
       assert.match(
@@ -139,7 +158,9 @@ test(
       // The Level menu and the whole-file restore are the owner's alone.
       for (const [path, method] of [
         ['/api/level', 'GET'],
+        ['/api/LEVEL', 'GET'],
         ['/api/backup/restore', 'POST'],
+        ['/api/backup/RESTORE', 'POST'],
       ] as const) {
         assert.equal((await call('user-b', path, method)).status, 403, path);
       }

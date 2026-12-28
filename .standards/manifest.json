@@ -1,5 +1,5 @@
 {
-  "centralSha": "5b14fc6663b2c6eb05b13e27e7a1a1d861e56057",
+  "centralSha": "5c064f163cd7011ce0a922a176b1ec76a01dce90",
   "profile": "app",
   "project": "workout-memo",
   "files": {
@@ -10,7 +10,7 @@
     },
     ".claude/hooks/block-package-installs.mjs": {
       "mode": "full",
-      "sha256": "10a3bdaa5597bde0580451adf8515b9e3997714b6fc2e82419f24ee28a5bfc19",
+      "sha256": "a6cd418ae464af10d33be8a07b7c2c6d1c8257f99559c519748dd79d4204bbe9",
       "source": "templates/common/.claude/hooks/block-package-installs.mjs"
     },
     ".claude/hooks/pc-setup-notice.mjs": {
@@ -140,7 +140,7 @@
     },
     ".github/dependabot.yml": {
       "mode": "full",
-      "sha256": "1c5cd595477f7a4d3134fd03b66894f09db160772e75128f75a37a833dc06b2f",
+      "sha256": "d1867edbf8025405745038458da19d30de0af2b5686b1d6a95a9024adad266fe",
       "source": "templates/app/.github/dependabot.yml"
     },
     ".github/ISSUE_TEMPLATE/task.md": {
@@ -165,7 +165,7 @@
     },
     ".github/workflows/screenshots.yml": {
       "mode": "full",
-      "sha256": "7dfd68ed2871187e77cdd3763aac44d9d25b96516d8d4de127705854f0866d3b",
+      "sha256": "e5d4f9b9f53fde954324ae23bbccb9f480d7e5ac52e19e21acd4773c2b550982",
       "source": "templates/screenshots/.github/workflows/screenshots.yml.tmpl"
     },
     ".gitignore": {
@@ -205,7 +205,7 @@
     },
     ".standards/check.mjs": {
       "mode": "full",
-      "sha256": "0dbf220d7582965815b11c47a80ac702ce7b203c2e3c607867bff15da66906e8",
+      "sha256": "5b13e0178075560d789d2378751dfdb4939675057c963b6ba0d62c8cd9467320",
       "source": "scripts/standards-check.mjs"
     },
     ".standards/ci-migrate.sh": {
@@ -351,7 +351,7 @@
     },
     "backend/src/standard/http.ts": {
       "mode": "full",
-      "sha256": "b8c8c92d71ccec8b14bdb61746dd834b253dfe8f6603d864f95381ea046d36ab",
+      "sha256": "6332509e675a7f26ddf2bb37d8b46818849cfad7e16683f6025f61015a853f04",
       "source": "templates/app/backend/src/standard/http.ts"
     },
     "backend/src/standard/level-tables.sql": {
@@ -531,7 +531,7 @@
     },
     "deploy/report.sh": {
       "mode": "full",
-      "sha256": "0a6700c20d79ed05f14b7c556bc228743256e568bf2a338064e4a3828bf76abe",
+      "sha256": "c9f11c41d4b61477be681f261f2e96545d95bfa5b95de297aa4f08def2b035fe",
       "source": "templates/deploy/deploy/report.sh.tmpl"
     },
     "deploy/report.timer": {
@@ -591,7 +591,7 @@
     },
     "frontend/Dockerfile": {
       "mode": "full",
-      "sha256": "f20dbd48156a0efc8cef232f2c2444ff9e245fa21256c3046650cfdb1082fd40",
+      "sha256": "f5b945f0f1c627fc7768bf11c387013c1d95602292c0ba1fe63541bb7fa14f38",
       "source": "templates/app/frontend/Dockerfile.tmpl"
     },
     "frontend/nginx.conf": {

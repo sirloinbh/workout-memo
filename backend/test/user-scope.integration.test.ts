@@ -5,7 +5,9 @@ import type express from 'express';
 import { Client, Pool } from 'pg';
 
 import { createApp } from '../src/app.js';
-import { dbIsolated } from '../src/user-scope.js';
+import { dbIsolated, scopedPool } from '../src/user-scope.js';
+import { createPushService } from '../src/web-push.js';
+import { createWeeklySummary } from '../src/weekly-summary.js';
 import { listenApp } from './listen.js';
 
 const url = process.env['TEST_DATABASE_URL'];
@@ -42,14 +44,12 @@ async function withUsers(
   }
 }
 
-// Tables that stay shared on purpose, or are per user by their own user_id for the weekly summary job.
+// Tables that stay shared on purpose.
 const shared = [
   'schema_migrations',
   'brands',
   'official_machine_weights',
   'web_vitals',
-  'push_subscriptions',
-  'weekly_summary_settings',
   'goal_settings',
   'goal_metrics',
   'goal_links',
@@ -80,6 +80,8 @@ test(
     const ownerPool = new Pool({ connectionString: url });
     t.after(async () => {
       await ownerPool.query(`DELETE FROM workouts WHERE user_id IN ('user-a', 'user-b')`);
+      for (const table of ['push_subscriptions', 'weekly_summary_settings'])
+        await ownerPool.query(`DELETE FROM ${table} WHERE user_id IN ('user-a', 'user-b')`);
       await rolePool.end();
       await ownerPool.end();
       await admin.query(`DROP OWNED BY ${role}`);
@@ -118,6 +120,44 @@ test(
       await client.query('RESET app.user_id');
       client.release();
     }
+
+    // #765: the push tables, and the weekly job that has to reach every user who turned it on.
+    const scoped = scopedPool(rolePool);
+    const sent: string[] = [];
+    const push = createPushService(scoped, {
+      config: { publicKey: 'p', privateKey: 'q', subject: 'mailto:a@example.com' },
+      send: async (s) => void sent.push(s.endpoint),
+    });
+    const weekly = createWeeklySummary(scoped, push, {
+      now: () => Date.parse('2026-01-04T12:00:00Z'),
+    });
+    const device = {
+      endpoint: 'https://push.example/send/a',
+      keys: { p256dh: 'p256dh', auth: 'auth' },
+    };
+    await ownerPool.query(
+      `INSERT INTO sets(workout_id, exercise, weight, reps, position, completed, user_id)
+       SELECT id, 'Squat', 100, 5, 0, true, 'user-a' FROM workouts WHERE title = 'A-only-workout'`,
+    );
+    await push.saveSubscription('user-a', device);
+    await weekly.setEnabled('user-a', true);
+    assert.equal((await rolePool.query('SELECT 1 FROM push_subscriptions')).rowCount, 0);
+    assert.equal((await rolePool.query('SELECT 1 FROM weekly_summary_settings')).rowCount, 0);
+    await push.deleteSubscription('user-b', device.endpoint);
+    assert.equal(await weekly.isEnabled('user-b'), false);
+    assert.equal(await weekly.sendDue(), 1);
+    assert.deepEqual(sent, [device.endpoint]);
+    assert.equal(await weekly.sendDue(), 0);
+    // The same browser saved by another account moves to it.
+    await push.saveSubscription('user-b', device);
+    assert.deepEqual(
+      (
+        await ownerPool.query('SELECT user_id FROM push_subscriptions WHERE endpoint=$1', [
+          device.endpoint,
+        ])
+      ).rows,
+      [{ user_id: 'user-b' }],
+    );
 
     // Isolated database: every user is let in and sees only their own rows.
     await withUsers(rolePool, { ownerUserId: 'owner', isolated: true }, async (call) => {

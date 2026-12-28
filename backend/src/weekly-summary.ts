@@ -2,6 +2,7 @@ import type { Pool } from 'pg';
 
 import { exerciseKeySql } from './domain.js';
 import { newRecordsFor } from './records.js';
+import { withTransaction } from './standard/db.js';
 import { runAsUser } from './user-scope.js';
 import type { PushPayload, PushService } from './web-push.js';
 
@@ -65,7 +66,8 @@ export function summaryPayload(s: WeekSummary): PushPayload {
 type Options = { now?: () => number; log?: (message: string) => void };
 
 export function createWeeklySummary(
-  pool: Pick<Pool, 'query'>,
+  // The scoped pool when the sign-in is on, so that everything here runs as the user it is about.
+  pool: Pick<Pool, 'query' | 'connect'>,
   push: PushService,
   options: Options = {},
 ) {
@@ -123,35 +125,50 @@ export function createWeeklySummary(
     };
   }
 
+  // Who is due: the one read across users. The job names itself for this transaction only (migration 030).
+  async function dueUsers(week: string): Promise<string[]> {
+    const rows = await withTransaction(pool as Pool, async (client) => {
+      await client.query("SELECT set_config('app.job', 'weekly-summary', true)");
+      const found = await client.query(
+        `SELECT user_id FROM weekly_summary_settings
+         WHERE enabled AND (last_sent_week IS NULL OR last_sent_week < $1) ORDER BY user_id`,
+        [week],
+      );
+      return found.rows as { user_id: string }[];
+    });
+    return rows.map((row) => row.user_id);
+  }
+
   /**
-   * Sends the summary when it is due. The week is claimed first (one UPDATE sets `last_sent_week` for every user
-   * who has it on and has not had this week), so a restart or two overlapping checks never send it twice. A week
+   * Sends the summary when it is due. Each user's week is claimed first (one UPDATE sets `last_sent_week` if the
+   * summary is still on and the week not had), so a restart or two overlapping checks never send it twice. A week
    * with no workouts is claimed too, and nothing is sent to that user. Returns how many users were notified.
    */
   async function sendDue(): Promise<number> {
     const week = dueWeek(now());
     if (!week || !push.enabled) return 0;
-    const claimed = (
-      await pool.query(
-        `UPDATE weekly_summary_settings SET last_sent_week=$1
-         WHERE enabled AND (last_sent_week IS NULL OR last_sent_week < $1) RETURNING user_id`,
-        [week],
-      )
-    ).rows as { user_id: string }[];
-    // Each user gets their own week: built as that user, so a job on a role that row-level security applies to sees
-    // that user's rows, and a user with no workout that week gets nothing.
+    // Each user is handled as that user: the claim, the numbers and the devices are the user's own rows, and a user
+    // with no workout that week gets nothing.
     const results = await Promise.all(
-      claimed.map(async ({ user_id }) => {
-        try {
-          const summary = await runAsUser(user_id, () => buildSummary(week, user_id));
-          if (!summary) return 0;
-          await push.sendToUser(user_id, summaryPayload(summary));
-          return 1;
-        } catch (error) {
-          log(`Weekly summary for one user failed: ${(error as Error).message}`);
-          return 0;
-        }
-      }),
+      (await dueUsers(week)).map((userId) =>
+        runAsUser(userId, async () => {
+          try {
+            const claimed = await pool.query(
+              `UPDATE weekly_summary_settings SET last_sent_week=$1
+               WHERE user_id=$2 AND enabled AND (last_sent_week IS NULL OR last_sent_week < $1) RETURNING user_id`,
+              [week, userId],
+            );
+            if (!claimed.rows.length) return 0;
+            const summary = await buildSummary(week, userId);
+            if (!summary) return 0;
+            await push.sendToUser(userId, summaryPayload(summary));
+            return 1;
+          } catch (error) {
+            log(`Weekly summary for one user failed: ${(error as Error).message}`);
+            return 0;
+          }
+        }),
+      ),
     );
     return results.reduce<number>((sum, n) => sum + n, 0);
   }
@@ -180,15 +197,19 @@ export function createWeeklySummary(
     sendDue,
     async isEnabled(userId: string): Promise<boolean> {
       const rows = (
-        await pool.query('SELECT enabled FROM weekly_summary_settings WHERE user_id=$1', [userId])
+        await runAsUser(userId, () =>
+          pool.query('SELECT enabled FROM weekly_summary_settings WHERE user_id=$1', [userId]),
+        )
       ).rows as { enabled: boolean }[];
       return rows[0]?.enabled ?? false;
     },
     async setEnabled(userId: string, enabled: boolean): Promise<void> {
-      await pool.query(
-        `INSERT INTO weekly_summary_settings(user_id, enabled) VALUES($1,$2)
-         ON CONFLICT (user_id) DO UPDATE SET enabled=EXCLUDED.enabled`,
-        [userId, enabled],
+      await runAsUser(userId, () =>
+        pool.query(
+          `INSERT INTO weekly_summary_settings(user_id, enabled) VALUES($1,$2)
+           ON CONFLICT (user_id) DO UPDATE SET enabled=EXCLUDED.enabled`,
+          [userId, enabled],
+        ),
       );
     },
     /** Arms the Sunday timer and sends a summary that is due right now (a restart during Sunday evening). */

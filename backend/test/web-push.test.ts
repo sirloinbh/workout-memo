@@ -15,11 +15,14 @@ import { listenApp } from './listen.js';
 type Query = { sql: string; params: unknown[] };
 function fakePool(answer: (sql: string, params: unknown[]) => unknown[] = () => []) {
   const queries: Query[] = [];
+  const query = async (sql: string, params: unknown[] = []) => {
+    queries.push({ sql, params });
+    return { rows: answer(sql, params) };
+  };
+  // Saving a subscription runs in a transaction (#765), so the fake hands out a connection too.
   const pool = {
-    query: async (sql: string, params: unknown[] = []) => {
-      queries.push({ sql, params });
-      return { rows: answer(sql, params) };
-    },
+    query,
+    connect: async () => ({ query, release: () => undefined }),
   } as unknown as Pool;
   return { pool, queries };
 }

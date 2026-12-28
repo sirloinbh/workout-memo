@@ -2,6 +2,8 @@ import type { Pool } from 'pg';
 import { sendNotification } from 'web-push';
 
 import type { PushSubscriptionInput } from './contract.js';
+import { withTransaction } from './standard/db.js';
+import { runAsUser } from './user-scope.js';
 
 // #260: Web Push subscriptions and one-off pushes (the weekly summary, #485).
 export type PushConfig = { publicKey: string; privateKey: string; subject: string };
@@ -68,7 +70,9 @@ async function withDeadline<T>(work: Promise<T>, ms: number): Promise<T> {
   }
 }
 
-export function createPushService(pool: Pick<Pool, 'query'>, options: Options) {
+// `pool` is the scoped pool (user-scope.ts) when the sign-in is on: each call runs as the user it names, so the
+// row-level policy of push_subscriptions applies (#765).
+export function createPushService(pool: Pick<Pool, 'query' | 'connect'>, options: Options) {
   const { config } = options;
   const send = options.send ?? (config ? webPushSender(config) : undefined);
   const log = options.log ?? ((message: string) => console.error(message));
@@ -113,22 +117,35 @@ export function createPushService(pool: Pick<Pool, 'query'>, options: Options) {
     enabled,
     publicKey: config?.publicKey ?? null,
     async saveSubscription(userId: string, subscription: PushSubscriptionInput) {
-      await pool.query(
-        `INSERT INTO push_subscriptions(endpoint, user_id, p256dh, auth) VALUES($1,$2,$3,$4)
-         ON CONFLICT (endpoint) DO UPDATE SET user_id=EXCLUDED.user_id, p256dh=EXCLUDED.p256dh, auth=EXCLUDED.auth`,
-        [subscription.endpoint, userId, subscription.keys.p256dh, subscription.keys.auth],
+      // Moving the endpoint from another account needs the policy's exception for it (migration 030), which lasts
+      // only for this transaction.
+      await runAsUser(userId, () =>
+        withTransaction(pool as Pool, async (client) => {
+          await client.query("SELECT set_config('app.push_endpoint', $1, true)", [
+            subscription.endpoint,
+          ]);
+          await client.query(
+            `INSERT INTO push_subscriptions(endpoint, user_id, p256dh, auth) VALUES($1,$2,$3,$4)
+             ON CONFLICT (endpoint) DO UPDATE SET user_id=EXCLUDED.user_id, p256dh=EXCLUDED.p256dh, auth=EXCLUDED.auth`,
+            [subscription.endpoint, userId, subscription.keys.p256dh, subscription.keys.auth],
+          );
+        }),
       );
     },
     // Only the owner removes a subscription.
     async deleteSubscription(userId: string, endpoint: string) {
-      await pool.query('DELETE FROM push_subscriptions WHERE endpoint=$1 AND user_id=$2', [
-        endpoint,
-        userId,
-      ]);
+      await runAsUser(userId, () =>
+        pool.query('DELETE FROM push_subscriptions WHERE endpoint=$1 AND user_id=$2', [
+          endpoint,
+          userId,
+        ]),
+      );
     },
     /** #485: a one-off push (the weekly summary) to every subscription of the user. Does nothing when push is off. */
     sendToUser(userId: string, payload: PushPayload): Promise<void> {
-      return send ? track(pushToUser(send, userId, payload, 'Push')) : Promise.resolve();
+      return send
+        ? track(runAsUser(userId, () => pushToUser(send, userId, payload, 'Push')))
+        : Promise.resolve();
     },
     // Resolves once the sends in progress have finished, so the pool can end after them (server shutdown, #361).
     async stop(): Promise<void> {

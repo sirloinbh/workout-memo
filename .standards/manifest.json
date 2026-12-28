@@ -1,5 +1,5 @@
 {
-  "centralSha": "0f44e72c35899db94e8a39492c64800aaf83c104",
+  "centralSha": "76a33a7908df7bd128d1f86526e56deb86199c21",
   "profile": "app",
   "project": "workout-memo",
   "files": {
@@ -205,7 +205,7 @@
     },
     ".standards/check.mjs": {
       "mode": "full",
-      "sha256": "1c24565c5990711b335f242724ce81c4d7ad056129a87bdb8623c409e78b0688",
+      "sha256": "2419ac455d8db62d8cc33dd9b8a2e19f19619a3fb4f448c7d8651845d811a20b",
       "source": "scripts/standards-check.mjs"
     },
     ".standards/ci-migrate.sh": {
@@ -596,7 +596,7 @@
     },
     "frontend/nginx.conf": {
       "mode": "full",
-      "sha256": "b34354db5060728f4e5eb160dfeeb9db681d2344e2c89c7dc7e1c917b82d7774",
+      "sha256": "7b0f7258acaed225198aaf369ee023cdd31faea12f2021b3d4e0ad9f7ae805e6",
       "source": "templates/app/frontend/nginx.conf.tmpl"
     },
     "frontend/package.json": {

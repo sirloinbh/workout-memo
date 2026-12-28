@@ -298,3 +298,14 @@ test('a sender that never answers does not block the next push', async () => {
   assert.deepEqual(sent, ['https://push.example/fine']);
   assert.match(logged.join('\n'), /timed out after 30 ms/);
 });
+
+// #767: the managed sign-out step removes this device under the shared route name.
+test('the sign-out route removes the subscription of the signed-in user', async () => {
+  const { pool, queries } = fakePool();
+  const push = createPushService(pool, { config, send: async () => undefined });
+  await withApi(pool, push, async (call) => {
+    const body = { endpoint: subscription.endpoint };
+    assert.equal((await call('/push/subscription', 'DELETE', body)).status, 200);
+  });
+  assert.deepEqual(at(queries, 0).params, [subscription.endpoint, 'u1']);
+});

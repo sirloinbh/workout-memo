@@ -30,11 +30,14 @@ export function registerPushRoutes(
     await push.saveSubscription(pushUserId(req), subscription);
     res.status(201).json({ ok: true });
   });
-  app.delete('/api/push/subscriptions', async (req, res) => {
+  const remove = async (req: express.Request, res: express.Response) => {
     const { endpoint } = pushUnsubscribeSchema.parse(req.body);
     await push.deleteSubscription(pushUserId(req), endpoint);
     res.json({ ok: true });
-  });
+  };
+  app.delete('/api/push/subscriptions', remove);
+  // The managed sign-out step (frontend/src/push-sign-out.ts) uses the shared route name (#767).
+  app.delete('/api/push/subscription', remove);
   // #485: the weekly summary switch. Off until turned on; turning it on needs push set up on the server.
   if (weekly) {
     app.get('/api/push/weekly-summary', async (req, res) => {

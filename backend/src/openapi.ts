@@ -242,6 +242,11 @@ const baseOperations: Record<string, Operation> = {
     body: ['PushUnsubscribe', pushUnsubscribeSchema],
     status: [200, 400],
   },
+  'DELETE /api/push/subscription': {
+    summary: 'The same removal under the route name the sign-out step uses → { ok: true } (#767)',
+    body: ['PushUnsubscribe', pushUnsubscribeSchema],
+    status: [200, 400],
+  },
   // #485: the Sunday-night weekly summary push.
   'GET /api/push/weekly-summary': {
     summary:

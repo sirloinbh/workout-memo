@@ -101,7 +101,7 @@ export function createApp(
   // #822: shared-ai signs the tool and jti claims (project-standards#670), so the app requires them.
   registerToolRoutes(app, {
     app: 'workout-memo',
-    tools: options.auth ? toolsAsCaller(tools) : tools,
+    tools: options.auth ? toolsAsCaller(tools, options.access) : tools,
     pool,
     publicKey: options.toolsPublicKey,
     requireBinding: true,

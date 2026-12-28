@@ -3,6 +3,7 @@ import type { PoolClient } from 'pg';
 import type { Backup, BodyRow, CardioBackupRow, CardioGoalBackupRow } from './backup-schema.js';
 import { restoreLevel } from './standard/level.js';
 import { insertSets } from './store/workouts.js';
+import { currentIsOwner } from './user-scope.js';
 
 const tables = [
   'brands',
@@ -387,7 +388,8 @@ export async function restore(client: PoolClient, backup: Backup, mode: 'merge' 
     t.exercise_weight_steps.added++;
   }
   // #1283: one goal per app, so merge restores the Level section only into an empty Level menu.
-  const level = backup.data.level;
+  // The Level tables are the owner's alone, so a preview by another user leaves them out (#723).
+  const level = currentIsOwner() ? backup.data.level : undefined;
   if (level) {
     const rows = Object.values(level.tables).reduce((n, list) => n + list.length, 0);
     const r = await restoreLevel(client, level, mode);

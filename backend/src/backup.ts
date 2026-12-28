@@ -11,6 +11,7 @@ import { auditContext, writeAudit } from './standard/audit.js';
 import { exportLevel } from './standard/level.js';
 import { cardioPaceSql, cardioSpeedSql } from './store/cardio.js';
 import { inTransaction, retryOnConflict } from './transaction.js';
+import { currentIsOwner } from './user-scope.js';
 
 // The tests and other modules keep importing these from backup.js.
 export { backupFormat, BackupInvalid, backupVersion, parseBackup };
@@ -181,7 +182,8 @@ export function registerBackupRoutes(app: express.Express, pool: Pool, today: ()
             'SELECT routine_id, rest_date FROM routine_rests ORDER BY routine_id, rest_date',
           )
         ).rows,
-        level: await exportLevel(client),
+        // The Level module is the owner's alone and its tables have no user_id, so only the owner's file holds it (#723).
+        ...(currentIsOwner() ? { level: await exportLevel(client) } : {}),
       },
     }));
     res.attachment(`workout-memo-backup-${today()}.json`).json(backup);

@@ -187,7 +187,7 @@ The Level routes come from the central module `backend/src/standard/level.ts` (p
 - Sent on **Sunday 21:00 Asia/Seoul** (user decision, 2026-11-25) to every subscription of each user who turned it on. A week is Monday to Sunday.
 - Text: workout days and total volume, new records (the #477 rule), and goals achieved out of the goals whose period overlaps the week.
 - A week with no completed workout sends nothing. The week is still marked handled, so it is not retried.
-- At most once a week: `weekly_summary_settings.last_sent_week` is claimed with one `UPDATE` before sending, so a restart or two overlapping checks never send it twice. A server that starts between Sunday 21:00 and midnight sends a summary it has not sent yet; at any other time nothing is sent late.
+- At most once a week: `weekly_summary_settings.last_sent_week` is claimed with one `UPDATE` before sending, so a restart or two overlapping checks never send it twice. The push service keeps the push for 24 hours for a phone that is offline. When the summary cannot be built, or no device was reached because of an error that can pass (no answer, 429, 5xx), the claim is given back and the check runs again after 5, 10, 20 and 40 minutes, until midnight (#747). A server that starts between Sunday 21:00 and midnight sends a summary it has not sent yet; at any other time nothing is sent late.
 
 ### Body record `POST /api/body-measurements`, `PUT /api/body-measurements/:id`
 

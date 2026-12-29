@@ -5,7 +5,14 @@ import { createAuthMiddleware } from '@sirloinbh/auth-client';
 import type { Pool } from 'pg';
 
 import { createApp } from '../src/app.js';
-import { createPushService, pushConfigFromEnv, type PushPayload } from '../src/web-push.js';
+import {
+  createPushService,
+  pushConfigFromEnv,
+  type PushDelivery,
+  type PushPayload,
+  requestOptions,
+} from '../src/web-push.js';
+import { summaryDelivery } from '../src/weekly-summary.js';
 import { at } from './at.js';
 import { listenApp } from './listen.js';
 
@@ -218,6 +225,7 @@ test('without sign-in (local development) there is one user', async () => {
 });
 
 const row = { endpoint: subscription.endpoint, p256dh: 'p256dh-key', auth: 'auth-secret' };
+const delivery: PushDelivery = { ttlSeconds: 3600, urgency: 'normal' };
 const payload: PushPayload = { title: 'Hello', body: 'Body', url: '/', tag: 't' };
 // What a push reads: the user's subscriptions.
 const subscriptionsOf = (subs: Record<string, unknown>[]) => (sql: string) =>
@@ -234,7 +242,7 @@ test('a one-off push goes to every subscription of the user', async () => {
       sent.push({ endpoint: sub.endpoint, payload: p });
     },
   });
-  await push.sendToUser('u1', payload);
+  await push.sendToUser('u1', payload, delivery);
   assert.deepEqual(
     sent.map((s) => s.endpoint),
     [subscription.endpoint, 'https://push.example/send/two'],
@@ -246,7 +254,7 @@ test('a one-off push goes to every subscription of the user', async () => {
 test('a service without keys sends nothing', async () => {
   const { pool, queries } = fakePool(subscriptionsOf([row]));
   const off = createPushService(pool, { config: null });
-  await off.sendToUser('u1', payload);
+  await off.sendToUser('u1', payload, delivery);
   assert.equal(off.enabled, false);
   assert.deepEqual(queries, []);
   await off.stop();
@@ -266,7 +274,8 @@ test('a subscription the push service has dropped (410) is removed; other failur
       throw Object.assign(new Error('push service down'), { statusCode: 500 });
     },
   });
-  await push.sendToUser('u1', payload);
+  // Only the failure that can pass is worth another try (#747).
+  assert.deepEqual(await push.sendToUser('u1', payload, delivery), { delivered: 0, retryable: 1 });
   const removed = queries.filter((q) =>
     /DELETE FROM push_subscriptions WHERE endpoint=\$1$/.test(q.sql),
   );
@@ -296,8 +305,8 @@ test('a sender that never answers does not block the next push', async () => {
       return Promise.resolve();
     },
   });
-  await push.sendToUser('stuck', payload);
-  await push.sendToUser('fine', payload);
+  await push.sendToUser('stuck', payload, delivery);
+  await push.sendToUser('fine', payload, delivery);
   assert.deepEqual(sent, ['https://push.example/fine']);
   assert.match(logged.join('\n'), /timed out after 30 ms/);
 });
@@ -311,4 +320,31 @@ test('the sign-out route removes the subscription of the signed-in user', async 
     assert.equal((await call('/push/subscription', 'DELETE', body)).status, 200);
   });
   assert.deepEqual(at(queries, 0).params, [subscription.endpoint, 'u1']);
+});
+
+// #747: a phone that is offline on Sunday evening must still get the summary.
+test('the weekly summary is kept for a day and asks for normal urgency', () => {
+  const options = requestOptions(config, { ...payload, tag: 'weekly-summary' }, summaryDelivery);
+  assert.equal(options.TTL, 24 * 3600);
+  assert.equal(options.urgency, 'normal');
+  assert.equal(options.topic, 'weekly-summary');
+});
+
+test('a refusal that will come again is not worth a retry, and one reached device counts (#747)', async () => {
+  const { pool } = fakePool(
+    subscriptionsOf([row, { ...row, endpoint: 'https://push.example/send/two' }]),
+  );
+  const answers: Record<string, number | undefined> = {};
+  const push = createPushService(pool, {
+    config,
+    log: () => undefined,
+    send: async (sub) => {
+      const statusCode = answers[sub.endpoint];
+      if (statusCode) throw Object.assign(new Error('refused'), { statusCode });
+    },
+  });
+  answers[row.endpoint] = 403;
+  assert.deepEqual(await push.sendToUser('u1', payload, delivery), { delivered: 1, retryable: 0 });
+  answers[row.endpoint] = 429;
+  assert.deepEqual(await push.sendToUser('u1', payload, delivery), { delivered: 1, retryable: 1 });
 });

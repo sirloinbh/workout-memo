@@ -8,10 +8,15 @@ import { runAsUser } from './user-scope.js';
 // #260: Web Push subscriptions and one-off pushes (the weekly summary, #485).
 export type PushConfig = { publicKey: string; privateKey: string; subject: string };
 export type PushPayload = { title: string; body: string; url: string; tag: string };
+/** How long the push service keeps a push for a device that is offline, and how much it may wake it (#747). */
+export type PushDelivery = { ttlSeconds: number; urgency: 'normal' | 'high' };
 export type PushSender = (
   subscription: PushSubscriptionInput,
   payload: PushPayload,
+  delivery: PushDelivery,
 ) => Promise<void>;
+/** How the sends to one user's devices went. `retryable`: failures that can pass, so a later try may work. */
+export type PushResult = { delivered: number; retryable: number };
 export type PushService = ReturnType<typeof createPushService>;
 
 // Keys come only from the environment (never from the repo). Without both keys, push is off:
@@ -29,21 +34,31 @@ export function pushConfigFromEnv(
 // One send gets this long (#371); a stalled push service must not hold back other users' pushes.
 const sendTimeoutMs = 10_000;
 // A subscription the push service no longer knows (404, 410) is removed.
-const gone = (error: unknown) => {
-  const status = (error as { statusCode?: unknown } | null)?.statusCode;
-  return status === 404 || status === 410;
+const statusOf = (error: unknown) => (error as { statusCode?: unknown } | null)?.statusCode;
+const gone = (error: unknown) => statusOf(error) === 404 || statusOf(error) === 410;
+// No answer (network, deadline), a rate limit or a push service error can pass; any other refusal comes again.
+const canPass = (error: unknown) => {
+  const status = statusOf(error);
+  return typeof status !== 'number' || status === 429 || status >= 500;
 };
 
-function webPushSender(config: PushConfig): PushSender {
-  return async (subscription, payload) => {
+/** The web-push options of one send. */
+export function requestOptions(config: PushConfig, payload: PushPayload, delivery: PushDelivery) {
+  return {
+    vapidDetails: config,
+    TTL: delivery.ttlSeconds,
+    urgency: delivery.urgency,
+    // A retry replaces an undelivered push of the same kind at the push service, so a phone gets one.
+    topic: payload.tag,
     // web-push honors `timeout` at run time, but its type declarations do not list it.
-    const requestOptions = {
-      vapidDetails: config,
-      TTL: 120,
-      urgency: 'high' as const,
-      timeout: sendTimeoutMs,
-    };
-    await sendNotification(subscription, JSON.stringify(payload), requestOptions);
+    timeout: sendTimeoutMs,
+  };
+}
+
+function webPushSender(config: PushConfig): PushSender {
+  return async (subscription, payload, delivery) => {
+    const sendOptions = requestOptions(config, payload, delivery);
+    await sendNotification(subscription, JSON.stringify(payload), sendOptions);
   };
 }
 
@@ -90,8 +105,14 @@ export function createPushService(pool: Pick<Pool, 'query' | 'connect'>, options
   };
 
   // Pushes one payload to every subscription of the user, each send under a deadline (#371). A subscription
-  // the push service no longer knows is removed. Failures are logged, never thrown.
-  async function pushToUser(send: PushSender, userId: string, payload: PushPayload, what: string) {
+  // the push service no longer knows is removed. Failed sends are logged and counted, not thrown.
+  async function pushToUser(
+    send: PushSender,
+    userId: string,
+    payload: PushPayload,
+    delivery: PushDelivery,
+  ): Promise<PushResult> {
+    const result: PushResult = { delivered: 0, retryable: 0 };
     const subscriptions = (
       await pool.query('SELECT endpoint, p256dh, auth FROM push_subscriptions WHERE user_id=$1', [
         userId,
@@ -101,16 +122,25 @@ export function createPushService(pool: Pick<Pool, 'query' | 'connect'>, options
       subscriptions.map(async (row) => {
         try {
           await withDeadline(
-            send({ endpoint: row.endpoint, keys: { p256dh: row.p256dh, auth: row.auth } }, payload),
+            send(
+              { endpoint: row.endpoint, keys: { p256dh: row.p256dh, auth: row.auth } },
+              payload,
+              delivery,
+            ),
             deadline,
           );
+          result.delivered++;
         } catch (error) {
           if (gone(error))
             await pool.query('DELETE FROM push_subscriptions WHERE endpoint=$1', [row.endpoint]);
-          else log(`${what} failed: ${(error as Error).message}`);
+          else {
+            log(`Push failed: ${(error as Error).message}`);
+            if (canPass(error)) result.retryable++;
+          }
         }
       }),
     );
+    return result;
   }
 
   return {
@@ -142,10 +172,10 @@ export function createPushService(pool: Pick<Pool, 'query' | 'connect'>, options
       );
     },
     /** #485: a one-off push (the weekly summary) to every subscription of the user. Does nothing when push is off. */
-    sendToUser(userId: string, payload: PushPayload): Promise<void> {
+    sendToUser(userId: string, payload: PushPayload, delivery: PushDelivery): Promise<PushResult> {
       return send
-        ? track(runAsUser(userId, () => pushToUser(send, userId, payload, 'Push')))
-        : Promise.resolve();
+        ? track(runAsUser(userId, () => pushToUser(send, userId, payload, delivery)))
+        : Promise.resolve({ delivered: 0, retryable: 0 });
     },
     // Resolves once the sends in progress have finished, so the pool can end after them (server shutdown, #361).
     async stop(): Promise<void> {

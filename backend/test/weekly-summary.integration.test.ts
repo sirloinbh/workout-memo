@@ -185,3 +185,31 @@ test('each user gets a summary of their own workouts only', { skip: !url }, asyn
     assert.match(bodyOf(sub(2).endpoint) ?? '', /^1 workout day · 400 kg/);
   });
 });
+
+test(
+  'a push that fails for now is sent at the next check, then never again (#747)',
+  { skip: !url },
+  async () => {
+    await isolated(async (pool) => {
+      let down = true;
+      let sent = 0;
+      const push = createPushService(pool, {
+        config,
+        log: () => undefined,
+        send: async () => {
+          if (down) throw Object.assign(new Error('unavailable'), { statusCode: 503 });
+          sent++;
+        },
+      });
+      const weekly = createWeeklySummary(pool, push, { now: () => sunday21, log: () => undefined });
+      await push.saveSubscription('u1', sub(1));
+      await weekly.setEnabled('u1', true);
+      await workout(pool, '2026-11-18', [['Squat', 100, 5]]);
+      assert.equal(await weekly.sendDue(), 0);
+      down = false;
+      assert.equal(await weekly.sendDue(), 1);
+      assert.equal(await weekly.sendDue(), 0);
+      assert.equal(sent, 1);
+    });
+  },
+);

@@ -3,7 +3,7 @@ import userEvent from '@testing-library/user-event';
 import { expect, test } from 'vitest';
 
 import { App } from './app';
-import { fixClock, mockApi } from './test/api';
+import { fixClock, json, mockApi } from './test/api';
 import { cancelDelete, confirmDelete } from './test/confirm';
 import { openPage } from './test/nav';
 
@@ -136,4 +136,46 @@ test('the dashboard lists only goals that are still open', async () => {
   const list = section.closest<HTMLElement>('[data-slot="goal-progress"]')!;
   expect(within(list).getAllByRole('meter')).toHaveLength(1);
   expect(within(list).getByText('Benchpress')).toBeInTheDocument();
+});
+
+// #734: the page is behind the dialog, so a message there is not seen.
+test('a failed goal save shows its message in the open dialog, and a new dialog starts clean', async () => {
+  fixClock();
+  const api = mockApi(({ method, url }) =>
+    url.pathname === '/api/goals' && method === 'POST'
+      ? json({ error: 'The goal could not be saved' }, 500)
+      : [],
+  );
+  const user = userEvent.setup();
+  render(<App />);
+  await openPage('My Goals', user);
+  await user.click(screen.getByRole('button', { name: 'Add goal' }));
+  const dialog = screen.getByRole('dialog', { name: 'Progressive overload goals' });
+  await user.type(within(dialog).getByLabelText('Exercise name'), 'Benchpress');
+  await user.type(within(dialog).getByLabelText('Goal total weight (kg)'), '80');
+  await user.click(within(dialog).getByRole('button', { name: 'Save goal' }));
+  expect(await within(dialog).findByRole('alert')).toHaveTextContent('The goal could not be saved');
+  expect(screen.getAllByText('The goal could not be saved')).toHaveLength(1);
+  expect(within(dialog).getByRole('button', { name: 'Save goal' })).toBeEnabled();
+  expect(api.requests.filter((r) => r.method === 'POST')).toHaveLength(1);
+
+  await user.keyboard('{Escape}');
+  await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
+  expect(screen.queryByText('The goal could not be saved')).toBeNull();
+  await user.click(screen.getByRole('button', { name: 'Add goal' }));
+  expect(within(screen.getByRole('dialog')).queryByRole('alert')).toBeNull();
+});
+
+test('a failed goal delete still shows its message on the page', async () => {
+  fixClock();
+  mockApi(({ method, url }) => {
+    if (method === 'DELETE') return json({ error: 'The goal could not be deleted' }, 500);
+    return url.pathname === '/api/goals' ? [goal(1, 'Benchpress', '2026-12-31', false)] : [];
+  });
+  const user = userEvent.setup();
+  render(<App />);
+  await openPage('My Goals', user);
+  await user.click(await screen.findByRole('button', { name: 'Delete Benchpress goal' }));
+  await confirmDelete(user);
+  expect(await screen.findByText('The goal could not be deleted')).toBeInTheDocument();
 });

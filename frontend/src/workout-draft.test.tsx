@@ -193,6 +193,8 @@ async function fill(ui: UI) {
   // Set the whole value at once, as a paste would; typing is covered by the NumberInput tests.
   fireEvent.change(at(weightInputs(), 0), { target: { value: '100.25' } });
   await waitFor(() => expect(weightInputs()[0]).toHaveValue('100.25'));
+  // #755: a set not marked done asks a question on save; set-completion.test.tsx covers it.
+  await ui.user.click(within(dialog()).getByRole('button', { name: 'Set 1 done' }));
 }
 function submit() {
   fireEvent.submit(dialog().querySelector('form')!);

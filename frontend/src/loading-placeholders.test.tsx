@@ -7,6 +7,7 @@ import { deferred, fixClock, mockApi } from './test/api';
 import { at } from './test/at';
 import { getLive } from './test/live';
 import { openPage } from './test/nav';
+import { submitAsIs } from './test/save-workout';
 
 // Each endpoint answers with the shape the API documents (docs/api.md), so a screen never
 // sees an array where the real server sends an object.
@@ -127,7 +128,7 @@ test('the journal save button and status line show a spinner while it saves', as
   });
   for (const name of document.querySelectorAll('input[role="combobox"][id$="-exercise"]'))
     fireEvent.change(name, { target: { value: 'Squat' } });
-  fireEvent.submit(document.querySelector('form')!);
+  submitAsIs(document.querySelector('form'));
 
   const saving = await screen.findByRole('button', { name: 'Saving…' });
   expect(saving).toBeDisabled();

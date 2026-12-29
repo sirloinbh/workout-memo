@@ -7,6 +7,7 @@ import { toastWithUndo } from './components/toasts/toasts';
 import { deviceNow, json, mockApi } from './test/api';
 import { at, defined } from './test/at';
 import { fakeClock, installFakeTimerHarness, waitForFake as waitFor } from './test/fake-timers';
+import { submitAsIs } from './test/save-workout';
 import { today } from './workspace/model';
 
 installFakeTimerHarness();
@@ -104,7 +105,7 @@ const stat = (label: string) => {
 async function submit(ui: UI) {
   const before = ui.mutations().length;
   // Like the legacy onSubmit call, this bypasses native constraint validation.
-  fireEvent.submit(document.querySelector('form')!);
+  submitAsIs(document.querySelector('form'));
   await waitFor(() => expect(ui.mutations()).toHaveLength(before + 1));
   await waitFor(() => expect(screen.queryByText('Saving…')).toBeNull());
 }
@@ -133,6 +134,50 @@ test('new sets start not completed; completion and undo are sent explicitly', as
     [false, null],
     [false, null],
   ]);
+});
+
+// #755: only done sets count, so a save with other sets asks first.
+const question = () => screen.queryByRole('dialog', { name: /not marked done/ });
+
+test('saving sets not marked done asks first; Mark all done and save sends them completed (#755)', async () => {
+  const ui = mount();
+  await openNew(ui);
+  await ui.user.click(defined(completion()));
+  fireEvent.submit(document.querySelector('form')!);
+  expect(question()).toHaveAccessibleName('2 sets not marked done');
+  expect(ui.mutations(), 'nothing is sent before the answer').toHaveLength(0);
+  // Escape goes back to the editor.
+  await ui.user.keyboard('{Escape}');
+  await waitFor(() => expect(question()).toBeNull());
+  await waitFor(() => expect(screen.getByRole('button', { name: 'Save record' })).toHaveFocus());
+  expect(pressed(1)).toBe('false');
+  expect(ui.mutations()).toHaveLength(0);
+  fireEvent.submit(document.querySelector('form')!);
+  fireEvent.click(screen.getByRole('button', { name: 'Mark all done and save' }));
+  await waitFor(() => expect(ui.mutations()).toHaveLength(1));
+  expect(ui.sentSets().map((s) => s.completed)).toEqual([true, true, true]);
+});
+
+test('Save as is keeps the sets planned (#755)', async () => {
+  const ui = mount();
+  await openNew(ui);
+  fireEvent.submit(document.querySelector('form')!);
+  fireEvent.click(screen.getByRole('button', { name: 'Save as is' }));
+  await waitFor(() => expect(ui.mutations()).toHaveLength(1));
+  expect(ui.sentSets().map((s) => s.completed)).toEqual([false, false, false]);
+});
+
+test('Mark all done completes every set of one exercise, and the save then asks nothing (#755)', async () => {
+  const ui = mount();
+  await openNew(ui);
+  await ui.user.click(screen.getByRole('button', { name: 'Add another exercise' }));
+  await ui.user.click(screen.getByRole('button', { name: 'Mark all Squat sets done' }));
+  expect([0, 1, 2, 3].map((i) => pressed(i))).toEqual(['true', 'true', 'true', 'false']);
+  expect(screen.getByRole('button', { name: 'Mark all Squat sets done' })).toBeDisabled();
+  await ui.user.click(at(screen.getAllByRole('button', { name: 'Delete set' }), 3));
+  fireEvent.submit(document.querySelector('form')!);
+  expect(question()).toBeNull();
+  await waitFor(() => expect(ui.mutations()).toHaveLength(1));
 });
 
 test('a duplicate completion click marks the set done once', async () => {

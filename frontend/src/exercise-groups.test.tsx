@@ -5,6 +5,7 @@ import { beforeEach, expect, test } from 'vitest';
 import { App } from './app';
 import { fixClock, json, mockApi } from './test/api';
 import { at } from './test/at';
+import { submitAsIs } from './test/save-workout';
 import { setGroups, type SetRow, withoutSetKeys, withSetKeys } from './workspace/model';
 
 // #531: the exercise name (and machine) is entered once per exercise; its sets share it.
@@ -61,7 +62,7 @@ test('the editor shows one name per exercise, a new set adds no name, and saving
   expect(names).toHaveLength(2);
   fireEvent.change(at(names, 0), { target: { value: 'Squat' } });
   fireEvent.change(at(names, 1), { target: { value: 'Row' } });
-  fireEvent.submit(editor.querySelector('form')!);
+  submitAsIs(editor.querySelector('form'));
   await waitFor(() =>
     expect(api.requests.some((r) => r.method === 'POST' && r.path === '/api/workouts')).toBe(true),
   );

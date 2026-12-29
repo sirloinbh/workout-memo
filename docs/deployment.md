@@ -24,14 +24,15 @@ This repo has only the deploy scripts that run inside the server (`deploy/`) and
 The deploy order (`deploy/remote-deploy.sh`):
 
 1. Wait until the server initialization finishes (`cloud-init status --wait`).
-2. Fetch and check out the ref, and build the image with the commit tag (12 characters).
-3. If there is a previous deploy, make a DB dump first.
-4. Start the DB and apply the migrations with `node dist/migrate.js` inside the API image (recorded in `schema_migrations`). On the first deploy, Docker initialization creates the empty volume, and this step records the baseline.
-5. Start everything and check `http://127.0.0.1/api/health` for up to 60 seconds.
-6. If health fails, restart with the image of the previous commit and end as a failure.
-7. On success, record `.deployed` and `.previous`, and keep only the current and previous images.
+2. Take the deploy lock (`/run/lock/apps-deploy.lock`, one for every app on the server; it waits up to 30 minutes), then fetch and check out the ref.
+3. Pull the images CI pushed to `ghcr.io/sirloinbh` for the commit tag (12 characters). If the pull fails (no image, no token), build them on the server instead.
+4. If there is a previous deploy, make a DB dump first.
+5. Start the DB and apply the migrations with `node dist/migrate.js` inside the API image (recorded in `schema_migrations`). On the first deploy, Docker initialization creates the empty volume, and this step records the baseline.
+6. Start everything, wait up to 180 seconds until the containers are healthy, and check `/api/health` through the web port.
+7. If health fails, restart with the image of the previous commit and end as a failure.
+8. On success, record `.deployed` and `.previous`, and keep only the current and previous images.
 
-- A rollback does not build again and starts right away from the previous image.
+- A rollback does not build again and starts right away from the previous image. It takes the same lock.
 - Migrations are not undone. If the previous app does not work on the new schema or the data must be rolled back, restore from the dump taken just before the deploy (see 4 below).
 - Local behavior does not change. `compose.yaml` uses the variables `IMAGE_TAG`, `WEB_BIND`, `WEB_PORT`, and `DB_PORT`, and the local defaults are the central registry ports (image `local`, web `127.0.0.1:8101`, DB `127.0.0.1:15401`). Only the server `.env` opens the web on `0.0.0.0:80`.
 
@@ -41,15 +42,15 @@ When something is merged to main, the server checks it itself and deploys (a pul
 
 - `workout-autodeploy.timer` runs `deploy/autodeploy.sh` every 2 minutes (starting 3 minutes after boot).
   1. It fetches `origin/main`. If that commit was already deployed, it ends.
-  2. It queries the GitHub Actions check-runs of that commit through the public API (60 times per hour without authentication, called only while waiting).
+  2. It queries the GitHub Actions workflow runs of that commit (with the shared operations token when the server can read it, otherwise without authentication, 60 times per hour). Runs GitHub starts by itself (Dependabot, CodeQL) do not count.
      - If they are running or have no result yet, it checks again in the next round.
-     - If even one failed or was canceled, that commit is not deployed.
+     - If even one failed or was canceled, that commit is not deployed, and it is checked again in every round: when a re-run of the same commit turns green, it is deployed.
      - If all succeeded (or were skipped or neutral), go to step 3.
-  3. It runs `deploy/remote-deploy.sh deploy` of the new commit. The order is the same as a manual deploy (pre-deploy dump → migrations → health → previous image on failure).
-  4. A failed commit is recorded in `.autodeploy-failed` and is not tried again. When the next commit comes, it starts again.
-- A manual deploy or rollback and the automatic deploy use the same lock (`/run/lock/workout-deploy.lock`), so they do not run at the same time.
+  3. It runs `deploy/remote-deploy.sh deploy` of the new commit. The order is the same as a manual deploy (image pull, or a build when the pull fails → pre-deploy dump → migrations → health → previous image on failure).
+  4. A commit that is not deployed is recorded in `.autodeploy-failed`. If only its CI failed, `.autodeploy-ci-failed` names it too, and a green re-run deploys it (step 2). If the deploy itself failed, it is not tried again until the next commit.
+- A manual deploy or rollback and the automatic deploy use the same lock (`/run/lock/apps-deploy.lock`), so they do not run at the same time. Every app on the server shares it, so a deploy may wait for another app's. The automatic deploy waits up to 100 seconds and then tries again in the next round. `scripts/deploy.ps1` changes the checkout only while it holds the lock.
 - A manual rollback records the current main commit as a commit to skip. So the automatic deploy does not put that commit back right away and deploys again from the next main commit.
-- The time from merge to deploy is about the sum of CI (about 2 to 3 minutes), the check interval (2 minutes at most), and the server build (several minutes).
+- The time from merge to deploy is about the sum of CI (about 15 minutes), the check interval (2 minutes at most), and the image pull (or several minutes when the server has to build).
 - Status check and control (on the server):
   ```bash
   systemctl list-timers workout-autodeploy.timer          # next run time

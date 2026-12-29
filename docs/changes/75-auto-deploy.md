@@ -26,7 +26,7 @@
   - A checkout happens during deployment, so it copies the script to `/tmp` and runs it from there.
 - `deploy/install-autodeploy.sh`: installs the units and turns on the timer. On a new server, `user-data.sh` calls it.
 - `deploy/remote-deploy.sh`
-  - A shared lock `/run/lock/workout-deploy.lock`. If the automatic deployment already holds it, it skips with `WORKOUT_DEPLOY_LOCKED=1`.
+  - A shared lock. If the automatic deployment already holds it, a flag tells the script to skip taking it. (The lock is now one for every app on the server: `/run/lock/apps-deploy.lock` with `APPS_DEPLOY_LOCKED=1`, #748.)
   - After deployment, it clears build caches older than 7 days with `docker builder prune --filter until=168h`.
   - On a rollback, it records the current main commit in `.autodeploy-failed`, so the automatic deployment does not undo the rollback right away.
 - `scripts/deploy.ps1`: it runs from the fetch and checkout inside the same lock, so it does not change the working tree of an automatic deployment in progress.

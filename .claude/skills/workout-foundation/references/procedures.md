@@ -12,19 +12,17 @@ Under the global rules, installing or removing npm packages needs the user's exp
 2. **User confirmation**: get confirmation once, with the exact list of packages and versions and the risk notice.
 3. **Install**: `npm install --ignore-scripts --save-exact [-w <workspace>] <pkg>@<version>`.
 4. **Check after install**
-   - Check that no package other than the existing esbuild and fsevents has `hasInstallScript` in the lockfile.
+   - Check that no package other than the existing esbuild, fsevents and tesseract.js has `hasInstallScript` in the lockfile.
    - Record the list of newly added packages.
    - Search for IOC strings (webhook.site, ngrok.io, and so on) and suspicious workflows.
-5. **Regenerate the lockfile for the subtrees**: `frontend/` and `backend/` run `npm ci` inside Docker with their own `package-lock.json`. Regenerate this lockfile by copying that `package.json` and the existing lockfile into a temporary directory, running `npm install --package-lock-only --ignore-scripts --before=<date 14 days ago>`, and copying the result back. Transitive dependencies follow the same date cutoff.
-6. **Check the Docker build**: `docker build ./frontend`, `docker build ./backend`. In the monorepo a build can pass thanks to hoisting and still fail when built alone (this really happened in #60).
+5. **Check the one lockfile**: the root `package-lock.json` is the only lockfile (ADR-0022, #729), and step 3 updates it. Commit it with the changed `package.json`, and do not create one inside `frontend/` or `backend/`. Read its diff: transitive dependencies follow the same 14-day cutoff, so when a newer one came in, repeat step 3 with `--before=<date 14 days ago>`.
+6. **Check the Docker build**: from the repo root, with the package token in `NODE_AUTH_TOKEN` of the shell only, run `docker build --secret id=npm_token,env=NODE_AUTH_TOKEN -f frontend/Dockerfile .` and the same with `-f backend/Dockerfile .`. The CI job `docker-build` runs these commands too. Each image installs only its own workspace (`npm ci -w <area>`), so a package declared in the wrong `package.json` can pass locally and fail there (this happened in #60).
 7. **Record**: write the versions, the selection criteria, and the check results in docs/changes and the PR.
 
-## 2. Keeping per-area builds independent
+## 2. Code shared between areas
 
-- `frontend`, `backend`, and `database` are built separately in their own Docker contexts and subtree repositories. Do not write app code that imports from a path outside its own area.
-- If two areas must use the same code, keep one source and one copy and check them. Examples:
-  - `shared/contract.ts` → `contract:sync` and `contract:check`
-  - `skills/` → `.claude/skills/`
+- Both images are built from the repo root, but each installs only its own workspace's packages. `frontend` and `backend` do not import app code from each other.
+- Code both need lives in `shared/`. The frontend imports `shared/contract.ts` directly. The backend build keeps `src/` as its root, so it uses the copy `backend/src/contract.ts`: edit the source, run `npm run contract:sync`, and `contract:check` compares them. `skills/` → `.claude/skills/` works the same way.
 - Tests may import another area's source. In exchange, the frontend build excludes tests and `vite.config.ts` through `tsconfig.build.json`, and the whole-repo type check is done by the monorepo `npm run typecheck`.
 
 ## 3. Screen refactoring
@@ -49,10 +47,10 @@ Under the global rules, installing or removing npm packages needs the user's exp
 
 If the following artifacts drift from the code, `npm run check` fails. Commit the generator output with the change.
 
-| Artifact                                              | Update command                                    | Check                                          |
-| ----------------------------------------------------- | ------------------------------------------------- | ---------------------------------------------- |
-| `docs/api.md` endpoint table                          | Edit by hand                                      | `api-contract.test.ts`                         |
-| `docs/openapi.json`                                   | `npm run openapi`                                 | `openapi.test.ts`                              |
-| `backend/src/contract.ts`, `frontend/src/contract.ts` | `npm run contract:sync`                           | `contract:check`                               |
-| `.claude/skills/`                                     | `npm run skills:sync`                             | `test:skills`                                  |
-| DB schema                                             | Add a new numbered file to `database/migrations/` | `migrations.integration.test.ts`, `db:migrate` |
+| Artifact                     | Update command                                    | Check                                          |
+| ---------------------------- | ------------------------------------------------- | ---------------------------------------------- |
+| `docs/api.md` endpoint table | Edit by hand                                      | `api-contract.test.ts`                         |
+| `docs/openapi.json`          | `npm run openapi`                                 | `openapi.test.ts`                              |
+| `backend/src/contract.ts`    | `npm run contract:sync`                           | `contract:check`                               |
+| `.claude/skills/`            | `npm run skills:sync`                             | `test:skills`                                  |
+| DB schema                    | Add a new numbered file to `database/migrations/` | `migrations.integration.test.ts`, `db:migrate` |

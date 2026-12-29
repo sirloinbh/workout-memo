@@ -11,7 +11,7 @@ import {
   routineSchema,
 } from '../../shared/contract';
 import { App } from './app';
-import { deferred, json, mockApi } from './test/api';
+import { deferred, fixClock, json, mockApi } from './test/api';
 import { at, defined } from './test/at';
 import { findLive } from './test/live';
 import { openPage } from './test/nav';
@@ -30,6 +30,7 @@ function mount(
     cardio?: CardioRecord[];
   } = {},
 ) {
+  fixClock(today + 'T03:00:00Z');
   let progressFails = options.failProgress ?? false;
   vi.stubGlobal('confirm', () => true);
   let rests: string[] = [];

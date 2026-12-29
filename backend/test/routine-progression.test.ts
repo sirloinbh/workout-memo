@@ -28,7 +28,7 @@ type Api = {
     level: { weight: number; reps: number },
     ex: { rep_min?: number; rep_max?: number; weight_step?: number | undefined },
   ): { level: { weight: number; reps: number }; kind: string };
-  deloadWeight(weight: number): number;
+  deloadWeight(weight: number, step?: number): number;
   arrangeTargets(
     plan: RoutinePlan,
     rests: readonly string[],
@@ -152,10 +152,40 @@ test('weight increment is 5 kg by default and the exercise own step otherwise (#
       reps: 8,
     });
   assert.equal(api.progressionStep({ weight: 0, reps: 12 }, range).kind, 'hold');
-  assert.equal(api.deloadWeight(100), 90);
-  assert.equal(api.deloadWeight(105), 95, '94.5 kg rounds to the nearest 2.5 kg');
-  assert.equal(api.deloadWeight(42.5), 37.5);
-  assert.equal(api.deloadWeight(0), 0);
+});
+
+test('a deload is 10% off, rounded to the exercise step, and always goes down (#742)', () => {
+  const targets = (step: number | undefined, weights: number[]) =>
+    weights.map((weight) => api.deloadWeight(weight, step));
+  // Without a setting the step is 5 kg. Where one step lower would be 0 kg, 0.5 kg steps are used.
+  assert.deepEqual(
+    targets(undefined, [100, 105, 42.5, 12.5, 10, 7, 5, 2.5, 2, 1, 0.5]),
+    [90, 95, 40, 10, 5, 5, 4.5, 2, 1.5, 0.5, 0.25],
+  );
+  assert.deepEqual(targets(2.5, [62.5, 42.5, 12.5, 10, 5]), [57.5, 37.5, 10, 7.5, 2.5]);
+  assert.deepEqual(targets(1, [12.5, 10, 7, 2, 1]), [11, 9, 6, 1, 0.5]);
+  assert.equal(api.deloadWeight(0), 0, 'bodyweight stays 0 kg');
+});
+
+test('no deload target of a weighted exercise is 0 or reaches the working weight (#742)', () => {
+  for (const step of [0.25, 0.5, 1, 1.25, 2, 2.5, 5, 10, 20, 100])
+    for (let weight = 0.25; weight <= 300; weight += 0.25) {
+      const target = api.deloadWeight(weight, step);
+      assert.ok(target > 0 && target < weight, `${weight} kg with a ${step} kg step: ${target}`);
+    }
+});
+
+test('the deload weeks of a routine use the exercise step (#742)', () => {
+  const light = plan();
+  const press = nth(nth(light.splits, 0).exercises, 0);
+  Object.assign(press, { weight: 7, reps: press.rep_min });
+  const deloads = (steps: Record<string, number>) =>
+    api
+      .arrangeTargets(progress.withWeightSteps(light, steps), [], [], beforeStart)
+      .days.flatMap((d) => (d.target?.is_deload ? [nth(d.target.exercises, 0).weight] : []));
+  // The target before week 4 is 12 kg with the 5 kg default and 8 kg with a 1 kg step.
+  assert.equal(nth(deloads({}), 0), 10);
+  assert.equal(nth(deloads({ [press.exercise.toLowerCase()]: 1 }), 0), 7);
 });
 
 test('a full-body routine trained 3x a week advances one step per session', () => {
@@ -175,15 +205,15 @@ test('a full-body routine trained 3x a week advances one step per session', () =
   assert.deepEqual(
     bench.slice(9, 12),
     ['100x8', '100x8', '100x8'],
-    'every week-4 session is a deload at 90% of 110 kg rounded to 2.5 kg, same reps',
+    'every week-4 session is a deload at 90% of 110 kg rounded to 5 kg, same reps',
   );
   assert.deepEqual(
     bench.slice(12, 15),
     ['110x9', '110x10', '110x11'],
     'week 5 resumes from the pre-deload target',
   );
-  assert.deepEqual(bench.slice(21, 24), ['102.5x12', '102.5x12', '102.5x12'], 'week 8 deload');
-  assert.deepEqual(bench.slice(33), ['112.5x11', '112.5x11', '112.5x11'], 'week 12 deload');
+  assert.deepEqual(bench.slice(21, 24), ['105x12', '105x12', '105x12'], 'week 8 deload');
+  assert.deepEqual(bench.slice(33), ['115x11', '115x11', '115x11'], 'week 12 deload');
   assert.deepEqual(sessions('Dumbbell Curl').slice(0, 15), [
     '40x12',
     '45x8', // #86: +5 kg by default, also for light weights

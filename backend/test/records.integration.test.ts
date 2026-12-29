@@ -5,6 +5,7 @@ import { test } from 'node:test';
 import { Pool } from 'pg';
 
 import { createApp } from '../src/app.js';
+import { newRecordsFor } from '../src/records.js';
 import { at } from './at.js';
 import { listenApp } from './listen.js';
 
@@ -43,6 +44,60 @@ test(
       assert.equal(at(beaten, 0).position, 0);
       assert.deepEqual(await save('2040-05-04', 105), []);
       assert.deepEqual(await save('2040-05-01', 90), []);
+    } finally {
+      for (const id of ids) await pool.query('DELETE FROM workouts WHERE id=$1', [id]);
+      server.close();
+      await pool.end();
+    }
+  },
+);
+
+// #745: every edit re-inserts the sets of a log, so their ids are newer than those of a later log of the same day.
+test(
+  'editing the earlier log of a day does not change the new records of that day',
+  { skip: !process.env['TEST_DATABASE_URL'] },
+  async () => {
+    const pool = new Pool({ connectionString: process.env['TEST_DATABASE_URL'] });
+    const server = await listenApp(createApp(pool));
+    const address = server.address();
+    assert.ok(address && typeof address !== 'string');
+    const base = 'http://127.0.0.1:' + address.port + '/api/workouts';
+    const exercise = 'Same-day-' + randomUUID();
+    const ids: number[] = [];
+    const send = async (method: string, path: string, body: object) => {
+      const res = await fetch(base + path, {
+        method,
+        headers: { 'content-type': 'application/json' },
+        body: JSON.stringify(body),
+      });
+      assert.ok(res.ok);
+      return (await res.json()) as { id: number; version: number };
+    };
+    const log = (date: string, weight: number, notes = '') => ({
+      date,
+      title: 'Same day check',
+      notes,
+      sets: [{ exercise, machine_id: null, weight, reps: 5, notes: '' }],
+    });
+    const add = async (date: string, weight: number) => {
+      const saved = await send('POST', '', log(date, weight));
+      ids.push(saved.id);
+      return saved;
+    };
+    try {
+      await add('2040-06-01', 90);
+      const morning = await add('2040-06-02', 105);
+      const evening = await add('2040-06-02', 100);
+      const counts = async () => [
+        (await newRecordsFor(pool, morning.id)).length,
+        (await newRecordsFor(pool, evening.id)).length,
+      ];
+      assert.deepEqual(await counts(), [1, 0]);
+      await send('PUT', '/' + morning.id, {
+        ...log('2040-06-02', 105, 'Fixed a note'),
+        version: morning.version,
+      });
+      assert.deepEqual(await counts(), [1, 0]);
     } finally {
       for (const id of ids) await pool.query('DELETE FROM workouts WHERE id=$1', [id]);
       server.close();

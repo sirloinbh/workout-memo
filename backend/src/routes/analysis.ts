@@ -25,8 +25,9 @@ export function registerAnalysisRoutes(app: express.Express, pool: Pool, todayDa
     const q = analysisQuery.parse(req.query);
     const today = todayDate();
     // Only completed sets are performance (#31); planned sets never set a PR or volume.
+    // #745: an edit re-inserts a log's sets, so their ids are not in time order; the log id and position are.
     const sets = await pool.query(
-      `SELECT s.id, w.date, s.exercise, ${exerciseKeySql('s.exercise')} exercise_key, s.weight, s.reps, (s.machine_id IS NOT NULL AND m.base_weight IS NULL) unknown_base FROM sets s JOIN workouts w ON w.id=s.workout_id LEFT JOIN machines m ON m.id=s.machine_id WHERE w.date <= $1 AND s.completed ORDER BY w.date, s.id`,
+      `SELECT s.id, w.date, s.exercise, ${exerciseKeySql('s.exercise')} exercise_key, s.weight, s.reps, (s.machine_id IS NOT NULL AND m.base_weight IS NULL) unknown_base FROM sets s JOIN workouts w ON w.id=s.workout_id LEFT JOIN machines m ON m.id=s.machine_id WHERE w.date <= $1 AND s.completed ORDER BY w.date, w.id, s.position`,
       [today],
     );
     const mappings = await pool.query('SELECT exercise, body_part FROM exercise_body_parts');
@@ -37,7 +38,7 @@ export function registerAnalysisRoutes(app: express.Express, pool: Pool, todayDa
   app.get('/api/records', async (_req, res) => {
     const today = todayDate();
     const sets = await pool.query(
-      `SELECT s.id, w.date, s.exercise, ${exerciseKeySql('s.exercise')} exercise_key, s.weight, s.reps, (s.machine_id IS NOT NULL AND m.base_weight IS NULL) unknown_base FROM sets s JOIN workouts w ON w.id=s.workout_id LEFT JOIN machines m ON m.id=s.machine_id WHERE w.date <= $1 AND s.completed ORDER BY w.date, s.id`,
+      `SELECT s.id, w.date, s.exercise, ${exerciseKeySql('s.exercise')} exercise_key, s.weight, s.reps, (s.machine_id IS NOT NULL AND m.base_weight IS NULL) unknown_base FROM sets s JOIN workouts w ON w.id=s.workout_id LEFT JOIN machines m ON m.id=s.machine_id WHERE w.date <= $1 AND s.completed ORDER BY w.date, w.id, s.position`,
       [today],
     );
     res.json({ today, records: recordBoard(sets.rows as AnalysisSet[]) });

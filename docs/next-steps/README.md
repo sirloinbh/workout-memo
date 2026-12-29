@@ -1,6 +1,6 @@
 # Next steps
 
-Last updated: **2026-12-07 (Asia/Seoul)**. Update the same file on every working day. Before acting, check the real state of GitHub and the worker again.
+Last updated: **2026-12-29 (Asia/Seoul)** (only the audit cards below were added that day). Update the same file on every working day. Before acting, check the real state of GitHub and the worker again.
 
 ## Update rules
 
@@ -17,10 +17,13 @@ Last updated: **2026-12-07 (Asia/Seoul)**. Update the same file on every working
 | 2     | [#110](https://github.com/sirloinbh/workout-memo/issues/110), [#111](https://github.com/sirloinbh/workout-memo/issues/111) Android package and Play Store (P4) | Groundwork merged (#342): `assetlinks.json` is served (`[]`) and the TWA build guide is in `docs/mobile-app.md`. Package `kr.sirloinbh.workoutmemo`, Play App Signing, PWABuilder | The user builds with PWABuilder and keeps the keystore; then a PR adds the fingerprint to `assetlinks.json`. Open risk: if production is IP-limited, Google cannot fetch the file (fix in `shared-aws-infrastructure`) |
 | 3     | [#120](https://github.com/sirloinbh/workout-memo/issues/120) Nike Run Club import (P4, needs-user)                                                             | Not started                                                                                                                                                                       | Needs the user's Nike data export and its file format                                                                                                                                                                  |
 
+The open cards of the agent audit are under [#719](https://github.com/sirloinbh/workout-memo/issues/719). #746, #731, #729, #732 and #748 are done ([2026-12-29](../daily/2026-12-29.md)).
+
 ## Blocked on other repos
 
 | Target                                                                                                         | Waiting for            |
 | -------------------------------------------------------------------------------------------------------------- | ---------------------- |
+| [#720](https://github.com/sirloinbh/workout-memo/issues/720) nginx body limit                                  | project-standards#1821 |
 | [#584](https://github.com/sirloinbh/workout-memo/issues/584) swipe delete with an undo toast                   | design-system#121      |
 | [#643](https://github.com/sirloinbh/workout-memo/issues/643) drag-to-select range on the line charts           | design-system#264      |
 | [#573](https://github.com/sirloinbh/workout-memo/issues/573) scope every table and query to the signed-in user | project-standards#1319 |

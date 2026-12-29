@@ -29,7 +29,7 @@ export async function listWorkouts(db: Db, range: { from: string; to: string }) 
 export async function dailyActivity(db: Db, range: { from: string; to: string }) {
   return (
     await db.query(
-      `SELECT w.date, sum(s.weight * s.reps)::float8 AS volume, count(*)::int AS sets
+      `SELECT w.date::text AS date, sum(s.weight * s.reps)::float8 AS volume, count(*)::int AS sets
        FROM workouts w JOIN sets s ON s.workout_id=w.id AND s.completed
        WHERE w.date BETWEEN $1 AND $2 GROUP BY w.date ORDER BY w.date`,
       [range.from, range.to],

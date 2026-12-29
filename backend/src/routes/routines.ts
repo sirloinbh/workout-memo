@@ -33,18 +33,17 @@ async function activeRoutine(db: Db, today: string) {
     [today],
   );
   const latest = result.rows[0] as ActiveRoutine | undefined;
-  return latest && latest.ended_on === null ? latest : undefined;
+  return latest?.ended_on ? undefined : latest;
 }
 // `replaced`: a routine that started later took over (#753).
 function savedRoutine(row: ActiveRoutine, activeId: number | undefined, today: string) {
-  const status =
-    row.ended_on !== null
-      ? 'ended'
-      : row.plan.start_date > today
-        ? 'upcoming'
-        : row.id === activeId
-          ? 'active'
-          : 'replaced';
+  const status = row.ended_on
+    ? 'ended'
+    : row.plan.start_date > today
+      ? 'upcoming'
+      : row.id === activeId
+        ? 'active'
+        : 'replaced';
   return {
     ...row.plan,
     id: row.id,
@@ -267,7 +266,7 @@ export function registerRoutineRoutes(app: express.Express, pool: Pool, today: (
     const day = today();
     const result = await routineTransaction(routineId, async (client, routine) => {
       // A resend after a lost answer changes nothing.
-      if (routine.ended_on !== null) return done(200, { ended_on: routine.ended_on });
+      if (routine.ended_on) return done(200, { ended_on: routine.ended_on });
       const active = await activeRoutine(client, day);
       if (active?.id !== routineId) return fail(409, 'You can only end the routine in progress');
       await client.query('UPDATE routines SET ended_on=$2 WHERE id=$1', [routineId, day]);

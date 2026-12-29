@@ -27,3 +27,4 @@ These rules are a coordinator choice of 2026-12-29, not an owner decision.
 - `routine-actions.test.tsx` (8), and in the backend `schedule-items` (4), `backup` (16), `openapi` (7) and `api-contract` (2) tests pass; lint of the changed files and both typechecks pass.
 - Chrome at 390x844 and 1440x900 on a production build: open plan, delete dialog and duplicated form, no sideways scrolling; Escape returns focus to the button.
 - The new database tests need PostgreSQL, so they run in CI only.
+- The routine tests with a fake database also pass after a fix: a row without the new column counts as not ended.

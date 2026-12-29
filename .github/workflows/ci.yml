@@ -3,10 +3,12 @@
 name: ci
 
 # One run per commit: a pull request is tested through pull_request only; push runs on main (#699).
+# workflow_dispatch: dependabot-auto-merge.yml starts it on main after its merge, which makes no push run (#1777).
 on:
   push:
     branches: [main]
   pull_request:
+  workflow_dispatch:
 
 permissions:
   contents: read
@@ -26,6 +28,7 @@ jobs:
   # protection is not left waiting. Pushes to main always run everything.
   changes:
     runs-on: ubuntu-24.04
+    timeout-minutes: 5
     outputs:
       docs_only: ${{ steps.docs.outputs.docs_only }}
     steps:
@@ -45,6 +48,7 @@ jobs:
 
   verify:
     runs-on: ubuntu-24.04
+    timeout-minutes: 30
     services:
       postgres:
         image: postgres:17-alpine
@@ -176,6 +180,7 @@ jobs:
     # !cancelled() keeps the job running when the changes job failed, so a failure there cannot turn into a skipped (passing) check.
     if: ${{ !cancelled() && true && !true && needs.changes.outputs.docs_only != 'true' }}
     runs-on: ubuntu-24.04
+    timeout-minutes: 30
     services:
       postgres:
         image: postgres:17-alpine
@@ -205,6 +210,7 @@ jobs:
     needs: changes
     if: ${{ !cancelled() && true && true && needs.changes.outputs.docs_only != 'true' }}
     runs-on: ubuntu-24.04
+    timeout-minutes: 30
     container:
       image: mcr.microsoft.com/playwright:v1.63.0-noble@sha256:eff16c30e6f3f4af0a03fa4b706120d5e9b0891c344a27d64559aff5900a4a27
       options: --ipc=host
@@ -252,6 +258,7 @@ jobs:
     needs: changes
     if: ${{ !cancelled() && needs.changes.outputs.docs_only != 'true' }}
     runs-on: ubuntu-24.04
+    timeout-minutes: 20
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       # The package auth token is passed only as a BuildKit secret. It does not stay in image layers.
@@ -264,8 +271,9 @@ jobs:
   # retention step never fails the run: the images are pushed, old ones are just not removed yet.
   image-push:
     needs: [changes, docker-build]
-    if: ${{ !cancelled() && needs.docker-build.result == 'success' && true && github.event_name == 'push' && github.ref == 'refs/heads/main' }}
+    if: ${{ !cancelled() && needs.docker-build.result == 'success' && true && github.event_name != 'pull_request' && github.ref == 'refs/heads/main' }}
     runs-on: ubuntu-24.04
+    timeout-minutes: 30
     permissions:
       contents: read
       packages: write

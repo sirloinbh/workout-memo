@@ -172,7 +172,7 @@ function Workspace() {
   // keeps the names this screen already has.
   const exerciseNamesQuery = useQuery({
     queryKey: ['exercise-names'],
-    queryFn: () => api<ExerciseName[]>('/exercise-names').catch(() => []),
+    queryFn: () => api<ExerciseName[]>('/exercise-names').catch(() => null),
   });
   // The summary belongs to the dashboard only; the journal shows its own tab.
   const cardioSessions = (page === 'overview' && cardioQuery.data) || [];
@@ -181,8 +181,12 @@ function Workspace() {
     machines = machinesQuery.data ?? [],
     brands = brandsQuery.data ?? [],
     officialWeights = officialQuery.data === undefined ? [] : officialQuery.data;
+  // #736: a list without data is loading or failed; only a loaded one may say that it is empty.
+  const listState = (q: { data: unknown; isFetching: boolean }) =>
+    q.data !== undefined ? 'ready' : q.isFetching ? 'loading' : 'failed';
+  // Names used in a log, a goal or a routine carry a date. While they are unknown nothing claims a first record.
+  const newAccount = !!exerciseNamesQuery.data?.every((n) => n.last_used === null);
   const journalQueries = [workoutsQuery, goalsQuery, machinesQuery, brandsQuery];
-  const loading = [...journalQueries, officialQuery].some((q) => q.isFetching);
   const loadError = journalQueries.find((q) => q.error)?.error?.message ?? '';
   // A later successful load clears an earlier failed action, as a full refresh did.
   const loadedAt = workoutsQuery.dataUpdatedAt;
@@ -314,7 +318,11 @@ function Workspace() {
   const periodControls = <PeriodControls range={range} />;
   const recordsProps: RecordsProps = {
     workouts,
-    loading,
+    // #735: only the workouts of the period matter here, and only a first load hides the list.
+    loading: listState(workoutsQuery) === 'loading',
+    refreshing: workoutsQuery.isFetching,
+    failed: listState(workoutsQuery) === 'failed',
+    newAccount,
     machines,
     recovery: draftWaiting,
     saving,
@@ -344,20 +352,20 @@ function Workspace() {
       }
     />
   );
+  const errorBanner = error && (
+    <AlertBanner
+      className="mb-5"
+      action={
+        <Button type="button" variant="outline" size="sm" onClick={reconnect}>
+          Reconnect
+        </Button>
+      }
+    >
+      {error}
+    </AlertBanner>
+  );
   const chrome = (
     <>
-      {error && (
-        <AlertBanner
-          className="mb-5"
-          action={
-            <Button type="button" variant="outline" size="sm" onClick={reconnect}>
-              Reconnect
-            </Button>
-          }
-        >
-          {error}
-        </AlertBanner>
-      )}
       {storageWarning && !editing && <AlertBanner className="mb-5">{storageWarning}</AlertBanner>}
       {!editor && <Notice className="mb-5" notice={statusNotice(saveState)} />}
       <SyncStatus sync={offline} />
@@ -404,7 +412,7 @@ function Workspace() {
             />
           )}
           <div hidden={editing}>
-            <PageChrome value={chrome}>
+            <PageChrome value={{ error: errorBanner, rest: chrome }}>
               <Suspense fallback={pageFallback}>
                 <Routes>
                   <Route
@@ -440,7 +448,12 @@ function Workspace() {
                     path={pages.goals}
                     element={
                       <PageFrame own>
-                        <GoalsPage goals={goals} to={to} exerciseNames={exerciseNames} />
+                        <GoalsPage
+                          goals={goals}
+                          state={listState(goalsQuery)}
+                          to={to}
+                          exerciseNames={exerciseNames}
+                        />
                       </PageFrame>
                     }
                   />
@@ -450,6 +463,7 @@ function Workspace() {
                       <PageFrame own>
                         <MachinesPage
                           machines={machines}
+                          state={listState(machinesQuery)}
                           brands={brands}
                           officialWeights={officialWeights}
                         />

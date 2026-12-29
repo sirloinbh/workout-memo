@@ -438,3 +438,27 @@ test('Undo brings a deleted journal back and sends nothing', async () => {
   await waitFor(() => expect(rows()).toHaveLength(1));
   expect(ui.writes()).toHaveLength(0);
 });
+
+// #735: a delete refetches the list six seconds later, while the user may read another record.
+test('an open record stays open while the list refetches', async () => {
+  const ui = mount([workout(1, '2026-10-15'), workout(2, '2026-10-14')]);
+  await loaded();
+  await screen.findByText('Record 2');
+  const row = rows().find((r) => r.textContent.includes('Record 2'))!;
+  const details = row.querySelector('details')!;
+  details.open = true;
+  const summary = details.querySelector('summary')!;
+  await ui.user.click(screen.getByRole('button', { name: 'Delete Record 1' }));
+  summary.focus();
+  const refetch = ui.holdNextWorkouts();
+  expireDelete();
+  await waitFor(() => expect(screen.getByText('Loading records…')).toHaveClass('sr-only'));
+  expect(document.querySelector('[aria-label="Workout record list"]')).toBeNull();
+  expect(details.isConnected).toBe(true);
+  refetch.resolve();
+  await loaded();
+  expect(details.isConnected).toBe(true);
+  expect(details.open).toBe(true);
+  expect(summary).toHaveFocus();
+  expect(rows()).toEqual([row]);
+});

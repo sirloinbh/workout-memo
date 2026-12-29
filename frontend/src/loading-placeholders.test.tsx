@@ -3,10 +3,10 @@ import userEvent from '@testing-library/user-event';
 import { expect, test } from 'vitest';
 
 import { App } from './app';
-import { deferred, fixClock, mockApi } from './test/api';
+import { deferred, fixClock, json, mockApi } from './test/api';
 import { at } from './test/at';
 import { getLive } from './test/live';
-import { openPage } from './test/nav';
+import { openFromSettings, openPage } from './test/nav';
 
 // Each endpoint answers with the shape the API documents (docs/api.md), so a screen never
 // sees an array where the real server sends an object.
@@ -44,6 +44,18 @@ const cases = [
     text: 'Loading records…',
   },
   {
+    page: 'My Goals',
+    api: '/api/goals',
+    slot: 'skeleton-card',
+    text: 'Loading goals…',
+  },
+  {
+    page: 'Machine Library',
+    api: '/api/machines',
+    slot: 'skeleton-list',
+    text: 'Loading machines…',
+  },
+  {
     page: 'Day log',
     api: '/api/routine-progress',
     slot: 'skeleton-text',
@@ -62,7 +74,8 @@ test.each(cases)(
     });
     const user = userEvent.setup();
     render(<App />);
-    await openPage(page, user);
+    if (page === 'Machine Library') await openFromSettings(page, user);
+    else await openPage(page, user);
 
     const busy = await waitFor(() => {
       const region = document.querySelector(`[aria-busy="true"]:has([data-slot="${slot}"])`);
@@ -81,6 +94,57 @@ test.each(cases)(
     expect(screen.queryByText(text)).toBeNull();
   },
 );
+
+// #736: a list that could not be loaded is not an empty list.
+const failures = [
+  { page: 'Day log', api: '/api/workouts', empty: /first record|No workout records/ },
+  { page: 'My Goals', api: '/api/goals', empty: 'Set a goal for your next workout' },
+  { page: 'Machine Library', api: '/api/machines', empty: 'Register your own machine' },
+];
+test.each(failures)(
+  '$page shows the error before its content and no empty state after a failed load',
+  async ({ page, api, empty }) => {
+    fixClock();
+    let fail = true;
+    mockApi(({ url }) =>
+      url.pathname === api && fail
+        ? json({ error: 'Storage connection failed' }, 500)
+        : emptyBody(url.pathname),
+    );
+    const user = userEvent.setup();
+    render(<App />);
+    if (page === 'Machine Library') await openFromSettings(page, user);
+    else await openPage(page, user);
+    const error = await screen.findByText('Storage connection failed');
+    expect(screen.queryByText(empty)).toBeNull();
+    if (page !== 'Day log')
+      expect(
+        error.compareDocumentPosition(screen.getByRole('heading', { level: 1, name: page })) &
+          Node.DOCUMENT_POSITION_FOLLOWING,
+      ).toBeTruthy();
+    fail = false;
+    await user.click(screen.getByRole('button', { name: 'Reconnect' }));
+    expect(await screen.findByText(empty)).toBeInTheDocument();
+    expect(screen.queryByText('Storage connection failed')).toBeNull();
+  },
+);
+
+// The start page is one day, so an empty list says nothing about the account.
+test.each([
+  ['with history', '2026-10-01', 'No workout records in the selected period'],
+  ['with nothing logged', null, 'Log your first record'],
+])('an empty day of an account %s says so', async (_name, last_used, title) => {
+  fixClock();
+  mockApi(({ url }) =>
+    url.pathname === '/api/exercise-names'
+      ? [{ name: 'Squat', uses: last_used ? 3 : 0, last_used }]
+      : emptyBody(url.pathname),
+  );
+  const user = userEvent.setup();
+  render(<App />);
+  await openPage('Day log', user);
+  expect(await screen.findByRole('heading', { level: 3, name: title })).toBeInTheDocument();
+});
 
 // #173: a save that is waiting shows a small spinner on its disabled button.
 test('the body record save button shows a spinner while it saves', async () => {

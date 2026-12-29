@@ -29,6 +29,10 @@ import { useWrite } from './use-write';
 export type RecordsProps = {
   workouts: Workout[];
   loading: boolean;
+  /** The period could not be loaded; the page's banner says why (#736). */
+  failed: boolean;
+  /** Nothing was ever logged, so the empty list invites the first record. */
+  newAccount: boolean;
   machines: Machine[];
   // A recoverable local draft blocks editing and a new record until it is restored or discarded.
   recovery: boolean;
@@ -41,6 +45,8 @@ export type RecordsProps = {
 export function WorkoutRecords({
   workouts: all,
   loading,
+  failed,
+  newAccount,
   machines,
   recovery,
   saving: busy,
@@ -84,7 +90,7 @@ export function WorkoutRecords({
     <Card className="gap-0 py-0 shadow-none">
       <CardHeader className="px-4 pt-5 md:px-6 md:pt-6">
         <CardTitle asHeading="h2" className="flex items-center gap-2 text-body font-semibold">
-          Workout records <Badge variant="secondary">{workouts.length}</Badge>
+          Workout records {!failed && <Badge variant="secondary">{workouts.length}</Badge>}
         </CardTitle>
         {onAll && (
           <CardAction>
@@ -103,12 +109,12 @@ export function WorkoutRecords({
           </p>
           <SkeletonList />
         </div>
-      ) : workouts.length === 0 ? (
+      ) : failed ? null : workouts.length === 0 ? (
         <EmptyState
           className="m-4 md:m-6"
           headingLevel="h3"
           icon={<DayLogIcon />}
-          title="Log your first record"
+          title={newAccount ? 'Log your first record' : 'No workout records in the selected period'}
           action={
             <Button
               variant="secondary"

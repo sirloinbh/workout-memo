@@ -55,7 +55,9 @@ import {
 import { NewRecords } from './workspace/new-records';
 import { PageChrome, PageFrame } from './workspace/page-frame';
 import { PeriodControls } from './workspace/period-controls';
+import { ResumeBar } from './workspace/resume-bar';
 import { useDateChange } from './workspace/use-date-change';
+import { useParkedEditor } from './workspace/use-parked-editor';
 import { usePeriodRange } from './workspace/use-period-range';
 import { useRoutineProgress } from './workspace/use-routine-progress';
 import { useWorkoutDraft } from './workspace/use-workout-draft';
@@ -206,6 +208,10 @@ function Workspace() {
     },
   });
   const { editor, setEditor, recovery, storageWarning, saveState } = draft;
+  const { parked, resume } = useParkedEditor(!!editor, location);
+  const editing = !!editor && !parked;
+  // A draft that waits (left by an earlier visit, or parked) must be resumed or discarded before another record opens.
+  const draftWaiting = !!recovery || parked;
   const routine = useRoutineProgress(logPage || !!editor);
   const { progress } = routine;
   const exerciseNames = candidateNames(exerciseNamesQuery.data ?? [], [
@@ -230,7 +236,7 @@ function Workspace() {
   });
   const openingWorkout = useRef(false);
   const withTodaysRoutine = (open: (value: Progress | null) => void, patience: number) => {
-    if (recovery || openingWorkout.current) return;
+    if (draftWaiting || openingWorkout.current) return;
     if (routine.isToday()) {
       open(progress);
       return;
@@ -310,7 +316,7 @@ function Workspace() {
     workouts,
     loading,
     machines,
-    recovery: !!recovery,
+    recovery: draftWaiting,
     saving,
     newWorkout,
     setEditor,
@@ -329,7 +335,7 @@ function Workspace() {
             aria-label="Log workout"
             title="Log workout"
             // A recoverable local draft must be restored or discarded first (#101).
-            disabled={!!recovery}
+            disabled={draftWaiting}
             onClick={newWorkout}
           >
             <AddIcon aria-hidden />
@@ -352,7 +358,7 @@ function Workspace() {
           {error}
         </AlertBanner>
       )}
-      {storageWarning && !editor && <AlertBanner className="mb-5">{storageWarning}</AlertBanner>}
+      {storageWarning && !editing && <AlertBanner className="mb-5">{storageWarning}</AlertBanner>}
       {!editor && <Notice className="mb-5" notice={statusNotice(saveState)} />}
       <SyncStatus sync={offline} />
       {!editor && <NewRecords records={draft.newRecords} />}
@@ -375,18 +381,29 @@ function Workspace() {
       >
         <div className="legacy">
           {/* #530: the workout editor opens on the page. The page below stays mounted but hidden, so its state
-              (tab, loaded data) is intact when the editor closes. */}
+              (tab, loaded data) is intact when the editor closes. #754: a page change parks the editor instead. */}
           {editor && (
-            <WorkoutEditor
-              draft={draft}
+            <div hidden={parked}>
+              <WorkoutEditor
+                draft={draft}
+                active={!parked}
+                saving={saving}
+                machines={machines}
+                exerciseNames={exerciseNames}
+                titles={[...new Set(workouts.map((w) => w.title).filter(Boolean))]}
+                progress={progress}
+              />
+            </div>
+          )}
+          {parked && (
+            <ResumeBar
+              title={editor?.title}
               saving={saving}
-              machines={machines}
-              exerciseNames={exerciseNames}
-              titles={[...new Set(workouts.map((w) => w.title).filter(Boolean))]}
-              progress={progress}
+              failed={!!draft.saveError}
+              onResume={resume}
             />
           )}
-          <div hidden={!!editor}>
+          <div hidden={editing}>
             <PageChrome value={chrome}>
               <Suspense fallback={pageFallback}>
                 <Routes>

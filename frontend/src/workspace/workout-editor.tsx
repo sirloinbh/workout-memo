@@ -40,6 +40,7 @@ import type { WorkoutDraftState } from './use-workout-draft';
  */
 export function WorkoutEditor({
   draft,
+  active,
   saving,
   machines,
   exerciseNames,
@@ -47,6 +48,8 @@ export function WorkoutEditor({
   progress,
 }: {
   draft: WorkoutDraftState;
+  /** False while a page change keeps the editor mounted but hidden (#754). */
+  active: boolean;
   saving: boolean;
   machines: Machine[];
   exerciseNames: readonly string[];
@@ -87,6 +90,7 @@ export function WorkoutEditor({
     });
   };
   useEffect(() => {
+    if (!active) return;
     const opener = document.activeElement;
     heading.current?.focus();
     return () => {
@@ -100,10 +104,10 @@ export function WorkoutEditor({
         main?.focus();
       }
     };
-  }, []);
+  }, [active]);
   const title = editor.id ? 'Edit workout journal' : 'New workout record';
   // #585: closing with changes asks first; the local draft is what "Discard" deletes. Route links do not need a guard:
-  // the editor stays mounted over every page, so a page change keeps the input.
+  // a page change parks the editor with its input (#754).
   const unsaved = useUnsavedChanges({ dirty: draft.dirty });
   const close = () => {
     setIssues({});
@@ -113,13 +117,18 @@ export function WorkoutEditor({
     setIssues({});
     draft.discardEditor();
   };
+  // #754: closes the editor and leaves the draft to the recovery card.
+  const closeKeepingDraft = () => {
+    unsaved.dialogProps.onKeepEditing();
+    close();
+  };
   // Escape closes the editor, except while a save runs. A field that uses Escape itself (an open name list)
   // stops the event first.
   const requestClose = () => unsaved.guard(draft.dirty ? discard : close);
   const escape = useRef<(e: KeyboardEvent) => void>(() => {});
   escape.current = (e) => {
     // While the question is open, Escape belongs to it (it keeps editing).
-    if (e.key === 'Escape' && !e.defaultPrevented && !saving && !unsaved.dialogProps.open)
+    if (active && e.key === 'Escape' && !e.defaultPrevented && !saving && !unsaved.dialogProps.open)
       requestClose();
   };
   useEffect(() => {
@@ -516,7 +525,10 @@ export function WorkoutEditor({
       </form>
       <UnsavedChangesDialog
         {...unsaved.dialogProps}
-        title="Discard this workout's unsaved changes?"
+        open={active && unsaved.dialogProps.open}
+        title="Close with unsaved changes?"
+        saveLabel="Close and keep draft"
+        onSave={closeKeepingDraft}
       />
     </section>
   );

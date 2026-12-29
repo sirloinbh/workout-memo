@@ -2,6 +2,7 @@ import { act, fireEvent, render, screen, waitFor, within } from '@testing-librar
 import userEvent from '@testing-library/user-event';
 import { afterEach, expect, test, vi } from 'vitest';
 
+import { analyze } from '../../shared/contract';
 import { App } from './app';
 import { type QueuedSave, useQueueStore } from './offline/queue';
 import {
@@ -102,6 +103,8 @@ function mount(
     }
     const id = Number(url.pathname.split('/').at(-1));
     if (method === 'DELETE') records = records.filter((w) => w.id !== id);
+    if (url.pathname === '/api/analysis')
+      return { ...analyze([], [], '2026-10-01', '2026-10-15'), today: '2026-10-15' };
     if (url.pathname !== '/api/workouts') return [];
     return records
       .filter(
@@ -663,14 +666,77 @@ test('Escape with changes asks, and Escape in the question keeps editing', async
   expect(titleInput()).toHaveValue('Recovery workout');
 });
 
-test('a page change keeps the open editor and its draft, so links need no guard', async () => {
+const resumeBar = () => screen.queryByRole('region', { name: 'Workout in progress' });
+
+test('Close and keep draft closes the editor and the recovery card brings the same sets back (#754)', async () => {
   const ui = mount();
   await fill(ui);
-  await openPage('My Goals', ui.user);
-  expect(window.location.pathname).toBe('/goals');
-  expect(titleInput()).toHaveValue('Recovery workout');
-  expect(storageSize()).toBeGreaterThan(0);
+  await ui.user.click(within(dialog()).getByRole('button', { name: 'Close' }));
+  await ui.user.click(await screen.findByRole('button', { name: 'Close and keep draft' }));
+  await waitFor(() =>
+    expect(screen.queryByRole('region', { name: /New workout record/ })).toBeNull(),
+  );
   expect(question()).toBeNull();
+  expect(storageSize(), 'the draft is still kept').toBeGreaterThan(0);
+  await ui.user.click(matchingButton(/Restore/));
+  expect(titleInput()).toHaveValue('Recovery workout');
+  expect(exerciseInputs()[0]).toHaveValue('Squat');
+  expect(weightInputs()[0]).toHaveValue('100.25');
+  expect(ui.mutations()).toHaveLength(0);
+});
+
+test('a page change shows the page with a resume bar, and Resume brings the same input back (#754)', async () => {
+  const ui = mount();
+  await fill(ui);
+  await openPage('Exercise Analysis', ui.user);
+  expect(window.location.pathname).toBe('/analysis');
+  expect(await screen.findByRole('heading', { level: 1, name: 'Exercise Analysis' })).toBeVisible();
+  expect(screen.queryByRole('region', { name: /New workout record/ })).toBeNull();
+  expect(question()).toBeNull();
+  expect(resumeBar()).toHaveTextContent('Recovery workout');
+  expect(storageSize()).toBeGreaterThan(0);
+  // Escape belongs to the page now, not to the parked editor.
+  await ui.user.keyboard('{Escape}');
+  expect(question()).toBeNull();
+  await ui.user.click(screen.getByRole('button', { name: 'Resume' }));
+  expect(resumeBar()).toBeNull();
+  expect(titleInput()).toHaveValue('Recovery workout');
+  expect(weightInputs()[0]).toHaveValue('100.25');
+  expect(screen.getByRole('heading', { name: 'New workout record' })).toHaveFocus();
+  submit();
+  await saved();
+  expect(ui.mutations()).toHaveLength(1);
+  expect(resumeBar()).toBeNull();
+});
+
+test('the current page can be asked for too, and no second record replaces a parked workout (#754)', async () => {
+  const ui = mount();
+  await fill(ui);
+  // The skip link jumps inside the page; it is not a page change.
+  act(() => {
+    window.history.pushState(null, '', '#main');
+    window.dispatchEvent(new PopStateEvent('popstate'));
+  });
+  expect(resumeBar()).toBeNull();
+  expect(window.location.pathname).toBe('/dashboard');
+  await openPage('Dashboard', ui.user);
+  for (const button of await screen.findAllByRole('button', { name: 'Log workout' }))
+    expect(button).toBeDisabled();
+  expect(resumeBar()).toBeInTheDocument();
+});
+
+test('a save that fails while another page shows is named on the resume bar (#754)', async () => {
+  const ui = mount();
+  await fill(ui);
+  const pending = ui.holdNextMutation();
+  submit();
+  await waitFor(() => expect(ui.mutations()).toHaveLength(1));
+  await openPage('My Goals', ui.user);
+  expect(resumeBar()).toHaveTextContent('Saving…');
+  ui.loseNextResponse();
+  pending.resolve();
+  await waitFor(() => expect(resumeBar()).toHaveTextContent('Save failed'));
+  expect(storageSize()).toBeGreaterThan(0);
 });
 
 test('a direct save drops an older edit of the same log that waits on the phone (#731)', async () => {

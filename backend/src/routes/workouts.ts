@@ -9,6 +9,7 @@ import { newRecordsFor } from '../records.js';
 import { auditContext, writeAudit } from '../standard/audit.js';
 import { parseId } from '../standard/http.js';
 import {
+  dailyActivity,
   findRetry,
   getWorkout,
   insertSets,
@@ -21,6 +22,11 @@ import { inTransaction } from '../transaction.js';
 export function registerWorkoutRoutes(app: express.Express, pool: Pool) {
   app.get('/api/workouts', async (req, res) => {
     res.json(await listWorkouts(pool, dateRange.parse(req.query)));
+  });
+  // #749: one small row a day for the calendar and the comparison with the previous period. It is registered before
+  // the route with an id, which would take "activity" as one.
+  app.get('/api/workouts/activity', async (req, res) => {
+    res.json(await dailyActivity(pool, dateRange.parse(req.query)));
   });
   // #731: the offline queue reads the current version of one log here when its edit conflicts.
   app.get('/api/workouts/:id', async (req, res) => {

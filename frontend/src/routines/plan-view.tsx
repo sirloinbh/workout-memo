@@ -1,3 +1,5 @@
+import { type ReactNode } from 'react';
+
 import { Card, CardTitle } from '../components/ui/card';
 import { bodyPartLabel } from '../labels';
 import { plural } from '../lib/format';
@@ -11,10 +13,12 @@ export function PlanView({
   selected,
   machines,
   steps,
+  actions,
 }: {
   selected: Plan;
   machines: Machine[];
   steps: Steps;
+  actions?: ReactNode;
 }) {
   return (
     <Card
@@ -39,6 +43,7 @@ export function PlanView({
                 selected.rest_days.map((d) => days[d]).join(', ') || 'none'
               }`}
         </p>
+        {actions}
         {selected.splits.map((s, i) => (
           <section key={i} className="mt-4 border-t pt-3">
             <h4 className="text-body-sm font-semibold [overflow-wrap:anywhere]">{s.name}</h4>

@@ -2,7 +2,7 @@
 import { z } from 'zod/v4';
 
 import { changeKinds, deloadMetrics, routineCardioSchema, routineSchema } from './contract.js';
-import { dateText, type Responses } from './responses.js';
+import { dateText, okResponse, type Responses } from './responses.js';
 
 const personalRecord = z.object({
   value: z.number(),
@@ -75,9 +75,14 @@ const scheduleDay = z.object({
   split_index: z.number().int(),
   is_deload: z.boolean(),
 });
-/** A saved routine as the routes send it: the plan, its id and the 84-day schedule. */
+/** A saved routine as the routes send it: the plan, its id, the 84-day schedule and where it stands today (#753). */
 const savedRoutine = routineSchema.and(
-  z.object({ id: z.number().int(), schedule: z.array(scheduleDay) }),
+  z.object({
+    id: z.number().int(),
+    schedule: z.array(scheduleDay),
+    status: z.enum(['active', 'upcoming', 'replaced', 'ended']),
+    ended_on: dateText.nullable(),
+  }),
 );
 
 const result = z.enum(['achieved', 'missed']).nullable();
@@ -222,6 +227,8 @@ export const routinesResponses: Responses = {
   'GET /api/routines': ['RoutineList', z.array(savedRoutine)],
   'POST /api/routines': ['RoutineCreated', z.object({ id: z.number().int() })],
   'GET /api/routines/:id': ['SavedRoutine', savedRoutine],
+  'DELETE /api/routines/:id': ['RoutineDeleted', okResponse],
+  'POST /api/routines/:id/end': ['RoutineEnded', z.object({ ended_on: dateText })],
   'GET /api/routine-progress': ['RoutineProgress', routineProgressResponse],
   'POST /api/routines/:id/rests': ['RoutineRestResult', restResponse],
   'DELETE /api/routines/:id/rests/:date': ['RoutineRestCancelResult', restResponse],

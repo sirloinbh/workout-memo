@@ -177,8 +177,18 @@ export const defaultWeightStep = 5;
 
 // #377: automatic double progression, written once for the server and the routine form preview.
 const roundKg = (value: number) => Math.round(value * 100) / 100;
-const to25 = (value: number) => Math.round(value / 2.5) * 2.5;
-export const deloadWeight = (weight: number) => Math.max(0, to25(weight * 0.9));
+// #742: 10% off, rounded to the exercise's weight step; when that did not go down, one step lower. A weight that would
+// reach 0 this way uses 0.5 kg steps instead, and half the weight at 0.5 kg or less, so a weighted exercise always gets
+// a target below its working weight and above 0. Bodyweight (0 kg) stays 0.
+export function deloadWeight(weight: number, step = defaultWeightStep): number {
+  if (weight <= 0) return 0;
+  for (const by of [step, 0.5]) {
+    const rounded = roundKg(Math.round((weight * 0.9) / by) * by);
+    const target = rounded < weight ? rounded : roundKg(weight - by);
+    if (target > 0) return target;
+  }
+  return roundKg(weight / 2);
+}
 export type ProgressionLevel = { weight: number; reps: number };
 export type ProgressionKind = 'start' | 'reps' | 'weight' | 'hold' | 'deload';
 /** #581: the item at `index`; the caller has already checked the index, so a miss is a bug and throws. */
@@ -928,7 +938,7 @@ type Placed = { target: Skeleton; date: string | null };
 // the window with at least the planned number of sets at or above the target
 // advances the next session; a closed window without one holds it; an open window
 // is projected as met. Sessions of weeks 4/8/12 (by their planned week) are
-// deloads at 90% of the previous non-deload target with the same reps; they are
+// deloads at about 90% of the previous non-deload target (deloadWeight) with the same reps; they are
 // not judged and do not advance, so the next session resumes from before them.
 function autoExercises(
   plan: RoutinePlan,
@@ -943,7 +953,9 @@ function autoExercises(
       .filter((p) => p.target.split_index === splitIndex)
       .sort((a, b) => a.target.order - b.target.order);
     for (const o of occ) out.set(o.target.order, []);
-    split.exercises.forEach((ex) => {
+    // withWeightSteps adds the step; a plan as it was saved has none.
+    type Item = (typeof split.exercises)[number] & { weight_step?: number };
+    split.exercises.forEach((ex: Item) => {
       const key = exerciseKey(ex.exercise);
       let level: ProgressionLevel = { weight: ex.weight, reps: ex.reps };
       let kind: NonNullable<TargetExercise['kind']> = 'start';
@@ -954,7 +966,7 @@ function autoExercises(
         let shown: NonNullable<TargetExercise['kind']> = kind;
         if (o.target.is_deload) {
           const ref = previous ?? level;
-          target = { weight: deloadWeight(ref.weight), reps: ref.reps };
+          target = { weight: deloadWeight(ref.weight, ex.weight_step), reps: ref.reps };
           shown = 'deload';
         } else {
           const goal = level;

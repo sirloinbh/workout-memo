@@ -20,7 +20,7 @@ export { csvCell, toCsv } from './backup-csv.js';
 export type { RestoreSummary } from './backup-restore.js';
 
 const backupMaxBytes = 10 * 1024 * 1024;
-const replaceConfirmation = 'Replace all';
+export const replaceConfirmation = 'Replace all';
 
 // One consistent snapshot across all tables.
 const snapshot = <T>(pool: Pool, read: (client: PoolClient) => Promise<T>) =>
@@ -151,8 +151,9 @@ export function registerBackupRoutes(app: express.Express, pool: Pool, today: ()
             'SELECT id, exercise, target_weight, target_reps, start_date, deadline FROM goals ORDER BY id',
           )
         ).rows.map((g) => ({ ...g, target_weight: Number(g.target_weight) })),
-        routines: (await client.query('SELECT id, created_at, plan FROM routines ORDER BY id'))
-          .rows,
+        routines: (
+          await client.query('SELECT id, created_at, plan, ended_on FROM routines ORDER BY id')
+        ).rows,
         cardio_sessions: (
           await client.query(
             `SELECT id, ${cardioValues}, workout_id, created_at FROM cardio_sessions ORDER BY date, id`,

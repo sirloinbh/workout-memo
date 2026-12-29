@@ -182,6 +182,8 @@ export const fmt = (n: number) =>
 // #105: weight − / + moves by 5 kg (user decision); typing still allows 0.25 kg.
 export const weightStep = 5;
 // #223: the save progress line ("Saving…", "Saved to server") as a polite Notice.
+/** #736: what a list without rows may say: only a loaded one is empty. */
+export type ListState = 'loading' | 'failed' | 'ready';
 export const statusNotice = (text: string): NoticeValue | undefined =>
   text ? { kind: 'status', text } : undefined;
 // #62: every page has its own URL, so refresh, links and back navigation keep it.

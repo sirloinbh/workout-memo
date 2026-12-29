@@ -299,8 +299,8 @@ export async function restore(client: PoolClient, backup: Backup, mode: 'merge' 
     }
     const routineId = (
       await client.query(
-        'INSERT INTO routines(plan, created_at) VALUES($1::jsonb, $2) RETURNING id',
-        [JSON.stringify(plan), r.created_at],
+        'INSERT INTO routines(plan, created_at, ended_on) VALUES($1::jsonb, $2, $3) RETURNING id',
+        [JSON.stringify(plan), r.created_at, r.ended_on ?? null],
       )
     ).rows[0].id;
     routineMap.set(r.id, routineId);

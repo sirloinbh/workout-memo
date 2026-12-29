@@ -25,6 +25,18 @@ export async function listWorkouts(db: Db, range: { from: string; to: string }) 
   ).rows;
 }
 
+/** #749: the completed volume and set count of each day with a completed set, oldest first. */
+export async function dailyActivity(db: Db, range: { from: string; to: string }) {
+  return (
+    await db.query(
+      `SELECT w.date::text AS date, sum(s.weight * s.reps)::float8 AS volume, count(*)::int AS sets
+       FROM workouts w JOIN sets s ON s.workout_id=w.id AND s.completed
+       WHERE w.date BETWEEN $1 AND $2 GROUP BY w.date ORDER BY w.date`,
+      [range.from, range.to],
+    )
+  ).rows;
+}
+
 /** One log in the shape of the list, or undefined when it does not exist (#731). */
 export async function getWorkout(db: Db, id: number) {
   return (await db.query(`${selectWorkouts} WHERE w.id=$1 GROUP BY w.id`, [id])).rows[0];

@@ -83,7 +83,7 @@ export function projectExercise(ex: AutoExercise, sessions: Session[]): PreviewR
         week,
         session,
         sets,
-        weight: deloadWeight(ref.weight),
+        weight: deloadWeight(ref.weight, ex.weight_step),
         reps: ref.reps,
         kind: 'deload',
         increment: 0,

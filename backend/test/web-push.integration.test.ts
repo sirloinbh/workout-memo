@@ -6,6 +6,7 @@ import { test } from 'node:test';
 import { Pool } from 'pg';
 
 import { createPushService } from '../src/web-push.js';
+import { summaryDelivery } from '../src/weekly-summary.js';
 
 // #260: the push tables against PostgreSQL. Each run uses its own schema in the test DB, like the
 // other integration tests. The rest-end schedule was removed (#528).
@@ -56,7 +57,7 @@ test(
       // The same endpoint saved again moves to the new owner without a duplicate row.
       await push.saveSubscription('u1', sub(1));
       assert.equal((await pool.query('SELECT 1 FROM push_subscriptions')).rowCount, 3);
-      await push.sendToUser('u1', payload);
+      await push.sendToUser('u1', payload, summaryDelivery);
       assert.deepEqual(sent.sort(), [sub(1).endpoint, sub(2).endpoint]);
     });
   },
@@ -88,7 +89,7 @@ test(
       await push.saveSubscription('u1', sub(1));
       await push.deleteSubscription('u2', sub(1).endpoint);
       assert.equal((await pool.query('SELECT 1 FROM push_subscriptions')).rowCount, 1);
-      await push.sendToUser('u1', payload);
+      await push.sendToUser('u1', payload, summaryDelivery);
       assert.equal((await pool.query('SELECT 1 FROM push_subscriptions')).rowCount, 0);
     });
   },

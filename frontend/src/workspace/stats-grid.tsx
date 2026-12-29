@@ -6,7 +6,7 @@ import { KpiCard } from '../components/kpi-card/kpi-card';
 import { StatCard } from '../components/ui/stat-card';
 import { plural } from '../lib/format';
 import { DayLogIcon, ICON_SIZE } from '../lib/icons';
-import { api } from './api';
+import { listActivity } from './activity';
 import { CardioKpi } from './cardio-kpi';
 import { cleanDate, done, fmt, type Goal, vol, type Workout } from './model';
 import {
@@ -41,10 +41,9 @@ export function StatsGrid({
   custom: boolean;
 }) {
   const previous = previousPeriod(from, to);
-  const previousWorkouts = useQuery({
-    queryKey: ['workouts', previous.from, previous.to],
-    // `view=compare` marks the extra read; the server ignores it, like the calendar's `view=activity`.
-    queryFn: () => api<Workout[]>(`/workouts?from=${previous.from}&to=${previous.to}&view=compare`),
+  const previousDays = useQuery({
+    queryKey: ['workouts', 'activity', previous.from, previous.to],
+    queryFn: () => listActivity(previous.from, previous.to),
   }).data;
   const previousCardio = useQuery({
     queryKey: ['cardio-sessions', previous.from, previous.to],
@@ -58,11 +57,10 @@ export function StatsGrid({
   const total = workouts.reduce((n, w) => n + vol(w), 0),
     totalSets = workouts.reduce((n, w) => n + w.sets.filter(done).length, 0),
     days = new Set(workouts.filter((w) => w.sets.some(done)).map((w) => cleanDate(w.date))).size;
-  const before = previousWorkouts && {
-    volume: previousWorkouts.reduce((n, w) => n + vol(w), 0),
-    sets: previousWorkouts.reduce((n, w) => n + w.sets.filter(done).length, 0),
-    days: new Set(previousWorkouts.filter((w) => w.sets.some(done)).map((w) => cleanDate(w.date)))
-      .size,
+  const before = previousDays && {
+    volume: sum(previousDays.map((day) => day.volume)),
+    sets: sum(previousDays.map((day) => day.sets)),
+    days: previousDays.length,
   };
   const trendLabel = (what: string) => `${what} by period, ${buckets.length} points`;
   // A sparkline of one point or an all-zero period says nothing, so the card goes without it.

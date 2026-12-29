@@ -15,7 +15,12 @@ export const scheduleRange = dateRange.refine(
   `The range is at most ${maxRangeDays} days`,
 );
 
-export type RoutineRow = { id: number; plan: RoutinePlan; rests: string[] };
+export type RoutineRow = {
+  id: number;
+  plan: RoutinePlan;
+  rests: string[];
+  ended_on?: string | null;
+};
 
 export type ScheduleItem = {
   id: string;
@@ -30,7 +35,8 @@ export type ScheduleItem = {
 
 const cut = (text: string) => (text.length > maxTitle ? `${text.slice(0, maxTitle - 1)}…` : text);
 
-/** The routine in effect on `date`: the latest start on or before it (then the higher id), within its 12 weeks. */
+/** The routine in effect on `date`: the latest start on or before it (then the higher id), within its 12 weeks and
+ * before the day it was ended (#753). */
 function routineOn(routines: RoutineRow[], date: string) {
   let best: RoutineRow | undefined;
   for (const r of routines) {
@@ -42,7 +48,8 @@ function routineOn(routines: RoutineRow[], date: string) {
     )
       best = r;
   }
-  return best && date <= planEndDate(best.plan) ? best : undefined;
+  if (!best || date > planEndDate(best.plan)) return undefined;
+  return best.ended_on && date >= best.ended_on ? undefined : best;
 }
 
 export function plannedWorkouts(
@@ -76,8 +83,8 @@ export function plannedWorkouts(
 
 export async function scheduleItems(db: Db, range: { from: string; to: string }) {
   // A routine that started up to 12 weeks before the range can still be in effect inside it.
-  const routines = await db.query<{ id: number; plan: RoutinePlan }>(
-    `SELECT id, plan FROM routines WHERE plan->>'start_date' BETWEEN $1 AND $2`,
+  const routines = await db.query<{ id: number; plan: RoutinePlan; ended_on: string | null }>(
+    `SELECT id, plan, ended_on::text AS ended_on FROM routines WHERE plan->>'start_date' BETWEEN $1 AND $2`,
     [addDays(range.from, -83), range.to],
   );
   const rests = await db.query<{ routine_id: number; rest_date: string }>(

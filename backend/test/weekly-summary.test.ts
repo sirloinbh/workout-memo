@@ -1,12 +1,18 @@
 import assert from 'node:assert/strict';
-import { test } from 'node:test';
+import { mock, test } from 'node:test';
 
 import { createAuthMiddleware } from '@sirloinbh/auth-client';
 import type { Pool } from 'pg';
 
 import { createApp } from '../src/app.js';
 import { createPushService } from '../src/web-push.js';
-import { dueWeek, nextSendAt, summaryPayload } from '../src/weekly-summary.js';
+import {
+  createWeeklySummary,
+  dueWeek,
+  nextSendAt,
+  retryWaitsMs,
+  summaryPayload,
+} from '../src/weekly-summary.js';
 import { listenApp } from './listen.js';
 
 // #485: the schedule and the text are pure; the settings route runs against a fake pool.
@@ -141,4 +147,106 @@ test('turning the summary on needs push on the server, turning it off does not',
       body: { enabled: false },
     });
   });
+});
+
+// #747: one user with one workout, and only what the job reads and writes: `last_sent_week` decides who is due.
+function summaryPool() {
+  const state = { week: null as string | null, down: false };
+  const query = async (sql: string, params: unknown[] = []) => {
+    if (state.down && !/set_config|BEGIN|ROLLBACK/.test(sql)) throw new Error('database down');
+    const rows = (() => {
+      if (/SELECT user_id FROM weekly_summary_settings/.test(sql))
+        return state.week === params[0] ? [] : [{ user_id: 'u1' }];
+      if (/SET last_sent_week=\$1/.test(sql)) {
+        if (state.week === params[0]) return [];
+        state.week = params[0] as string;
+        return [{ user_id: 'u1' }];
+      }
+      if (/SET last_sent_week=NULL/.test(sql)) state.week = null;
+      if (/count\(DISTINCT w\.id\)/.test(sql)) return [{ workouts: 1, days: 1, volume: 500 }];
+      if (/count\(\*\)::int total/.test(sql)) return [{ total: 0, achieved: 0 }];
+      if (/SELECT endpoint/.test(sql))
+        return [{ endpoint: 'https://push.example/1', p256dh: 'p', auth: 'a' }];
+      return [];
+    })();
+    return { rows };
+  };
+  const pool = {
+    query,
+    connect: async () => ({ query, release: () => undefined }),
+  } as unknown as Pool;
+  return { pool, state };
+}
+
+/** Runs the job from `start` for `minutes` of fake time with `send` as the push service. */
+async function runEvening(
+  start: string,
+  minutes: number,
+  send: (tryNumber: number, state: { down: boolean }) => void,
+) {
+  const { pool, state } = summaryPool();
+  const clock = { value: at(start) };
+  const tries: number[] = [];
+  const push = createPushService(pool, {
+    config: { publicKey: 'k', privateKey: 'p', subject: 'mailto:a@b.c' },
+    log: () => undefined,
+    // Without the deadline timer, the mocked clock holds only the job's own timers.
+    send: async () => {
+      tries.push((clock.value - at(start)) / 60_000);
+      send(tries.length, state);
+    },
+  });
+  const settle = async () => {
+    for (let i = 0; i < 50; i++) await new Promise((resolve) => setImmediate(resolve));
+  };
+  mock.timers.enable({ apis: ['setTimeout'] });
+  try {
+    const weekly = createWeeklySummary(pool, push, {
+      now: () => clock.value,
+      log: () => undefined,
+    });
+    const stop = weekly.start();
+    await settle();
+    for (let i = 0; i < minutes; i++) {
+      clock.value += 60_000;
+      mock.timers.tick(60_000);
+      await settle();
+      // The database comes back after a minute.
+      state.down = false;
+    }
+    await stop();
+  } finally {
+    mock.timers.reset();
+  }
+  return { tries, week: state.week };
+}
+const refused = () => {
+  throw Object.assign(new Error('push service down'), { statusCode: 503 });
+};
+
+test('a summary that fails once is sent again the same evening, and only once (#747)', async () => {
+  const { tries, week } = await runEvening('2026-11-22T12:00:00Z', 100, (n) => {
+    if (n === 1) refused();
+  });
+  assert.deepEqual(tries, [0, 5]);
+  assert.equal(week, '2026-11-16');
+});
+
+test('the claim is given back later when the database is down as well (#747)', async () => {
+  const { tries, week } = await runEvening('2026-11-22T12:00:00Z', 100, (n, state) => {
+    if (n > 1) return;
+    state.down = true;
+    refused();
+  });
+  assert.deepEqual(tries, [0, 5]);
+  assert.equal(week, '2026-11-16');
+});
+
+test('the tries end after a few waits, and at midnight (#747)', async () => {
+  const all = await runEvening('2026-11-22T12:00:00Z', 170, refused);
+  assert.deepEqual(all.tries, [0, 5, 15, 35, 75]);
+  assert.equal(all.tries.length, retryWaitsMs.length + 1);
+  // From 23:50 there is one more try before midnight, and nothing is sent on Monday.
+  const late = await runEvening('2026-11-22T14:50:00Z', 60, refused);
+  assert.deepEqual(late.tries, [0, 5]);
 });

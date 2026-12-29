@@ -9,21 +9,24 @@ import { Button } from '../components/ui/button';
 import { Card, CardTitle } from '../components/ui/card';
 import { EmptyState } from '../components/ui/empty-state';
 import { PageHeader } from '../components/ui/page-header';
+import { SkeletonCard } from '../components/ui/skeleton';
 import { useConfirmDelete } from '../components/use-confirm-delete';
 import { AddIcon } from '../lib/icons';
 import { api, changed } from './api';
 import { GoalForm } from './goal-form';
 import { GoalProgress } from './goal-progress';
-import { cleanDate, type Goal, today } from './model';
+import { cleanDate, type Goal, type ListState, today } from './model';
 import { useWrite } from './use-write';
 
 /** Strength goals as cards, then the cardio goals, which load and save on their own (#116). */
 export function GoalsPage({
   goals,
+  state,
   to,
   exerciseNames,
 }: {
   goals: Goal[];
+  state: ListState;
   to: string;
   exerciseNames: readonly string[];
 }) {
@@ -54,7 +57,14 @@ export function GoalsPage({
         }
       />
       {write.error && <AlertBanner className="mb-5">{write.error}</AlertBanner>}
-      {goals.length === 0 ? (
+      {state === 'loading' ? (
+        <div aria-busy="true" aria-label="Strength goals" className="grid gap-5 md:grid-cols-2">
+          <p role="status" className="sr-only">
+            Loading goals…
+          </p>
+          <SkeletonCard />
+        </div>
+      ) : state === 'failed' ? null : goals.length === 0 ? (
         <EmptyState icon={<Target />} title="Set a goal for your next workout" />
       ) : (
         <div data-slot="goal-grid" className="grid gap-5 md:grid-cols-2">

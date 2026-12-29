@@ -8,6 +8,7 @@ import { createApp } from '../src/app.js';
 import { createPool } from '../src/standard/db.js';
 import { inTransaction, retryOnConflict } from '../src/transaction.js';
 import { createPushService } from '../src/web-push.js';
+import { summaryDelivery } from '../src/weekly-summary.js';
 import { listenApp } from './listen.js';
 
 // #361: the API keeps serving when the database drops a connection, a failed ROLLBACK does not hide
@@ -90,7 +91,11 @@ test('the push stop function waits for a send in progress', async () => {
       });
     },
   });
-  const sending = push.sendToUser('u1', { title: 'Hello', body: 'Body', url: '/', tag: 't' });
+  const sending = push.sendToUser(
+    'u1',
+    { title: 'Hello', body: 'Body', url: '/', tag: 't' },
+    summaryDelivery,
+  );
   while (!started) await new Promise((resolve) => setTimeout(resolve, 5));
   let stopped = false;
   const stopping = push.stop().then(() => (stopped = true));

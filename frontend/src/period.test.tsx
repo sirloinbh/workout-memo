@@ -50,9 +50,19 @@ function mount(initial: Workout[] = []) {
     if (method === 'PUT')
       records = records.map((w) => (w.id === id ? { ...(body as Workout), id } : w));
     else if (method === 'DELETE') records = records.filter((w) => w.id !== id);
+    // #749: the calendar and the previous period of the cards read one row a day; these reads never take the hold.
+    if (url.pathname === '/api/workouts/activity')
+      return records
+        .filter(
+          (w) => w.date >= url.searchParams.get('from')! && w.date <= url.searchParams.get('to')!,
+        )
+        .map((w) => ({
+          date: w.date,
+          volume: w.sets.reduce((n, s) => n + Number(s.weight) * s.reps, 0),
+          sets: w.sets.length,
+        }));
     if (url.pathname !== '/api/workouts') return [];
-    // The previous-period read for the cards (`view=compare`) never takes the hold.
-    if (method === 'GET' && !url.searchParams.has('view')) {
+    if (method === 'GET') {
       const pending = holdWorkouts;
       holdWorkouts = undefined;
       await pending;
@@ -67,12 +77,7 @@ function mount(initial: Workout[] = []) {
   render(<App />);
   const workoutQueries = () =>
     api.requests
-      .filter(
-        (r) =>
-          r.method === 'GET' &&
-          r.path.startsWith('/api/workouts?') &&
-          !r.url.searchParams.has('view'),
-      )
+      .filter((r) => r.method === 'GET' && r.path.startsWith('/api/workouts?'))
       .map((r) => r.path);
   return {
     user,
@@ -437,4 +442,28 @@ test('Undo brings a deleted journal back and sends nothing', async () => {
   act(() => lastUndo().onUndo());
   await waitFor(() => expect(rows()).toHaveLength(1));
   expect(ui.writes()).toHaveLength(0);
+});
+
+// #735: a delete refetches the list six seconds later, while the user may read another record.
+test('an open record stays open while the list refetches', async () => {
+  const ui = mount([workout(1, '2026-10-15'), workout(2, '2026-10-14')]);
+  await loaded();
+  await screen.findByText('Record 2');
+  const row = rows().find((r) => r.textContent.includes('Record 2'))!;
+  const details = row.querySelector('details')!;
+  details.open = true;
+  const summary = details.querySelector('summary')!;
+  await ui.user.click(screen.getByRole('button', { name: 'Delete Record 1' }));
+  summary.focus();
+  const refetch = ui.holdNextWorkouts();
+  expireDelete();
+  await waitFor(() => expect(screen.getByText('Loading records…')).toHaveClass('sr-only'));
+  expect(document.querySelector('[aria-label="Workout record list"]')).toBeNull();
+  expect(details.isConnected).toBe(true);
+  refetch.resolve();
+  await loaded();
+  expect(details.isConnected).toBe(true);
+  expect(details.open).toBe(true);
+  expect(summary).toHaveFocus();
+  expect(rows()).toEqual([row]);
 });

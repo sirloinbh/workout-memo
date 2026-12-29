@@ -120,6 +120,13 @@ test(
         undefined,
         200,
       );
+      await answer(
+        call,
+        'GET /api/workouts/activity',
+        '/workouts/activity?from=2001-04-01&to=2001-04-02',
+        undefined,
+        200,
+      );
       const one = await answer(
         call,
         'GET /api/workouts/:id',

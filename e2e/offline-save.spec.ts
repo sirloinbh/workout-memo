@@ -33,6 +33,7 @@ test('a log saved offline is queued and sent once, then shows in the list', asyn
   await editor.getByLabel('Exercise name').fill('E2E Offline Squat');
   await editor.getByLabel('Total weight kg', { exact: true }).fill('80');
   await editor.getByLabel('Reps', { exact: true }).fill('5');
+  await editor.getByRole('button', { name: 'Set 1 done' }).click();
 
   await context.setOffline(true);
   await editor.getByRole('button', { name: 'Save record' }).click();

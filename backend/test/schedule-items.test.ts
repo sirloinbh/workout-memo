@@ -79,3 +79,15 @@ test('schedule_items: nothing after the 12 weeks, and the range rules', () => {
   assert.equal(scheduleRange.safeParse({ from: '2026-12-01', to: '2027-02-01' }).success, false);
   assert.equal(scheduleRange.safeParse({ from: '2026-12-10', to: '2026-12-09' }).success, false);
 });
+
+test('schedule_items: an ended routine plans nothing from that day, and the one before it stays away (#753)', () => {
+  const routines: RoutineRow[] = [
+    { id: 1, plan: plan('2026-12-14'), rests: [] },
+    { id: 2, plan: plan('2026-12-21', 'Legs'), rests: [], ended_on: '2026-12-23' },
+  ];
+  const items = plannedWorkouts(routines, { from: '2026-12-21', to: '2026-12-25' }, new Set());
+  assert.deepEqual(
+    items.map((i) => i.id),
+    ['routine-2-2026-12-21', 'routine-2-2026-12-22'],
+  );
+});

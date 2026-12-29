@@ -7,18 +7,21 @@ import { Card, CardHeader, CardTitle } from '../components/ui/card';
 import { EmptyState } from '../components/ui/empty-state';
 import { PageHeader } from '../components/ui/page-header';
 import { SegmentedControl } from '../components/ui/segmented-control';
+import { SkeletonList } from '../components/ui/skeleton';
 import { AddIcon, ICON_SIZE } from '../lib/icons';
 import { MachineEditor } from './machine-editor';
-import { type Machine, officialLabel, type OfficialWeight } from './model';
+import { type ListState, type Machine, officialLabel, type OfficialWeight } from './model';
 import { useWrite } from './use-write';
 
 /** The machine library, filtered by brand. */
 export function MachinesPage({
   machines,
+  state,
   brands,
   officialWeights,
 }: {
   machines: Machine[];
+  state: ListState;
   brands: { id: number; name: string }[];
   officialWeights: OfficialWeight[] | null;
 }) {
@@ -68,7 +71,15 @@ export function MachinesPage({
             Machine Library
           </CardTitle>
         </CardHeader>
-        {machines.filter((m) => !brand || m.brand_id === brand).length === 0 ? (
+        {state === 'loading' ? (
+          <div aria-busy="true" aria-label="Machine list" className="px-6 py-6">
+            <p role="status" className="sr-only">
+              Loading machines…
+            </p>
+            <SkeletonList />
+          </div>
+        ) : state === 'failed' ? null : machines.filter((m) => !brand || m.brand_id === brand)
+            .length === 0 ? (
           <EmptyState
             className="m-4 md:m-6"
             headingLevel="h3"

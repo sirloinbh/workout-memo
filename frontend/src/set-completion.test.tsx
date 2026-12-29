@@ -1,4 +1,4 @@
-import { act, fireEvent, render, screen } from '@testing-library/react';
+import { act, fireEvent, render, screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { expect, test, vi } from 'vitest';
 
@@ -174,7 +174,7 @@ test('Mark all done completes every set of one exercise, and the save then asks 
   await ui.user.click(screen.getByRole('button', { name: 'Mark all Squat sets done' }));
   expect([0, 1, 2, 3].map((i) => pressed(i))).toEqual(['true', 'true', 'true', 'false']);
   expect(screen.getByRole('button', { name: 'Mark all Squat sets done' })).toBeDisabled();
-  await ui.user.click(at(screen.getAllByRole('button', { name: 'Delete set' }), 3));
+  await ui.user.click(at(screen.getAllByRole('button', { name: /^Delete set \d+$/ }), 3));
   fireEvent.submit(document.querySelector('form')!);
   expect(question()).toBeNull();
   await waitFor(() => expect(ui.mutations()).toHaveLength(1));
@@ -320,7 +320,7 @@ test('deleting the second of three sets keeps the third set completed and its un
   await openNew(ui);
   await ui.user.click(defined(completion(2)));
   expect(pressed(2)).toBe('true');
-  await ui.user.click(at(screen.getAllByRole('button', { name: 'Delete set' }), 1));
+  await ui.user.click(at(screen.getAllByRole('button', { name: /^Delete set \d+$/ }), 1));
   expect(screen.getAllByRole('button', { name: /Set \d+ done/ })).toHaveLength(2);
   expect(pressed(0)).toBe('false');
   expect(pressed(1), 'the former third set is still completed').toBe('true');
@@ -329,13 +329,29 @@ test('deleting the second of three sets keeps the third set completed and its un
   expect(pressed(1), 'a repeat tap does not undo it').toBe('true');
 });
 
+// #738: every set repeats the same field names, so its card and buttons say which set they belong to.
+test('each set is a named group and each delete button has its own name', async () => {
+  const ui = mount();
+  await openNew(ui);
+  const exercise = screen.getByRole('group', { name: 'Squat' });
+  for (const n of [1, 2, 3]) {
+    const set = within(exercise).getByRole('group', { name: `Set ${n}, Squat` });
+    expect(within(set).getByRole('textbox', { name: 'Total weight kg' })).toBeInTheDocument();
+    expect(within(set).getByRole('button', { name: `Delete set ${n}` })).toBeInTheDocument();
+  }
+  const names = screen
+    .getAllByRole('button', { name: /^Delete set/i })
+    .map((b) => b.getAttribute('aria-label'));
+  expect(new Set(names).size).toBe(names.length);
+});
+
 // #584: Delete set offers Undo, which puts the set back in the same place with its state.
 test('Undo puts a deleted set back at its place, still completed', async () => {
   const ui = mount();
   await openNew(ui);
   await ui.user.click(defined(completion(1)));
   expect(pressed(1)).toBe('true');
-  await ui.user.click(at(screen.getAllByRole('button', { name: 'Delete set' }), 1));
+  await ui.user.click(at(screen.getAllByRole('button', { name: /^Delete set \d+$/ }), 1));
   expect(screen.getAllByRole('button', { name: /Set \d+ done/ })).toHaveLength(2);
   expect(pressed(1), 'the former third set moved up').toBe('false');
 

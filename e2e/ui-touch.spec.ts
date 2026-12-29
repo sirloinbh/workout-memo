@@ -181,8 +181,10 @@ for (const { width, height } of touchWidths) {
       await openPage(page, '/body');
       await page.getByRole('button', { name: 'Add body record' }).click();
       await expect(page.getByRole('button', { name: 'Save body record' })).toBeVisible();
-      expect(await violations(page.locator('main .legacy')), 'Record form').toEqual([]);
+      const form = page.getByRole('dialog', { name: 'New body record' });
+      expect(await violations(form), 'Record form').toEqual([]);
       expect(await overflow(page), 'Record form horizontal overflow (px)').toBeLessThanOrEqual(0);
+      await form.getByRole('button', { name: 'Cancel' }).click();
 
       await page.getByRole('button', { name: 'Import InBody' }).click();
       const panel = page.getByRole('region', { name: 'Import InBody' });

@@ -466,6 +466,23 @@ function respond(url: URL): unknown {
       ),
       today,
     };
+  if (path === '/last-sets') {
+    const key = (url.searchParams.get('exercise') ?? '').trim().toLowerCase();
+    const mine = (s: { completed: boolean; exercise: string }) =>
+      s.completed && s.exercise.trim().toLowerCase() === key;
+    const latest = workouts
+      .filter((w) => w.date <= url.searchParams.get('date')! && w.sets.some(mine))
+      .sort((a, b) => b.date.localeCompare(a.date) || b.id - a.id)[0];
+    return {
+      last: latest
+        ? {
+            date: latest.date,
+            machine_id: latest.sets.find(mine)!.machine_id,
+            sets: latest.sets.filter(mine).map((s) => ({ weight: s.weight, reps: s.reps })),
+          }
+        : null,
+    };
+  }
   if (path === '/goal-suggestion') return goalSuggestion(url.searchParams.get('exercise') ?? '');
   return undefined;
 }

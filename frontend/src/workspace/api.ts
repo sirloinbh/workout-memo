@@ -4,7 +4,7 @@ import { RequestError, requestJson } from '../lib/api';
 // proxy or the 15 s deadline), as opposed to an error the API returned. Its message replaces the
 // browser's "Failed to fetch".
 export class Unreachable extends Error {}
-const GENERIC_FAILURE = 'Could not process the request';
+export const GENERIC_FAILURE = 'Could not process the request';
 
 // #729: the offline queue listens for answers, because one means the server can be reached again.
 const answered = new Set<() => void>();
@@ -50,7 +50,7 @@ export async function api<T>(
  * exercises and today's routine (#732); a goal or a machine changes only its own lists (a machine may add a brand).
  */
 export const changed = {
-  workouts: [['workouts'], ['goals'], ['exercise-names'], ['routine-progress']],
+  workouts: [['workouts'], ['goals'], ['exercise-names'], ['routine-progress'], ['last-sets']],
   goals: [['goals']],
   machines: [['machines'], ['brands']],
 } as const satisfies Record<string, readonly (readonly string[])[]>;
@@ -66,6 +66,7 @@ export const restored: Changed = [
   ['brands'],
   ['official-machine-weights'],
   ['exercise-names'],
+  ['last-sets'],
   ['exercise-body-parts'],
   ['exercise-weight-steps'],
   ['cardio-sessions'],

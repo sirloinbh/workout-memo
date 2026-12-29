@@ -12,6 +12,7 @@ import { SkeletonList } from './components/ui/skeleton';
 import { Spinner } from './components/ui/spinner';
 import { UnsavedChangesDialog } from './components/unsaved-changes/unsaved-changes-dialog';
 import { useUnsavedChanges } from './components/unsaved-changes/use-unsaved-changes';
+import { useCreateOnce } from './create-once';
 import { RequestError, requestJson } from './lib/api';
 import { AddIcon } from './lib/icons';
 import { useApiQuery } from './lib/query';
@@ -126,9 +127,21 @@ export function Routines({ exerciseNames = [] }: { exerciseNames?: readonly stri
   };
   // Saving: the POST, then a re-read of the plan and the list. The POST has succeeded even if a read fails, so the
   // draft closes first (onSuccess) and retrying a read cannot duplicate the plan.
-  const save = useMutation<{ id: number }, RequestError, Plan>({
-    mutationFn: (value) =>
-      requestJson<{ id: number }>(routinesPath, { method: 'POST', body: payload(value) }),
+  const createOnce = useCreateOnce();
+  const save = useMutation<{ id: number }, Error, Plan>({
+    mutationFn: (value) => {
+      const body = payload(value);
+      return createOnce(
+        body,
+        (key) =>
+          requestJson<{ id: number }>(routinesPath, {
+            method: 'POST',
+            body,
+            headers: { 'Idempotency-Key': key },
+          }),
+        [['routines']],
+      );
+    },
     onSuccess: async (result, value) => {
       const saved = { ...(payload(value) as Plan), id: result.id };
       discardStored();

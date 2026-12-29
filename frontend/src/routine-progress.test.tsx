@@ -73,6 +73,8 @@ function mount(
       return json({ applied: true, ...serverProgress() });
     }
     if (pathname === '/api/workouts' && method === 'POST') return json({ id: 42, version: 1 }, 201);
+    // The routine's own previous sets stand in when this lookup fails (#756).
+    if (pathname === '/api/last-sets') return json({ error: 'No answer' }, 500);
     // #117: the Cardio tab's personal records.
     if (pathname === '/api/cardio-sessions/records')
       return { longest: [], best5k: null, best10k: null };
@@ -204,7 +206,7 @@ test('prefilled routine draft saves unchanged values with one confirm', async ()
   expect(ui.field(at(rows, 0), 'Machine').value, 'machine stays unselected').toBe('');
   expect(ui.field(at(rows, 4), 'Exercise name')).toHaveValue('Bodyweight Lunge');
   expect(ui.text(ui.group(at(rows, 0)))).toMatch(
-    /Today's goal 102\.75 kg × 10 reps · Previous 2024-03-01/,
+    /Today's goal 102\.75 kg × 10 reps.*Last time 2024-03-01/,
   );
   expect(posts(ui, '/api/workouts'), 'the draft is not a record before saving').toHaveLength(0);
   expect(localStorage.length, 'the draft is kept locally like any other draft').toBeGreaterThan(0);

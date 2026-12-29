@@ -273,7 +273,7 @@ test('the machine form names every field and saves notes and the single-joint ch
   await ui.user.type(form.getByRole('textbox', { name: 'Machine name' }), 'Cable Fly');
   expect(form.getByRole('spinbutton', { name: /Base weight \(kg\)/ })).toHaveValue(null);
   await ui.user.type(form.getByRole('textbox', { name: 'Source / setting notes' }), 'Pin 3');
-  const singleJoint = form.getByRole('checkbox', { name: /Single-joint exercise machine/ });
+  const singleJoint = form.getByRole('checkbox', { name: 'Single-joint exercise machine' });
   expect(singleJoint).not.toBeChecked();
   // The visible label toggles the checkbox too.
   await ui.user.click(form.getByText(/Single-joint exercise machine/));

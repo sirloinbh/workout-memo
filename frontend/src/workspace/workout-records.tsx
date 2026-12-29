@@ -21,6 +21,8 @@ import {
   feedbackLabels,
   fmt,
   type Machine,
+  repeatedWorkout,
+  today,
   vol,
   type Workout,
 } from './model';
@@ -193,37 +195,51 @@ export function WorkoutRecords({
                       </span>
                     )}
                   </div>
-                  <Button
-                    variant="ghost"
-                    size="sm"
-                    disabled={recovery || saving}
-                    onClick={() =>
-                      !recovery &&
-                      setEditor({
-                        ...w,
-                        version: w.version ?? 1,
-                        date: cleanDate(w.date),
-                        sets: w.sets.map((s) => ({
-                          ...s,
-                          weight: Number(s.weight),
-                          completed: done(s),
-                          rpe: s.rpe == null ? null : Number(s.rpe),
-                        })),
-                      })
-                    }
-                  >
-                    Edit
-                  </Button>
-                  <Button
-                    variant="ghost"
-                    size="icon"
-                    className="text-muted-foreground"
-                    aria-label={`Delete ${w.title}`}
-                    disabled={saving}
-                    onClick={() => remove(w)}
-                  >
-                    <DeleteIcon className={ICON_SIZE.inline} />
-                  </Button>
+                  {/* One group, so the three actions wrap together on a phone (#756). */}
+                  <div className="-mr-2 ml-auto flex shrink-0 items-center md:mr-0 md:gap-2">
+                    <Button
+                      variant="ghost"
+                      size="sm"
+                      disabled={recovery || saving}
+                      onClick={() =>
+                        !recovery &&
+                        setEditor({
+                          ...w,
+                          version: w.version ?? 1,
+                          date: cleanDate(w.date),
+                          sets: w.sets.map((s) => ({
+                            ...s,
+                            weight: Number(s.weight),
+                            completed: done(s),
+                            rpe: s.rpe == null ? null : Number(s.rpe),
+                          })),
+                        })
+                      }
+                    >
+                      Edit
+                    </Button>
+                    <Button
+                      variant="ghost"
+                      size="sm"
+                      aria-label={`Log ${w.title} again`}
+                      disabled={recovery || saving}
+                      onClick={() =>
+                        setEditor(repeatedWorkout(w, today(), new Set(machines.map((m) => m.id))))
+                      }
+                    >
+                      Log again
+                    </Button>
+                    <Button
+                      variant="ghost"
+                      size="icon"
+                      className="text-muted-foreground"
+                      aria-label={`Delete ${w.title}`}
+                      disabled={saving}
+                      onClick={() => remove(w)}
+                    >
+                      <DeleteIcon className={ICON_SIZE.inline} />
+                    </Button>
+                  </div>
                 </div>
               </SwipeToDelete>
             </ListItem>

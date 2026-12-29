@@ -25,10 +25,13 @@ import { Input } from '../components/ui/input';
 import { Label } from '../components/ui/label';
 import { NumberInput } from '../components/ui/number-input';
 import { Spinner } from '../components/ui/spinner';
+import { UnsavedChangesDialog } from '../components/unsaved-changes/unsaved-changes-dialog';
+import { useUnsavedChanges } from '../components/unsaved-changes/use-unsaved-changes';
+import { useCreateOnce } from '../create-once';
 import { ExpandIcon } from '../lib/icons';
 import { cn } from '../lib/utils';
 import type { CardioPreset } from '../routine-cardio';
-import { type CardioBody, type CardioSession, saveCardioSession } from './api';
+import { type CardioBody, cardioKey, type CardioSession, saveCardioSession } from './api';
 import {
   convertDistance,
   distanceUnit,
@@ -76,12 +79,19 @@ export function CardioForm({
   // #117: a new session filled in from a routine's cardio item (ignored when editing).
   preset?: CardioPreset | undefined;
 }) {
-  const [draft, setDraft] = useState(() => initialDraft(session, date, preset));
+  const [initial] = useState(() => initialDraft(session, date, preset));
+  const [draft, setDraft] = useState(initial);
   // An edited session that already has any of the hidden values opens with them shown.
   const [more, setMore] = useState(() => moreKeys.some((key) => draft[key as keyof Draft]));
   const [issues, setIssues] = useState<Record<string, string>>({});
   const [serverError, setServerError] = useState('');
   const [saving, setSaving] = useState(false);
+  const createOnce = useCreateOnce();
+  // #739: closing a changed form asks first, and a running save keeps the form until its answer.
+  const unsaved = useUnsavedChanges({ dirty: JSON.stringify(draft) !== JSON.stringify(initial) });
+  const leave = () => {
+    if (!saving) unsaved.guard(close);
+  };
   const set = <K extends keyof Draft>(key: K, value: Draft[K]) =>
     setDraft((d) => ({ ...d, [key]: value }));
   // Switching between swimming (m) and another kind (km) keeps the same physical distance:
@@ -167,7 +177,10 @@ export function CardioForm({
     setSaving(true);
     setServerError('');
     try {
-      const saved = await saveCardioSession(checked.data, session?.id);
+      const body = checked.data;
+      const saved = session?.id
+        ? await saveCardioSession(body, session.id)
+        : await createOnce(body, (key) => saveCardioSession(body, undefined, key), [cardioKey]);
       onSaved?.(saved);
     } catch (e) {
       setServerError((e as Error).message);
@@ -185,7 +198,7 @@ export function CardioForm({
   return (
     <Modal
       title={apply ? 'Edit imported record' : session ? 'Edit cardio record' : 'New cardio record'}
-      close={close}
+      close={leave}
     >
       <form noValidate onSubmit={(e) => void submit(e)}>
         <fieldset disabled={saving} className="m-0 min-w-0 border-0 p-0">
@@ -380,12 +393,13 @@ export function CardioForm({
               {saving && <Spinner size="sm" aria-hidden />}
               {apply ? 'Apply to preview' : saving ? 'Saving…' : 'Save cardio record'}
             </Button>
-            <Button type="button" variant="ghost" disabled={saving} onClick={close}>
+            <Button type="button" variant="ghost" disabled={saving} onClick={leave}>
               Cancel
             </Button>
           </div>
         </ModalFooter>
       </form>
+      <UnsavedChangesDialog {...unsaved.dialogProps} />
     </Modal>
   );
 }

@@ -5,6 +5,7 @@ import { BulletChart } from '../components/chart/goal-chart';
 import { Badge } from '../components/ui/badge';
 import { Button } from '../components/ui/button';
 import { Card, CardDescription, CardTitle } from '../components/ui/card';
+import { extendedDeadline } from '../workspace/model';
 import {
   amount,
   distanceOf,
@@ -22,12 +23,15 @@ export function GoalCard({
   saving,
   remove,
   suggest,
+  edit,
 }: {
   goal: StoredGoal;
   today: string;
   saving: boolean;
   remove: (goal: StoredGoal, button: HTMLButtonElement) => void;
   suggest: (next: GoalShape) => void;
+  /** Opens the form with the values of `goal` (#757). */
+  edit: (goal: StoredGoal) => void;
 }) {
   const title = goalTitle(goal);
   // #251 (N3): only an achieved goal offers the next one; the server computes it.
@@ -112,16 +116,40 @@ export function GoalCard({
           Next goal: {goalTitle(next)}
         </Button>
       )}
-      <Button
-        variant="link"
-        size="sm"
-        className="mt-3 px-0"
-        aria-label={`Delete ${title} goal`}
-        disabled={saving}
-        onClick={(e) => remove(goal, e.currentTarget)}
-      >
-        Delete goal
-      </Button>
+      <div className="mt-3 flex flex-wrap gap-x-5">
+        {ended && !goal.achieved && (
+          <Button
+            variant="link"
+            size="sm"
+            className="px-0"
+            aria-label={`Extend ${title} goal`}
+            disabled={saving}
+            onClick={() => edit({ ...goal, deadline: extendedDeadline(today) })}
+          >
+            Extend
+          </Button>
+        )}
+        <Button
+          variant="link"
+          size="sm"
+          className="px-0"
+          aria-label={`Edit ${title} goal`}
+          disabled={saving}
+          onClick={() => edit(goal)}
+        >
+          Edit
+        </Button>
+        <Button
+          variant="link"
+          size="sm"
+          className="px-0"
+          aria-label={`Delete ${title} goal`}
+          disabled={saving}
+          onClick={(e) => remove(goal, e.currentTarget)}
+        >
+          Delete goal
+        </Button>
+      </div>
     </Card>
   );
 }

@@ -125,7 +125,7 @@ export const machineSchema = z.object({
   // A link to a manufacturer reference row; it never sets or changes base_weight.
   // Omitted keeps the stored link on update (none on create); explicit null unlinks.
   official_weight_id: z.number().int().positive().max(maxId).nullable().optional(),
-  // #84: single-joint machines use the single-joint rest. Omitted keeps the stored value
+  // #84: whether the machine is for a single-joint exercise. Omitted keeps the stored value
   // on update (false on create), so older clients do not clear it.
   single_joint: z.boolean({ error: 'Check whether it is single-joint' }).optional(),
 });

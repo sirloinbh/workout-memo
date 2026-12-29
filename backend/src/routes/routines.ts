@@ -21,6 +21,7 @@ import {
 import { findStalls } from '../stalls.js';
 import { AUDIT_VALUE_LIMIT, auditContext, writeAudit } from '../standard/audit.js';
 import { parseId } from '../standard/http.js';
+import { sendCreated } from '../store/create-once.js';
 import { inTransaction } from '../transaction.js';
 import { type Db } from './shared.js';
 
@@ -211,10 +212,19 @@ export function registerRoutineRoutes(app: express.Express, pool: Pool, today: (
         return;
       }
     }
-    const result = await pool.query('INSERT INTO routines(plan) VALUES($1::jsonb) RETURNING id', [
-      JSON.stringify(plan),
-    ]);
-    res.status(201).json(result.rows[0]);
+    await sendCreated(
+      pool,
+      req,
+      res,
+      plan,
+      async (db) =>
+        (
+          await db.query('INSERT INTO routines(plan) VALUES($1::jsonb) RETURNING id', [
+            JSON.stringify(plan),
+          ])
+        ).rows[0],
+      async (db, id) => (await db.query('SELECT id FROM routines WHERE id=$1', [id])).rows[0],
+    );
   });
   app.get('/api/routines', async (_req, res) => {
     const day = today();

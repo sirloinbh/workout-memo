@@ -182,6 +182,68 @@ test('creating sends the core fields as POST and reloads the list', async () => 
   expect(requests.filter((r) => r.method === 'GET')).toHaveLength(2);
 });
 
+// #758: the server may have stored the record although its answer never came.
+test('a lost answer reads the list again, and saving again sends the same key', async () => {
+  const user = userEvent.setup();
+  let lost = true;
+  const { requests } = mount((request) => {
+    if (request.method === 'POST' && lost) throw new TypeError('Failed to fetch');
+    return undefined;
+  });
+  await list();
+  await user.click(screen.getByRole('button', { name: 'Add cardio record' }));
+  await user.type(field('Workout time minutes'), '30');
+  const save = within(dialog()).getByRole('button', { name: 'Save cardio record' });
+  await user.click(save);
+  expect(await within(dialog()).findByText(/It may be saved already/)).toBeInTheDocument();
+  const methods = requests.map((r) => r.method);
+  expect(methods.lastIndexOf('GET')).toBeGreaterThan(methods.indexOf('POST'));
+  lost = false;
+  await user.click(save);
+  await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument());
+  const keys = requests.filter((r) => r.method === 'POST').map((r) => r.headers['idempotency-key']);
+  expect(keys).toHaveLength(2);
+  expect(keys[0]).toMatch(/^[0-9a-f-]{36}$/);
+  expect(keys[1]).toBe(keys[0]);
+});
+
+// #739
+test('closing a changed form asks first; an unchanged one closes at once', async () => {
+  const user = userEvent.setup();
+  const { requests } = mount();
+  await list();
+  const open = () => user.click(screen.getByRole('button', { name: 'Add cardio record' }));
+  await open();
+  await user.keyboard('{Escape}');
+  await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument());
+  await open();
+  await user.type(field('Workout time minutes'), '30');
+  await user.keyboard('{Escape}');
+  expect(screen.getByRole('dialog', { name: 'Discard unsaved changes?' })).toBeInTheDocument();
+  await user.click(screen.getByRole('button', { name: 'Keep editing' }));
+  expect(field('Workout time minutes')).toHaveValue('30');
+  await user.click(within(dialog()).getByRole('button', { name: 'Cancel' }));
+  await user.click(screen.getByRole('button', { name: 'Discard' }));
+  await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument());
+  expect(requests.some((r) => r.method === 'POST')).toBe(false);
+});
+
+test('the form cannot be dismissed while its save runs', async () => {
+  const user = userEvent.setup();
+  const answer = deferred<Response>();
+  mount((request) => (request.method === 'POST' ? answer.promise : undefined));
+  await list();
+  await user.click(screen.getByRole('button', { name: 'Add cardio record' }));
+  await user.type(field('Workout time minutes'), '30');
+  await user.click(within(dialog()).getByRole('button', { name: 'Save cardio record' }));
+  await user.keyboard('{Escape}');
+  await user.click(within(dialog()).getByRole('button', { name: 'Close' }));
+  expect(screen.getAllByRole('dialog')).toHaveLength(1);
+  expect(dialog()).toHaveAccessibleName('New cardio record');
+  answer.resolve(json({ ...base, id: 9 }, 201));
+  await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument());
+});
+
 test('more input reveals the optional fields and links a same-day workout', async () => {
   const user = userEvent.setup();
   const { requests } = mount();

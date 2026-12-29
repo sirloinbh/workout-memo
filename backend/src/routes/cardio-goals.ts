@@ -3,7 +3,10 @@ import type { Pool } from 'pg';
 
 import { type CardioGoalSession, judgeCardioGoal, suggestCardioGoal } from '../cardio-goals.js';
 import { type CardioGoal, cardioGoalSchema } from '../domain.js';
+import { auditContext, writeAudit } from '../standard/audit.js';
 import { parseId, sendError } from '../standard/http.js';
+import { sendCreated } from '../store/create-once.js';
+import { inTransaction } from '../transaction.js';
 
 // #116: cardio goals beside the strength goals of routes/goals.ts. The server judges them on
 // every read from the stored sessions, like the strength goals' `achieved`.
@@ -11,6 +14,17 @@ const goalColumns = `id, goal_type, kind, period, target_distance_km::float8 AS 
   target_duration_sec, target_count, start_date, deadline, created_at`;
 const goalFields =
   'goal_type, kind, period, target_distance_km, target_duration_sec, target_count, start_date, deadline';
+/** The values of one goal in the order of `goalFields`. */
+const goalValues = (g: CardioGoal) => [
+  g.goal_type,
+  g.kind,
+  g.period,
+  g.target_distance_km,
+  g.target_duration_sec,
+  g.target_count,
+  g.start_date,
+  g.deadline,
+];
 type StoredGoal = CardioGoal & { id: number; created_at: string };
 
 export function registerCardioGoalRoutes(app: express.Express, pool: Pool, today: () => string) {
@@ -38,25 +52,49 @@ export function registerCardioGoalRoutes(app: express.Express, pool: Pool, today
   });
   app.post('/api/cardio-goals', async (req, res) => {
     const g = cardioGoalSchema.parse(req.body);
-    res
-      .status(201)
-      .json(
+    await sendCreated(
+      pool,
+      req,
+      res,
+      g,
+      async (db) =>
         (
-          await pool.query(
+          await db.query(
             `INSERT INTO cardio_goals(${goalFields}) VALUES($1,$2,$3,$4,$5,$6,$7,$8) RETURNING ${goalColumns}`,
-            [
-              g.goal_type,
-              g.kind,
-              g.period,
-              g.target_distance_km,
-              g.target_duration_sec,
-              g.target_count,
-              g.start_date,
-              g.deadline,
-            ],
+            goalValues(g),
           )
         ).rows[0],
-      );
+      async (db, id) =>
+        (await db.query(`SELECT ${goalColumns} FROM cardio_goals WHERE id=$1`, [id])).rows[0],
+    );
+  });
+  // #757: replaces a goal; the list judges it again on the next read.
+  app.put('/api/cardio-goals/:id', async (req, res) => {
+    const id = parseId(req.params.id, 'cardio goal');
+    const g = cardioGoalSchema.parse(req.body);
+    const saved = await inTransaction(pool, async (client) => {
+      const before = (
+        await client.query(`SELECT ${goalColumns} FROM cardio_goals WHERE id=$1 FOR UPDATE`, [id])
+      ).rows[0];
+      if (!before) return null;
+      const after = (
+        await client.query(
+          `UPDATE cardio_goals SET (${goalFields}) = ($1,$2,$3,$4,$5,$6,$7,$8) WHERE id=$9 RETURNING ${goalColumns}`,
+          [...goalValues(g), id],
+        )
+      ).rows[0];
+      await writeAudit(client, {
+        ...auditContext(req, res),
+        action: 'update',
+        entity: 'cardio_goal',
+        entityId: id,
+        before,
+        after,
+      });
+      return after;
+    });
+    if (!saved) sendError(res, 404, 'Cardio goal not found');
+    else res.json(saved);
   });
   // #251: the next goal after this one, computed and never stored (like GET /api/goal-suggestion).
   // The screen offers it only on an achieved goal; `suggestion` is null past the allowed range.

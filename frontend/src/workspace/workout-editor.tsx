@@ -18,7 +18,8 @@ import { useUnsavedChanges } from '../components/unsaved-changes/use-unsaved-cha
 import { SimilarNameHint } from '../exercise-names';
 import { AddIcon, CloseIcon, ICON_SIZE } from '../lib/icons';
 import { cn } from '../lib/utils';
-import { type Progress, setReference } from '../progress-data';
+import { exerciseKey, type Progress, setReference } from '../progress-data';
+import { LastTime } from './last-time';
 import {
   done,
   feedbackLabels,
@@ -31,6 +32,7 @@ import {
   type SetRow,
   statusNotice,
   weightStep,
+  withLastSets,
 } from './model';
 import { UnfinishedSetsDialog } from './unfinished-sets-dialog';
 import type { WorkoutDraftState } from './use-workout-draft';
@@ -261,6 +263,8 @@ export function WorkoutEditor({
             return (
               <div
                 data-slot="exercise-group"
+                role="group"
+                aria-label={head.exercise || 'Unnamed exercise'}
                 className="mb-4 rounded-lg border border-border bg-muted/30 p-3"
                 key={group.key}
               >
@@ -325,6 +329,26 @@ export function WorkoutEditor({
                       {setReference(progress, head.exercise)}
                     </p>
                   )}
+                  <LastTime
+                    exercise={head.exercise}
+                    date={editor.date ?? ''}
+                    workoutId={editor.id}
+                    fallback={
+                      editor.id ? undefined : progress?.previous?.[exerciseKey(head.exercise)]
+                    }
+                    doneCount={doneCount}
+                    onUse={(last) =>
+                      setEditor({
+                        ...editor,
+                        sets: withLastSets(
+                          editor.sets ?? [],
+                          group.indexes,
+                          last,
+                          new Set(machines.map((m) => m.id)),
+                        ),
+                      })
+                    }
+                  />
                 </div>
                 <div className="mb-3 flex items-center justify-between gap-3">
                   <span className="text-meta text-muted-foreground">
@@ -345,11 +369,15 @@ export function WorkoutEditor({
                   const s = nth(editor.sets ?? [], i);
                   // The gap under a swipeable card belongs to its wrapper, so the hidden Delete button never shows in it.
                   const swipeable = (editor.sets?.length ?? 0) > 1;
+                  const setLabel = `Set ${i + 1}${head.exercise ? `, ${head.exercise}` : ''}`;
                   const row = (
                     // #105: one card per set; weight and reps take − / + presses and a number
                     // keypad, and the completion button spans the card for a one-handed tap.
                     <div
                       data-slot="set-row"
+                      // #738: the fields repeat the same names in every set, so the card says which set they are in.
+                      role="group"
+                      aria-label={setLabel}
                       className={cn(
                         'grid gap-x-3 gap-y-2.5 rounded-lg border border-border bg-card p-3 md:grid-cols-2',
                         !swipeable && 'mb-3',
@@ -372,7 +400,7 @@ export function WorkoutEditor({
                             size="icon"
                             className="text-muted-foreground"
                             disabled={editor.sets!.length === 1}
-                            aria-label="Delete set"
+                            aria-label={`Delete set ${i + 1}`}
                             onClick={() => removeSet(i)}
                           >
                             <CloseIcon className={ICON_SIZE.inline} />
@@ -462,7 +490,8 @@ export function WorkoutEditor({
                   return swipeable ? (
                     <SwipeToDelete
                       key={s._key ?? i}
-                      itemLabel={`set ${i + 1}`}
+                      // Not the name of the card's own delete button.
+                      itemLabel={`${setLabel} (swiped)`}
                       className="mb-3 rounded-lg"
                       onDelete={() => removeSet(i)}
                     >

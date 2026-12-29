@@ -11,11 +11,12 @@ import { EmptyState } from '../components/ui/empty-state';
 import { PageHeader } from '../components/ui/page-header';
 import { SkeletonCard } from '../components/ui/skeleton';
 import { useConfirmDelete } from '../components/use-confirm-delete';
+import { useCreateOnce } from '../create-once';
 import { AddIcon } from '../lib/icons';
 import { api, changed } from './api';
 import { GoalForm } from './goal-form';
 import { GoalProgress } from './goal-progress';
-import { cleanDate, type Goal, type ListState, today } from './model';
+import { cleanDate, extendedDeadline, type Goal, type ListState, today } from './model';
 import { useWrite } from './use-write';
 
 /** Strength goals as cards, then the cardio goals, which load and save on their own (#116). */
@@ -33,7 +34,8 @@ export function GoalsPage({
   // #576: the page owns its header and its deletes; the dialog owns its save. Only the goal lists refetch.
   const write = useWrite();
   const saving = write.saving;
-  const [editing, setEditing] = useState(false);
+  // The open dialog: a new goal, or the saved one to edit with the values it starts from (#757).
+  const [editing, setEditing] = useState<'new' | Goal | null>(null);
   // #381: one request per delete, asked in a dialog instead of the browser's confirm().
   const deleting = useConfirmDelete<Goal>({
     title: () => 'Delete this goal?',
@@ -50,7 +52,7 @@ export function GoalsPage({
             size="icon"
             aria-label="Add goal"
             title="Add goal"
-            onClick={() => setEditing(true)}
+            onClick={() => setEditing('new')}
           >
             <AddIcon aria-hidden />
           </Button>
@@ -91,16 +93,40 @@ export function GoalsPage({
                 <p className="mt-3 text-body-sm text-muted-foreground">
                   {cleanDate(g.start_date)} — {cleanDate(g.deadline)}
                 </p>
-                <Button
-                  variant="link"
-                  size="sm"
-                  className="mt-3 px-0"
-                  aria-label={`Delete ${g.exercise} goal`}
-                  disabled={saving}
-                  onClick={(e) => deleting.ask(g, e.currentTarget)}
-                >
-                  Delete goal
-                </Button>
+                <div className="mt-3 flex flex-wrap gap-x-5">
+                  {ended && (
+                    <Button
+                      variant="link"
+                      size="sm"
+                      className="px-0"
+                      aria-label={`Extend ${g.exercise} goal`}
+                      disabled={saving}
+                      onClick={() => setEditing({ ...g, deadline: extendedDeadline(today()) })}
+                    >
+                      Extend
+                    </Button>
+                  )}
+                  <Button
+                    variant="link"
+                    size="sm"
+                    className="px-0"
+                    aria-label={`Edit ${g.exercise} goal`}
+                    disabled={saving}
+                    onClick={() => setEditing(g)}
+                  >
+                    Edit
+                  </Button>
+                  <Button
+                    variant="link"
+                    size="sm"
+                    className="px-0"
+                    aria-label={`Delete ${g.exercise} goal`}
+                    disabled={saving}
+                    onClick={(e) => deleting.ask(g, e.currentTarget)}
+                  >
+                    Delete goal
+                  </Button>
+                </div>
               </Card>
             );
           })}
@@ -110,7 +136,12 @@ export function GoalsPage({
       <CardioGoals deadline={to} />
       {deleting.dialog}
       {editing && (
-        <GoalDialog deadline={to} names={exerciseNames} close={() => setEditing(false)} />
+        <GoalDialog
+          deadline={to}
+          goal={editing === 'new' ? undefined : editing}
+          names={exerciseNames}
+          close={() => setEditing(null)}
+        />
       )}
     </>
   );
@@ -119,22 +150,43 @@ export function GoalsPage({
 /** #734: the write lives with the open dialog, so its error shows there and is gone when it opens again. */
 function GoalDialog({
   deadline,
+  goal: edited,
   names,
   close,
 }: {
   deadline: string;
+  goal: Goal | undefined;
   names: readonly string[];
   close: () => void;
 }) {
   const write = useWrite();
+  const createOnce = useCreateOnce();
   return (
-    <Modal title="Progressive overload goals" close={close}>
+    <Modal title={edited ? 'Edit goal' : 'Progressive overload goals'} close={close}>
       <GoalForm
         deadline={deadline}
+        initial={
+          edited && {
+            exercise: edited.exercise,
+            target_weight: Number(edited.target_weight),
+            target_reps: edited.target_reps,
+            start_date: cleanDate(edited.start_date),
+            deadline: cleanDate(edited.deadline),
+          }
+        }
         saving={write.saving}
         error={write.error}
         names={names}
-        onSave={(goal) => void write.run(() => api('/goals', 'POST', goal), close, changed.goals)}
+        onSave={(goal) =>
+          void write.run(
+            () =>
+              edited
+                ? api('/goals/' + edited.id, 'PUT', goal)
+                : createOnce(goal, (key) => api('/goals', 'POST', goal, key), changed.goals),
+            close,
+            changed.goals,
+          )
+        }
       />
     </Modal>
   );

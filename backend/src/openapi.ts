@@ -29,6 +29,7 @@ import { coreResponses } from './responses-core.js';
 import { routinesResponses } from './responses-routines.js';
 import { analysisQuery } from './routes/analysis.js';
 import { cardioImportDocument, cardioQuery } from './routes/cardio.js';
+import { lastSetsQuery } from './routes/last-sets.js';
 import { contentSearchQuery } from './routes/search.js';
 import { goalSuggestionQuery } from './routes/weight-steps.js';
 import { levelOperations } from './standard/level.js';
@@ -134,9 +135,15 @@ const baseOperations: Record<string, Operation> = {
     status: [200],
   },
   'POST /api/goals': {
-    summary: 'Create a goal → 201',
+    summary: 'Create a goal → 201. Idempotency-Key optional',
     body: ['Goal', goalSchema],
-    status: [201, 400],
+    status: [201, 400, 409],
+    headers: idempotencyKeyHeader,
+  },
+  'PUT /api/goals/:id': {
+    summary: 'Replace a goal → the goal',
+    body: ['Goal', goalSchema],
+    status: [200, 400, 404],
   },
   'DELETE /api/goals/:id': {
     summary: 'Delete a goal → { ok }',
@@ -147,9 +154,10 @@ const baseOperations: Record<string, Operation> = {
     status: [200],
   },
   'POST /api/routines': {
-    summary: 'Save a routine → 201 { id }',
+    summary: 'Save a routine → 201 { id }. Idempotency-Key optional',
     body: ['Routine', routineSchema],
-    status: [201, 400],
+    status: [201, 400, 409],
+    headers: idempotencyKeyHeader,
   },
   'GET /api/routines/:id': {
     summary: 'One routine with its schedule',
@@ -227,6 +235,11 @@ const baseOperations: Record<string, Operation> = {
     summary: 'Exercise name autocomplete candidates (#124). Recent, then most used, up to 50',
     status: [200],
   },
+  'GET /api/last-sets': {
+    summary: 'Completed sets of the latest log with an exercise. last: null if none',
+    query: lastSetsQuery,
+    status: [200, 400],
+  },
   'GET /api/exercise-weight-steps': {
     summary: 'Weight step per exercise (#86). Only the exercises that were set',
     status: [200],
@@ -299,10 +312,11 @@ const baseOperations: Record<string, Operation> = {
     status: [200, 400, 404],
   },
   'POST /api/cardio-sessions': {
-    summary: 'Create a cardio record → 201. The same source and external ID is 409',
-
+    summary:
+      'Create a cardio record → 201. The same source and external ID is 409. Idempotency-Key optional',
     body: ['CardioSession', cardioSessionSchema],
     status: [201, 400, 409],
+    headers: idempotencyKeyHeader,
   },
   // #119: all rows or none; a refused row comes back by its index (see docs/api.md).
   'POST /api/cardio-sessions/import': {
@@ -333,9 +347,15 @@ const baseOperations: Record<string, Operation> = {
     status: [200],
   },
   'POST /api/cardio-goals': {
-    summary: 'Create a cardio goal → 201',
+    summary: 'Create a cardio goal → 201. Idempotency-Key optional',
     body: ['CardioGoal', cardioGoalSchema],
-    status: [201, 400],
+    status: [201, 400, 409],
+    headers: idempotencyKeyHeader,
+  },
+  'PUT /api/cardio-goals/:id': {
+    summary: 'Replace a cardio goal → the goal',
+    body: ['CardioGoal', cardioGoalSchema],
+    status: [200, 400, 404],
   },
   'GET /api/cardio-goals/:id/suggestion': {
     summary: 'Next goal suggestion for that goal (not saved). suggestion: null if out of range',

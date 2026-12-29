@@ -74,5 +74,10 @@ export function goalTitle(goal: GoalShape) {
   return `${goal.period === 'week' ? 'Weekly' : 'Monthly'} ${kind.toLowerCase()} ${amount(goal, targetOf(goal))}`;
 }
 
-export const request = <T>(path: string, method = 'GET', body?: unknown) =>
-  requestJson<T>('/api/cardio-goals' + path, { method, body, timeoutMs: 15000 });
+export const request = <T>(path: string, method = 'GET', body?: unknown, key?: string) =>
+  requestJson<T>('/api/cardio-goals' + path, {
+    method,
+    body,
+    timeoutMs: 15000,
+    headers: key ? { 'Idempotency-Key': key } : undefined,
+  });

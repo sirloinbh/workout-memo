@@ -9,6 +9,7 @@ import { EmptyState } from '../components/ui/empty-state';
 import { Notice } from '../components/ui/notice';
 import { SkeletonCard } from '../components/ui/skeleton';
 import { useConfirmDelete } from '../components/use-confirm-delete';
+import { useCreateOnce } from '../create-once';
 import { serviceToday } from '../lib/format';
 import { AddIcon, TimeIcon } from '../lib/icons';
 import { useApiQuery } from '../lib/query';
@@ -35,15 +36,18 @@ export function CardioGoals({ deadline }: { deadline: string }) {
   const load = () => query.refetch();
   // A saved goal stays saved even if the list refetch fails: the mutation only waits for the refetch.
   const write = useMutation({
-    mutationFn: ({ path, method, body }: { path: string; method: string; body?: unknown }) =>
-      request(path, method, body),
+    mutationFn: (send: () => Promise<unknown>) => send(),
     onSuccess: () => queryClient.invalidateQueries({ queryKey: ['cardio-goals'] }),
   });
+
+  const createOnce = useCreateOnce();
 
   async function save(goal: CardioGoalInput) {
     setSaving(true);
     try {
-      await write.mutateAsync({ path: '', method: 'POST', body: goal });
+      await write.mutateAsync(() =>
+        createOnce(goal, (key) => request('', 'POST', goal, key), [['cardio-goals']]),
+      );
       setEditor(null);
       setStatus('Cardio goal saved.');
     } finally {
@@ -55,7 +59,7 @@ export function CardioGoals({ deadline }: { deadline: string }) {
     setSaving(true);
     setError('');
     try {
-      await write.mutateAsync({ path: '/' + goal.id, method: 'DELETE' });
+      await write.mutateAsync(() => request('/' + goal.id, 'DELETE'));
       setStatus('Cardio goal deleted.');
     } catch (e) {
       setError(`Could not delete the cardio goal: ${(e as Error).message}`);

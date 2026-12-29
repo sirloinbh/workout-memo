@@ -11,6 +11,7 @@ import { EmptyState } from '../components/ui/empty-state';
 import { PageHeader } from '../components/ui/page-header';
 import { SkeletonCard } from '../components/ui/skeleton';
 import { useConfirmDelete } from '../components/use-confirm-delete';
+import { useCreateOnce } from '../create-once';
 import { AddIcon } from '../lib/icons';
 import { api, changed } from './api';
 import { GoalForm } from './goal-form';
@@ -127,6 +128,7 @@ function GoalDialog({
   close: () => void;
 }) {
   const write = useWrite();
+  const createOnce = useCreateOnce();
   return (
     <Modal title="Progressive overload goals" close={close}>
       <GoalForm
@@ -134,7 +136,13 @@ function GoalDialog({
         saving={write.saving}
         error={write.error}
         names={names}
-        onSave={(goal) => void write.run(() => api('/goals', 'POST', goal), close, changed.goals)}
+        onSave={(goal) =>
+          void write.run(
+            () => createOnce(goal, (key) => api('/goals', 'POST', goal, key), changed.goals),
+            close,
+            changed.goals,
+          )
+        }
       />
     </Modal>
   );

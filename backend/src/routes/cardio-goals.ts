@@ -4,6 +4,7 @@ import type { Pool } from 'pg';
 import { type CardioGoalSession, judgeCardioGoal, suggestCardioGoal } from '../cardio-goals.js';
 import { type CardioGoal, cardioGoalSchema } from '../domain.js';
 import { parseId, sendError } from '../standard/http.js';
+import { sendCreated } from '../store/create-once.js';
 
 // #116: cardio goals beside the strength goals of routes/goals.ts. The server judges them on
 // every read from the stored sessions, like the strength goals' `achieved`.
@@ -38,11 +39,14 @@ export function registerCardioGoalRoutes(app: express.Express, pool: Pool, today
   });
   app.post('/api/cardio-goals', async (req, res) => {
     const g = cardioGoalSchema.parse(req.body);
-    res
-      .status(201)
-      .json(
+    await sendCreated(
+      pool,
+      req,
+      res,
+      g,
+      async (db) =>
         (
-          await pool.query(
+          await db.query(
             `INSERT INTO cardio_goals(${goalFields}) VALUES($1,$2,$3,$4,$5,$6,$7,$8) RETURNING ${goalColumns}`,
             [
               g.goal_type,
@@ -56,7 +60,9 @@ export function registerCardioGoalRoutes(app: express.Express, pool: Pool, today
             ],
           )
         ).rows[0],
-      );
+      async (db, id) =>
+        (await db.query(`SELECT ${goalColumns} FROM cardio_goals WHERE id=$1`, [id])).rows[0],
+    );
   });
   // #251: the next goal after this one, computed and never stored (like GET /api/goal-suggestion).
   // The screen offers it only on an achieved goal; `suggestion` is null past the allowed range.

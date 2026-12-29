@@ -134,9 +134,10 @@ const baseOperations: Record<string, Operation> = {
     status: [200],
   },
   'POST /api/goals': {
-    summary: 'Create a goal → 201',
+    summary: 'Create a goal → 201. Idempotency-Key optional',
     body: ['Goal', goalSchema],
-    status: [201, 400],
+    status: [201, 400, 409],
+    headers: idempotencyKeyHeader,
   },
   'DELETE /api/goals/:id': {
     summary: 'Delete a goal → { ok }',
@@ -147,9 +148,10 @@ const baseOperations: Record<string, Operation> = {
     status: [200],
   },
   'POST /api/routines': {
-    summary: 'Save a routine → 201 { id }',
+    summary: 'Save a routine → 201 { id }. Idempotency-Key optional',
     body: ['Routine', routineSchema],
-    status: [201, 400],
+    status: [201, 400, 409],
+    headers: idempotencyKeyHeader,
   },
   'GET /api/routines/:id': {
     summary: 'One routine with its schedule',
@@ -299,10 +301,11 @@ const baseOperations: Record<string, Operation> = {
     status: [200, 400, 404],
   },
   'POST /api/cardio-sessions': {
-    summary: 'Create a cardio record → 201. The same source and external ID is 409',
-
+    summary:
+      'Create a cardio record → 201. The same source and external ID is 409. Idempotency-Key optional',
     body: ['CardioSession', cardioSessionSchema],
     status: [201, 400, 409],
+    headers: idempotencyKeyHeader,
   },
   // #119: all rows or none; a refused row comes back by its index (see docs/api.md).
   'POST /api/cardio-sessions/import': {
@@ -333,9 +336,10 @@ const baseOperations: Record<string, Operation> = {
     status: [200],
   },
   'POST /api/cardio-goals': {
-    summary: 'Create a cardio goal → 201',
+    summary: 'Create a cardio goal → 201. Idempotency-Key optional',
     body: ['CardioGoal', cardioGoalSchema],
-    status: [201, 400],
+    status: [201, 400, 409],
+    headers: idempotencyKeyHeader,
   },
   'GET /api/cardio-goals/:id/suggestion': {
     summary: 'Next goal suggestion for that goal (not saved). suggestion: null if out of range',

@@ -25,10 +25,11 @@ import { Input } from '../components/ui/input';
 import { Label } from '../components/ui/label';
 import { NumberInput } from '../components/ui/number-input';
 import { Spinner } from '../components/ui/spinner';
+import { useCreateOnce } from '../create-once';
 import { ExpandIcon } from '../lib/icons';
 import { cn } from '../lib/utils';
 import type { CardioPreset } from '../routine-cardio';
-import { type CardioBody, type CardioSession, saveCardioSession } from './api';
+import { type CardioBody, cardioKey, type CardioSession, saveCardioSession } from './api';
 import {
   convertDistance,
   distanceUnit,
@@ -82,6 +83,7 @@ export function CardioForm({
   const [issues, setIssues] = useState<Record<string, string>>({});
   const [serverError, setServerError] = useState('');
   const [saving, setSaving] = useState(false);
+  const createOnce = useCreateOnce();
   const set = <K extends keyof Draft>(key: K, value: Draft[K]) =>
     setDraft((d) => ({ ...d, [key]: value }));
   // Switching between swimming (m) and another kind (km) keeps the same physical distance:
@@ -167,7 +169,10 @@ export function CardioForm({
     setSaving(true);
     setServerError('');
     try {
-      const saved = await saveCardioSession(checked.data, session?.id);
+      const body = checked.data;
+      const saved = session?.id
+        ? await saveCardioSession(body, session.id)
+        : await createOnce(body, (key) => saveCardioSession(body, undefined, key), [cardioKey]);
       onSaved?.(saved);
     } catch (e) {
       setServerError((e as Error).message);

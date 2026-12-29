@@ -48,10 +48,11 @@ export const useDeleteCardioSession = () =>
 
 // PUT replaces the whole record, so the body must carry every field (source and external_id
 // included) or the server resets them to their defaults.
-export const saveCardioSession = (body: CardioBody, id?: number) =>
+export const saveCardioSession = (body: CardioBody, id?: number, key?: string) =>
   requestJson<CardioSession>(id === undefined ? base : `${base}/${id}`, {
     method: id === undefined ? 'POST' : 'PUT',
     body,
+    headers: key ? { 'Idempotency-Key': key } : undefined,
   });
 
 // #115: all-time personal records (GET /api/cardio-sessions/records). The 5 km and 10 km bests

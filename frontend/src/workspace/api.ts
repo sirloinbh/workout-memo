@@ -4,7 +4,7 @@ import { RequestError, requestJson } from '../lib/api';
 // proxy or the 15 s deadline), as opposed to an error the API returned. Its message replaces the
 // browser's "Failed to fetch".
 export class Unreachable extends Error {}
-const GENERIC_FAILURE = 'Could not process the request';
+export const GENERIC_FAILURE = 'Could not process the request';
 
 // #729: the offline queue listens for answers, because one means the server can be reached again.
 const answered = new Set<() => void>();

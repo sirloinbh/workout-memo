@@ -13,6 +13,7 @@ import {
   insertCardioSql,
   updateCardioSql,
 } from '../store/cardio.js';
+import { sendCreated } from '../store/create-once.js';
 import { inTransaction } from '../transaction.js';
 
 const cardioMissing = 'Cardio record not found';
@@ -86,8 +87,15 @@ export function registerCardioRoutes(app: express.Express, pool: Pool, today: ()
   });
   app.post('/api/cardio-sessions', async (req, res) => {
     const c = cardioSessionSchemaFor(today()).parse(req.body);
-    const r = await pool.query(insertCardioSql, cardioValues(c));
-    res.status(201).json(r.rows[0]);
+    await sendCreated(
+      pool,
+      req,
+      res,
+      c,
+      async (db) => (await db.query(insertCardioSql, cardioValues(c))).rows[0],
+      async (db, id) =>
+        (await db.query(`SELECT ${cardioColumns} FROM cardio_sessions WHERE id=$1`, [id])).rows[0],
+    );
   });
   app.put('/api/cardio-sessions/:id', async (req, res) => {
     const target = parseId(req.params.id, label);

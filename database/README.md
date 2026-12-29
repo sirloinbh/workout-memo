@@ -96,6 +96,7 @@ docker compose exec -T db psql -U workout -d workout -v ON_ERROR_STOP=1 -f /tmp/
 The UUID `Idempotency-Key` of a log POST/PUT resends the result of the same method, target, and normalized content for 7 days from the first successful commit.
 A different request with the same key, or an expired key, returns 409. A failed transaction does not consume the key.
 Expired keys are not deleted either, which keeps an old request from being run as a new log. `workout_requests` keeps a SHA-256 fingerprint and the response ID and version instead of the body.
+The POSTs of cardio records, goals, cardio goals, and routines use the same table and rules (#758); only the ID is kept.
 A POST without a key stays compatible with existing clients, but duplicate prevention does not apply to it. The new screen sends a key with every log save.
 A PUT requires the positive integer `version` that you fetched, a missing or malformed one is 400, and a stale version is 409. Check the latest version, compare the content, and then edit again.
 

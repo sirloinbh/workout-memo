@@ -1769,7 +1769,20 @@
         }
       },
       "post": {
-        "summary": "Create a cardio goal → 201",
+        "summary": "Create a cardio goal → 201. Idempotency-Key optional",
+        "parameters": [
+          {
+            "name": "Idempotency-Key",
+            "in": "header",
+            "required": false,
+            "description": "Retry key that applies the same request only once for 7 days",
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+            }
+          }
+        ],
         "requestBody": {
           "required": true,
           "content": {
@@ -1803,6 +1816,16 @@
           },
           "401": {
             "description": "Sign-in required (no session from the shared sign-in)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Duplicate, version conflict, retry key mismatch, or date condition mismatch",
             "content": {
               "application/json": {
                 "schema": {
@@ -1988,7 +2011,20 @@
         }
       },
       "post": {
-        "summary": "Create a cardio record → 201. The same source and external ID is 409",
+        "summary": "Create a cardio record → 201. The same source and external ID is 409. Idempotency-Key optional",
+        "parameters": [
+          {
+            "name": "Idempotency-Key",
+            "in": "header",
+            "required": false,
+            "description": "Retry key that applies the same request only once for 7 days",
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+            }
+          }
+        ],
         "requestBody": {
           "required": true,
           "content": {
@@ -2571,7 +2607,20 @@
         }
       },
       "post": {
-        "summary": "Create a goal → 201",
+        "summary": "Create a goal → 201. Idempotency-Key optional",
+        "parameters": [
+          {
+            "name": "Idempotency-Key",
+            "in": "header",
+            "required": false,
+            "description": "Retry key that applies the same request only once for 7 days",
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+            }
+          }
+        ],
         "requestBody": {
           "required": true,
           "content": {
@@ -2605,6 +2654,16 @@
           },
           "401": {
             "description": "Sign-in required (no session from the shared sign-in)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Duplicate, version conflict, retry key mismatch, or date condition mismatch",
             "content": {
               "application/json": {
                 "schema": {
@@ -3191,7 +3250,20 @@
         }
       },
       "post": {
-        "summary": "Save a routine → 201 { id }",
+        "summary": "Save a routine → 201 { id }. Idempotency-Key optional",
+        "parameters": [
+          {
+            "name": "Idempotency-Key",
+            "in": "header",
+            "required": false,
+            "description": "Retry key that applies the same request only once for 7 days",
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+            }
+          }
+        ],
         "requestBody": {
           "required": true,
           "content": {
@@ -3225,6 +3297,16 @@
           },
           "401": {
             "description": "Sign-in required (no session from the shared sign-in)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Duplicate, version conflict, retry key mismatch, or date condition mismatch",
             "content": {
               "application/json": {
                 "schema": {

@@ -115,6 +115,7 @@ export function WorkoutRecords({
               size="icon"
               aria-label="Log workout"
               title="Log workout"
+              disabled={recovery}
               onClick={newWorkout}
             >
               <AddIcon aria-hidden />

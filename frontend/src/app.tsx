@@ -187,7 +187,6 @@ function Workspace() {
   // Names used in a log, a goal or a routine carry a date. While they are unknown nothing claims a first record.
   const newAccount = !!exerciseNamesQuery.data?.every((n) => n.last_used === null);
   const journalQueries = [workoutsQuery, goalsQuery, machinesQuery, brandsQuery];
-  const loading = [...journalQueries, officialQuery].some((q) => q.isFetching);
   const loadError = journalQueries.find((q) => q.error)?.error?.message ?? '';
   // A later successful load clears an earlier failed action, as a full refresh did.
   const loadedAt = workoutsQuery.dataUpdatedAt;
@@ -319,7 +318,9 @@ function Workspace() {
   const periodControls = <PeriodControls range={range} />;
   const recordsProps: RecordsProps = {
     workouts,
-    loading,
+    // #735: only the workouts of the period matter here, and only a first load hides the list.
+    loading: listState(workoutsQuery) === 'loading',
+    refreshing: workoutsQuery.isFetching,
     failed: listState(workoutsQuery) === 'failed',
     newAccount,
     machines,

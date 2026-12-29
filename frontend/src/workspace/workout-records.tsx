@@ -28,7 +28,10 @@ import { useWrite } from './use-write';
 
 export type RecordsProps = {
   workouts: Workout[];
+  /** The first load of the period: nothing to show yet. */
   loading: boolean;
+  /** Any load, also one behind rows that stay on screen (#735). */
+  refreshing: boolean;
   /** The period could not be loaded; the page's banner says why (#736). */
   failed: boolean;
   /** Nothing was ever logged, so the empty list invites the first record. */
@@ -45,6 +48,7 @@ export type RecordsProps = {
 export function WorkoutRecords({
   workouts: all,
   loading,
+  refreshing,
   failed,
   newAccount,
   machines,
@@ -101,6 +105,11 @@ export function WorkoutRecords({
         )}
       </CardHeader>
       {write.error && <AlertBanner className="mx-4 mb-4 md:mx-6">{write.error}</AlertBanner>}
+      {refreshing && !loading && (
+        <p role="status" className="sr-only">
+          Loading records…
+        </p>
+      )}
       {loading ? (
         // #173: row placeholders while the list loads; the hidden line keeps the status.
         <div aria-busy="true" aria-label="Workout record list" className="px-6 py-6">

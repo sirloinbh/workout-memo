@@ -49,6 +49,7 @@ test('a log saved offline is queued and sent once, then shows in the list', asyn
       .withTags(['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa'])
       .include('[data-slot=sync-badge]')
       .include('[aria-label="Logs waiting to sync"]')
+      .include('[data-slot=send-now]')
       .analyze();
     expect(result.violations).toEqual([]);
     expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(

@@ -205,3 +205,31 @@ test('an edit removed by a newer save during its own resend does not come back',
   expect(log.title).toBe('B');
   expect(await listQueue()).toEqual([]);
 });
+
+// #729: these pass by themselves, so the save waits instead of being parked as rejected.
+test.each([
+  ['an ended session', () => json(401, { error: 'Sign in required' })],
+  ['a sign-in page', () => new Response('<html>', { status: 401 })],
+  ['a rate limit', () => json(429, { error: 'Too many requests' })],
+  ['a server error', () => json(500, { error: 'An error occurred' })],
+  ['a proxy page', () => new Response('<html>', { status: 502 })],
+])('%s stops the run and leaves every save waiting', async (_name, answer) => {
+  await enqueueSave({ key: 'k1', path: '/workouts', method: 'POST', body: body() }, 1);
+  await enqueueSave({ key: 'k2', path: '/workouts', method: 'POST', body: body() }, 2);
+  handler = answer;
+  expect(await flushQueue()).toEqual({ sent: 0, replaced: [], offline: true });
+  expect(calls).toHaveLength(1);
+  const left = await listQueue();
+  expect(left.map((q) => q.key)).toEqual(['k1', 'k2']);
+  expect(left.some((q) => q.error)).toBe(false);
+});
+
+test('a server error while a conflict is resolved leaves the edit waiting', async () => {
+  await enqueueSave(queuedEdit('a', 'A'), 1);
+  handler = (_url, method) =>
+    method === 'GET'
+      ? json(500, { error: 'An error occurred' })
+      : json(409, { error: 'This record was edited on another device. Keep your draft.' });
+  expect((await flushQueue()).offline).toBe(true);
+  expect(at(await listQueue(), 0).error).toBeUndefined();
+});

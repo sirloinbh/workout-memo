@@ -30,3 +30,8 @@ See the PR for the results of `npm run check`.
 - `frontend/src/offline/sync.test.ts` (6 tests): in-order send, offline stops the run, same key on a resend, rejected save kept with its error, conflict replaced, conflict on a missing log stays rejected.
 - `e2e/offline-save.spec.ts`: saves with the network off, goes back online, the log appears once. Ran locally with `workout-crud` and `workout-mobile-flow` (4 passed). Windows reserves ports 3110-3209 here, so the API port 3201 fails with EACCES; the run used a throwaway copy of the config with ports 3291/5391 (not committed).
 - The sync status renders nothing when the queue is empty, so existing screens and visual baselines do not change. The banner is plain `Notice` / `AlertBanner` text, which wraps at 390 px.
+
+## Changed later
+
+- [#729](729-resend-queued-saves.md): waiting saves are also resent on a timer, in the foreground and after another request; only a definite 4xx refusal marks a save as rejected.
+- [#731](731-stale-queued-edit.md): a conflict is resolved alone only when the edit is newer than the last save from this phone.

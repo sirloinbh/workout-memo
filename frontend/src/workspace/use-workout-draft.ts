@@ -238,7 +238,7 @@ export function useWorkoutDraft({
       await onSaved();
       return true;
     } catch (e) {
-      // #476: an unreachable server leaves the save on the phone's queue; it is sent when back online.
+      // #476: an unreachable server leaves the save on the phone's queue; it is sent once the server answers (#729).
       // The retry key travels with it, so a save the server did receive is not created twice.
       const queued =
         e instanceof Unreachable &&
@@ -255,7 +255,7 @@ export function useWorkoutDraft({
         setRecovery(null);
         updateEditor(null);
         setSaveError('');
-        setSaveState('Saved on this phone · Will be sent when you are back online');
+        setSaveState('Saved on this phone · Will be sent as soon as the server answers');
         onQueued?.();
         return true;
       }

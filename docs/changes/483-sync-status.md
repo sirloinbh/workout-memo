@@ -23,3 +23,7 @@ See the PR for the results of `npm run check`.
 
 - `npm run check`: passed. Vitest `src/offline`: 11 passed.
 - `e2e/offline-save.spec.ts` now also runs axe on the waiting list and the shell badge at 390 and 1280 px and checks there is no horizontal overflow: passed locally (port 3201 is unusable on this PC, so it ran on 3291/5391 with a throwaway config); CI runs the real jobs.
+
+## Changed later
+
+- [#729](729-resend-queued-saves.md): waiting saves are also resent on a timer, in the foreground and after another request; only a definite 4xx refusal marks a save as rejected.

@@ -1,4 +1,4 @@
-import { defaultWeightStep, exerciseKey, round } from './contract.js';
+import { defaultWeightStep, deloadWeight, exerciseKey, round } from './contract.js';
 
 /** #478 (user decision, 2026-11-25): this many misses in a row suggest a deload or a smaller step. */
 export const stallMisses = 3;
@@ -11,7 +11,7 @@ export type Stall = {
   weight: number;
   reps: number;
   weight_step: number;
-  /** 10% below the missed weight, rounded to the weight step and always below the missed weight. */
+  /** The same rule as a deload week (deloadWeight): about 10% below the missed weight. */
   deload_weight: number;
   /** Half the current step, as the alternative to a deload. */
   smaller_step: number;
@@ -27,12 +27,6 @@ type JudgedTarget = {
     result?: 'achieved' | 'missed' | null;
   }[];
 };
-
-/** 10% off, rounded to the nearest multiple of the step; a result that did not go down drops one step. */
-export function deloadSuggestion(weight: number, step: number) {
-  const rounded = Math.round((weight * 0.9) / step) * step;
-  return Math.max(0, round(rounded < weight ? rounded : weight - step));
-}
 
 /**
  * Detects exercises of an auto routine that missed their target several sessions in a row. Only judged sessions count:
@@ -78,7 +72,7 @@ export function findStalls(
         weight: run.weight,
         reps: run.reps,
         weight_step: step,
-        deload_weight: deloadSuggestion(run.weight, step),
+        deload_weight: deloadWeight(run.weight, step),
         smaller_step: round(step / 2),
       };
     });

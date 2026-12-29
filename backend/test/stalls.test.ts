@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 
-import { deloadSuggestion, findStalls } from '../src/stalls.js';
+import { findStalls } from '../src/stalls.js';
 import { at, defined } from './at.js';
 
 type Result = 'achieved' | 'missed' | null;
@@ -60,11 +60,14 @@ test('exercises are counted separately, ignoring case and outer spaces', () => {
   assert.equal(at(stalls, 0).misses, 4);
 });
 
-test('the deload is 10% off rounded to the step and always lower', () => {
-  assert.equal(deloadSuggestion(100, 5), 90);
-  assert.equal(deloadSuggestion(62.5, 2.5), 57.5);
-  assert.equal(deloadSuggestion(20, 5), 15);
-  assert.equal(deloadSuggestion(2.5, 5), 0);
+test('the suggested deload is the one a deload week gives for the exercise step', () => {
+  const light = sessions(['missed', 'missed', 'missed']).map((e) => ({
+    ...e,
+    target: { ...e.target, exercises: [{ ...at(e.target.exercises, 0), weight: 12.5 }] },
+  }));
+  assert.equal(at(findStalls(light, {}), 0).deload_weight, 10);
+  assert.equal(at(findStalls(light, { bench: 2.5 }), 0).deload_weight, 10);
+  assert.equal(at(findStalls(light, { bench: 1 }), 0).deload_weight, 11);
 });
 
 test('the default step is 5 kg and unplaced entries are ignored', () => {

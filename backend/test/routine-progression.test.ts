@@ -489,3 +489,30 @@ test('the routine form preview uses the same per-session progression as the serv
     ['start', 'reps', 'reps', 'weight'],
   );
 });
+
+test('halving the step of a stalled exercise recalculates the routine and lowers its target (#743)', () => {
+  const routine = plan();
+  const press = nth(nth(routine.splits, 0).exercises, 0);
+  Object.assign(press, { weight: 60, reps: 8, rep_min: 8, rep_max: 8 });
+  const dates = api
+    .arrangeTargets(routine, [], [], beforeStart)
+    .days.flatMap((d) => (d.target ? [d.date] : []));
+  // Two hits take the target from 60 to 70 kg; the next three sessions stay at 60 kg and miss it.
+  const records = [60, 65, 60, 60, 60].map((weight, i) => ({
+    date: nth(dates, i),
+    exercise: press.exercise,
+    sets: Array.from({ length: press.sets }, () => ({ weight, reps: 8 })),
+  }));
+  const today = nth(dates, 5);
+  const target = (step: number) => {
+    const { days } = api.arrangeTargets(
+      progress.withWeightSteps(routine, { [press.exercise.toLowerCase()]: step }),
+      [],
+      records,
+      today,
+    );
+    return nth(days.find((d) => d.date === today)?.target?.exercises ?? [], 0).weight;
+  };
+  assert.equal(target(5), 70);
+  assert.equal(target(2.5), 65);
+});

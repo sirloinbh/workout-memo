@@ -50,9 +50,19 @@ function mount(initial: Workout[] = []) {
     if (method === 'PUT')
       records = records.map((w) => (w.id === id ? { ...(body as Workout), id } : w));
     else if (method === 'DELETE') records = records.filter((w) => w.id !== id);
+    // #749: the calendar and the previous period of the cards read one row a day; these reads never take the hold.
+    if (url.pathname === '/api/workouts/activity')
+      return records
+        .filter(
+          (w) => w.date >= url.searchParams.get('from')! && w.date <= url.searchParams.get('to')!,
+        )
+        .map((w) => ({
+          date: w.date,
+          volume: w.sets.reduce((n, s) => n + Number(s.weight) * s.reps, 0),
+          sets: w.sets.length,
+        }));
     if (url.pathname !== '/api/workouts') return [];
-    // The previous-period read for the cards (`view=compare`) never takes the hold.
-    if (method === 'GET' && !url.searchParams.has('view')) {
+    if (method === 'GET') {
       const pending = holdWorkouts;
       holdWorkouts = undefined;
       await pending;
@@ -67,12 +77,7 @@ function mount(initial: Workout[] = []) {
   render(<App />);
   const workoutQueries = () =>
     api.requests
-      .filter(
-        (r) =>
-          r.method === 'GET' &&
-          r.path.startsWith('/api/workouts?') &&
-          !r.url.searchParams.has('view'),
-      )
+      .filter((r) => r.method === 'GET' && r.path.startsWith('/api/workouts?'))
       .map((r) => r.path);
   return {
     user,

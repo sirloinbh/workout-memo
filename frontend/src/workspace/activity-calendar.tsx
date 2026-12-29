@@ -7,9 +7,8 @@ import { Button } from '../components/ui/button';
 import { Card, CardDescription, CardHeader, CardTitle } from '../components/ui/card';
 import { monthNames } from '../date';
 import { NextIcon, PreviousIcon } from '../lib/icons';
-import { dailyVolumes, monthGrid, shadeLevel, shiftMonth, weekStreaks } from './activity';
-import { api } from './api';
-import { fmt, today, type Workout } from './model';
+import { listActivity, monthGrid, shadeLevel, shiftMonth, weekStreaks } from './activity';
+import { fmt, today } from './model';
 
 const historyDays = 400;
 const weekdays = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'];
@@ -29,11 +28,10 @@ export function ActivityCalendar({ now = today() }: { now?: string }) {
   // Independent of the dashboard period: the streak needs history. A failed load only hides the card.
   const query = useQuery({
     queryKey: ['workouts', 'activity', from, now],
-    queryFn: () =>
-      api<Workout[]>(`/workouts?from=${from}&to=${now}&view=activity`).catch(() => null),
+    queryFn: () => listActivity(from, now).catch(() => null),
   });
   if (!query.data) return null;
-  const volumes = dailyVolumes(query.data);
+  const volumes = new Map(query.data.map((day) => [day.date, day.volume]));
   const { current, best } = weekStreaks(volumes.keys(), now);
   const weeks = monthGrid(month);
   const max = Math.max(

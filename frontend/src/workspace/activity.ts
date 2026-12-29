@@ -1,5 +1,6 @@
 import { weekStart } from '../cardio/stats';
-import { cleanDate, done, vol, type Workout } from './model';
+import { api } from './api';
+import { cleanDate } from './model';
 
 const dayMs = 86400000;
 const ms = (date: string) => Date.parse(cleanDate(date) + 'T00:00:00Z');
@@ -31,16 +32,12 @@ export function monthGrid(month: string): CalendarDay[][] {
   return weeks;
 }
 
-/** Completed volume (kg) per date. A workout with no completed set does not count as a workout day. */
-export function dailyVolumes(workouts: readonly Workout[]): Map<string, number> {
-  const map = new Map<string, number>();
-  for (const w of workouts) {
-    if (!w.sets.some(done)) continue;
-    const date = cleanDate(w.date);
-    map.set(date, (map.get(date) ?? 0) + vol(w));
-  }
-  return map;
-}
+/** A day with at least one completed set: its completed volume (kg) and number of completed sets. */
+export type ActivityDay = { date: string; volume: number; sets: number };
+
+/** #749: the days of a period, without loading their workouts. */
+export const listActivity = (from: string, to: string) =>
+  api<ActivityDay[]>(`/workouts/activity?from=${from}&to=${to}`);
 
 /** Shade level 0 (no workout) to 4 relative to the busiest day shown. */
 export function shadeLevel(volume: number | undefined, max: number): 0 | 1 | 2 | 3 | 4 {

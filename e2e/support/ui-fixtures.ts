@@ -394,9 +394,24 @@ const inRange = <T extends { date: string }>(rows: T[], url: URL) => {
   return rows.filter((r) => r.date >= from && r.date <= to);
 };
 
+// #749: the completed volume and sets of each day, as the server sums them.
+function activity(rows: typeof workouts) {
+  const days = new Map<string, { date: string; volume: number; sets: number }>();
+  for (const w of rows)
+    for (const s of w.sets) {
+      if ('completed' in s && s.completed === false) continue;
+      const day = days.get(w.date) ?? { date: w.date, volume: 0, sets: 0 };
+      day.volume += s.weight * s.reps;
+      day.sets++;
+      days.set(w.date, day);
+    }
+  return [...days.values()].sort((a, b) => a.date.localeCompare(b.date));
+}
+
 function respond(url: URL): unknown {
   const path = url.pathname.replace(/^\/api/, '');
   if (path === '/workouts') return inRange(workouts, url);
+  if (path === '/workouts/activity') return activity(inRange(workouts, url));
   if (path === '/goals') return goals;
   if (path === '/cardio-goals') return cardioGoals;
   // #251: the next goal with the real server rule.

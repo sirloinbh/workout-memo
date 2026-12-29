@@ -46,11 +46,11 @@ export async function api<T>(
 }
 
 /**
- * What a write changed, so only those lists refetch (#376). A workout also moves goal progress and the names offered for
- * exercises; a goal or a machine changes only its own lists (a machine may add a brand).
+ * What a write changed, so only those lists refetch (#376). A workout also moves goal progress, the names offered for
+ * exercises and today's routine (#732); a goal or a machine changes only its own lists (a machine may add a brand).
  */
 export const changed = {
-  workouts: [['workouts'], ['goals'], ['exercise-names']],
+  workouts: [['workouts'], ['goals'], ['exercise-names'], ['routine-progress']],
   goals: [['goals']],
   machines: [['machines'], ['brands']],
 } as const satisfies Record<string, readonly (readonly string[])[]>;
@@ -74,5 +74,6 @@ export const restored: Changed = [
   ['body-measurements'],
   ['records'],
   ['routines'],
+  ['routine-progress'],
   ['/api/level'],
 ];

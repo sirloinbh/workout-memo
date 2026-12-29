@@ -1,29 +1,43 @@
-import { useCallback, useEffect, useRef, useState } from 'react';
+import { useQuery, useQueryClient } from '@tanstack/react-query';
+import { useRef, useState } from 'react';
 
 import type { Progress } from '../progress-data';
 import { api } from './api';
-import type { Page } from './model';
+import { today } from './model';
 
-/** Today's routine card: the progress answer, the rest-day change and its confirmation. */
-export function useRoutineProgress(page: Page) {
-  const [progress, setProgress] = useState<Progress | null>(null);
-  const [progressError, setProgressError] = useState('');
+const progressQuery = {
+  queryKey: ['routine-progress'],
+  queryFn: () => api<Progress>('/routine-progress'),
+};
+
+/**
+ * Today's routine card: the progress answer, the rest-day change and its confirmation.
+ * #732: the answer is a query, so every write that changes it (`changed.workouts`, cardio, routines, restore)
+ * refetches it. It loads only while `enabled`: on the day log and while the workout editor is open.
+ */
+export function useRoutineProgress(enabled: boolean) {
+  const client = useQueryClient();
+  const query = useQuery({ ...progressQuery, enabled });
+  const progress = query.data ?? null;
+  const [restError, setRestError] = useState('');
   const [restConfirm, setRestConfirm] = useState(false);
   const [restBusy, setRestBusy] = useState(false);
   const restPending = useRef(false);
-  const loadProgress = useCallback(async () => {
+  const loadProgress = async () => {
+    setRestError('');
+    await query.refetch();
+  };
+  /** Whether the loaded answer is today's. Asked at the click: a page left open may have rendered yesterday. */
+  const isToday = () => progress?.today === today();
+  /** The answer for today: the loaded one, or a new one when it is missing or from an earlier day; null when that fails. */
+  const freshProgress = async (): Promise<Progress | null> => {
+    if (isToday()) return progress;
     try {
-      setProgress(await api<Progress>('/routine-progress'));
-      setProgressError('');
-    } catch (e) {
-      setProgressError((e as Error).message);
+      return await client.fetchQuery({ ...progressQuery, staleTime: 0 });
+    } catch {
+      return null;
     }
-  }, []);
-  // Reload on every page change: a routine created in Routine Builder must show up when the
-  // user comes back to the journal without a full page refresh.
-  useEffect(() => {
-    void loadProgress();
-  }, [loadProgress, page]);
+  };
   // Rest changes only the plan. A pending request blocks repeated clicks and the
   // server applies the same day's rest at most once.
   async function changeRest(method: 'POST' | 'DELETE') {
@@ -34,13 +48,18 @@ export function useRoutineProgress(page: Page) {
     try {
       const path =
         `/routines/${routine.id}/rests` + (method === 'DELETE' ? '/' + progress.today : '');
-      setProgress(
-        await api<Progress>(path, method, method === 'POST' ? { date: progress.today } : undefined),
+      const next = await api<Progress>(
+        path,
+        method,
+        method === 'POST' ? { date: progress.today } : undefined,
       );
+      // A read that started before the change must not put the old plan back.
+      await client.cancelQueries({ queryKey: progressQuery.queryKey });
+      client.setQueryData<Progress>(progressQuery.queryKey, next);
       setRestConfirm(false);
-      setProgressError('');
+      setRestError('');
     } catch (e) {
-      setProgressError((e as Error).message);
+      setRestError((e as Error).message);
     } finally {
       restPending.current = false;
       setRestBusy(false);
@@ -48,7 +67,9 @@ export function useRoutineProgress(page: Page) {
   }
   return {
     progress,
-    progressError,
+    progressError: restError || (query.error?.message ?? ''),
+    isToday,
+    freshProgress,
     restConfirm,
     setRestConfirm,
     restBusy,

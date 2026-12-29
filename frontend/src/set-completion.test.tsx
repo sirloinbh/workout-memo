@@ -7,6 +7,7 @@ import { toastWithUndo } from './components/toasts/toasts';
 import { deviceNow, json, mockApi } from './test/api';
 import { at, defined } from './test/at';
 import { fakeClock, installFakeTimerHarness, waitForFake as waitFor } from './test/fake-timers';
+import { today } from './workspace/model';
 
 installFakeTimerHarness();
 
@@ -43,6 +44,7 @@ function mount(initial: Workout[] = [], now = start) {
   vi.stubGlobal('confirm', () => true);
   const api = mockApi(({ method, url }) => {
     if (method === 'POST' || method === 'PUT') return json({ id: 42, version: 1 }, 201);
+    if (url.pathname === '/api/routine-progress') return { today: today(), routine: null };
     if (url.pathname !== '/api/workouts') return [];
     return structuredClone(
       initial.filter(
@@ -69,6 +71,8 @@ const loaded = () => waitFor(() => expect(screen.queryByText('Loading records…
 async function openNew(ui: UI) {
   await loaded();
   await ui.user.click(at(screen.getAllByRole('button', { name: 'Log workout' }), 0));
+  // #732: the editor opens once today's routine is known.
+  await screen.findByRole('region', { name: 'New workout record' });
   fireEvent.change(document.querySelector('input[maxlength="120"]')!, {
     target: { value: 'Lower body' },
   });

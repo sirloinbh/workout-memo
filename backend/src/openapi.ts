@@ -102,6 +102,11 @@ const baseOperations: Record<string, Operation> = {
     query: dateRange,
     status: [200, 400],
   },
+  'GET /api/workouts/activity': {
+    summary: 'Completed volume and set count per day in the ?from&to period (earliest date first)',
+    query: dateRange,
+    status: [200, 400],
+  },
   'GET /api/workouts/:id': {
     summary: 'One log and its sets, as in the list',
     status: [200, 400, 404],

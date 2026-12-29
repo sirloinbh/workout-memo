@@ -5,17 +5,16 @@ import { expect, test } from 'vitest';
 
 import { json, mockApi } from './test/api';
 import { at } from './test/at';
-import { dailyVolumes, monthGrid, shadeLevel, shiftMonth, weekStreaks } from './workspace/activity';
+import {
+  type ActivityDay,
+  monthGrid,
+  shadeLevel,
+  shiftMonth,
+  weekStreaks,
+} from './workspace/activity';
 import { ActivityCalendar } from './workspace/activity-calendar';
-import type { Workout } from './workspace/model';
 
-const w = (date: string, weight = 100, reps = 5, completed = true): Workout => ({
-  id: 1,
-  date,
-  title: '',
-  notes: '',
-  sets: [{ exercise: 'Squat', machine_id: null, weight, reps, notes: '', completed }],
-});
+const day = (date: string, volume = 500): ActivityDay => ({ date, volume, sets: 1 });
 
 test('the month grid starts on Monday and pads the edges', () => {
   // 2026-11-01 is a Sunday, so the first week starts on Monday 2026-10-26.
@@ -33,16 +32,6 @@ test('month edges: February in a leap year and a Monday start', () => {
   expect(at(monthGrid('2026-06'), 0)[0]).toEqual({ date: '2026-06-01', inMonth: true });
   expect(shiftMonth('2026-12', 1)).toBe('2027-01');
   expect(shiftMonth('2026-01', -1)).toBe('2025-12');
-});
-
-test('daily volume sums same-day workouts and ignores workouts without completed sets', () => {
-  const map = dailyVolumes([
-    w('2026-11-02T00:00:00.000Z'),
-    w('2026-11-02', 50, 2),
-    w('2026-11-03', 100, 5, false),
-  ]);
-  expect(map.get('2026-11-02')).toBe(600);
-  expect(map.has('2026-11-03')).toBe(false);
 });
 
 test('shade levels scale with the busiest day', () => {
@@ -68,19 +57,24 @@ test('no workouts gives no streak', () => {
   expect(weekStreaks([], '2026-11-25')).toEqual({ current: 0, best: 0 });
 });
 
-function setup(workouts: Workout[]) {
-  mockApi(() => json(workouts));
+function setup(days: ActivityDay[]) {
+  const mock = mockApi(() => json(days));
   const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
   render(
     <QueryClientProvider client={client}>
       <ActivityCalendar now="2026-11-25" />
     </QueryClientProvider>,
   );
+  return mock.requests;
 }
 
 test('shows shaded days, the streak and month navigation', async () => {
-  setup([w('2026-11-02'), w('2026-11-17', 200, 5), w('2026-10-20')]);
+  const requests = setup([day('2026-10-20'), day('2026-11-02'), day('2026-11-17', 1000)]);
   const card = await screen.findByTestId('activity-calendar');
+  // #749: one small read, not the workouts of 400 days.
+  expect(requests.map((r) => r.path)).toEqual([
+    '/api/workouts/activity?from=2025-10-21&to=2026-11-25',
+  ]);
   const badge = within(card).getByRole('heading', { name: 'Week streak' }).closest('article');
   expect(badge).toHaveAttribute('data-earned', 'true');
   expect(badge).toHaveTextContent('1 week in a row · Best: 1 week');

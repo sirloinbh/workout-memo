@@ -44,12 +44,7 @@ function mount(path = '/dashboard', failWorkouts = false) {
     api,
     recover: () => (fail = false),
     workoutLoads: () =>
-      api.requests.filter(
-        (r) =>
-          r.method === 'GET' &&
-          r.url.pathname === '/api/workouts' &&
-          !r.url.searchParams.has('view'),
-      ).length,
+      api.requests.filter((r) => r.method === 'GET' && r.url.pathname === '/api/workouts').length,
   };
 }
 const menu = () => fullMenu();

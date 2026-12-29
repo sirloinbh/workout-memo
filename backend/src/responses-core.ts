@@ -164,6 +164,10 @@ export const coreResponses: Responses = {
   'POST /api/machines': ['MachineRecord', machineSchema],
   'PUT /api/machines/:id': ['MachineRecord', machineSchema],
   'GET /api/workouts': ['WorkoutList', z.array(workoutListItemSchema)],
+  'GET /api/workouts/activity': [
+    'WorkoutActivity',
+    z.array(z.object({ date: dateText, volume: z.number(), sets: z.number().int() })),
+  ],
   'GET /api/workouts/:id': ['WorkoutListItem', workoutListItemSchema],
   'POST /api/workouts': ['WorkoutSaved', workoutSavedSchema],
   'PUT /api/workouts/:id': ['WorkoutSaved', workoutSavedSchema],

@@ -20,7 +20,7 @@ export { csvCell, toCsv } from './backup-csv.js';
 export type { RestoreSummary } from './backup-restore.js';
 
 const backupMaxBytes = 10 * 1024 * 1024;
-const replaceConfirmation = 'Replace all';
+export const replaceConfirmation = 'Replace all';
 
 // One consistent snapshot across all tables.
 const snapshot = <T>(pool: Pool, read: (client: PoolClient) => Promise<T>) =>

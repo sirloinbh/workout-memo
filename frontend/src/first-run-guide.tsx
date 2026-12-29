@@ -2,19 +2,10 @@ import { type FormEvent, type ReactNode, useEffect, useState } from 'react';
 
 import { WelcomeScreen } from './components/onboarding/welcome-screen';
 import { Button } from './components/ui/button';
-import { Input } from './components/ui/input';
-import { Label } from './components/ui/label';
-import { NativeSelect } from './components/ui/native-select';
-import {
-  getSettings,
-  saveSettings,
-  suggestSettings,
-  type UserSettings,
-  type WeightUnit,
-} from './lib/user-settings';
+import { DEFAULT_SETTINGS, getSettings, saveSettings } from './lib/user-settings';
 
-// The first-run guide (#1327, #691): until a person has saved their settings, show what FORM does, then the settings
-// form with the browser's time zone filled in. The server says `saved: false` for a user who has chosen nothing.
+// The first-run guide (#1327, #691): until a person has saved their settings, show what FORM does, then the units
+// and time zone it counts in. The server says `saved: false` for a user who has chosen nothing.
 // "Skip for now" is remembered in this browser only, so the person is not asked on every visit; the owner's
 // defaults stay in force. A failed load never blocks the app: the guide only shows on a clear `saved: false`.
 export const SKIPPED_KEY = 'workout-memo:first-run-skipped';
@@ -73,8 +64,15 @@ export function FirstRunGuide({ children }: { children: ReactNode }) {
   return <SettingsForm onSaved={() => setStep('done')} />;
 }
 
+// #740: every weight is entered and shown in kg and every day is counted in Asia/Seoul, whatever is stored here, so the
+// form states both and offers no choice. It saves the values that are in force; a real choice comes with the screens
+// that use it.
+const fixed = [
+  { term: 'Weight', value: 'Kilograms (kg)' },
+  { term: 'Days', value: 'Korean time (Asia/Seoul), weeks start on Monday' },
+];
+
 function SettingsForm({ onSaved }: { onSaved: () => void }) {
-  const [values, setValues] = useState<UserSettings>(() => suggestSettings());
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
 
@@ -83,7 +81,7 @@ function SettingsForm({ onSaved }: { onSaved: () => void }) {
     setBusy(true);
     setError(null);
     try {
-      await saveSettings({ ...values, currency: values.currency.trim().toUpperCase() });
+      await saveSettings(DEFAULT_SETTINGS);
       onSaved();
     } catch (failure) {
       setError(failure instanceof Error ? failure.message : 'The settings could not be saved.');
@@ -94,46 +92,24 @@ function SettingsForm({ onSaved }: { onSaved: () => void }) {
   return (
     <form
       onSubmit={(event) => void submit(event)}
-      className="mx-auto flex max-w-md flex-col gap-4 py-8"
+      className="mx-auto flex max-w-md flex-col gap-4 px-4 py-8"
     >
-      <h1 className="text-title font-semibold">Your settings</h1>
-      <div className="flex flex-col gap-1">
-        <Label htmlFor="settings-time-zone">Time zone</Label>
-        <Input
-          id="settings-time-zone"
-          value={values.timeZone}
-          onChange={(event) => setValues({ ...values, timeZone: event.target.value })}
-        />
-      </div>
-      <div className="flex flex-col gap-1">
-        <Label htmlFor="settings-weight-unit">Weight unit</Label>
-        <NativeSelect
-          id="settings-weight-unit"
-          value={values.weightUnit}
-          onChange={(event) =>
-            setValues({ ...values, weightUnit: event.target.value as WeightUnit })
-          }
-        >
-          <option value="kg">kg</option>
-          <option value="lb">lb</option>
-        </NativeSelect>
-      </div>
-      <div className="flex flex-col gap-1">
-        <Label htmlFor="settings-currency">Currency</Label>
-        <Input
-          id="settings-currency"
-          value={values.currency}
-          maxLength={3}
-          onChange={(event) => setValues({ ...values, currency: event.target.value })}
-        />
-      </div>
+      <h1 className="text-title font-semibold">How FORM counts</h1>
+      <dl className="flex flex-col gap-3 text-body-sm">
+        {fixed.map(({ term, value }) => (
+          <div key={term}>
+            <dt className="text-muted-foreground">{term}</dt>
+            <dd>{value}</dd>
+          </div>
+        ))}
+      </dl>
       {error ? (
         <p role="alert" className="text-body-sm text-destructive">
           {error}
         </p>
       ) : null}
       <Button type="submit" disabled={busy}>
-        Save and continue
+        Continue
       </Button>
     </form>
   );

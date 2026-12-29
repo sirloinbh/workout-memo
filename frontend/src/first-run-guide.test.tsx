@@ -36,9 +36,35 @@ test('a user with nothing saved sees the guide, then the form, and saving opens 
     await screen.findByRole('heading', { level: 1, name: 'Welcome to FORM' }),
   ).toBeInTheDocument();
   fireEvent.click(screen.getByRole('button', { name: 'Get started' }));
-  fireEvent.click(screen.getByRole('button', { name: 'Save and continue' }));
+  // #740: nothing to choose, because no screen uses another unit, currency or time zone.
+  expect(screen.getByText('Kilograms (kg)')).toBeInTheDocument();
+  expect(screen.getByText(/Asia\/Seoul/)).toBeInTheDocument();
+  for (const role of ['textbox', 'combobox', 'radio'])
+    expect(screen.queryByRole(role)).not.toBeInTheDocument();
+  fireEvent.click(screen.getByRole('button', { name: 'Continue' }));
   expect(await screen.findByText('the app')).toBeInTheDocument();
-  expect(fetchMock.mock.calls[1]?.[1]).toMatchObject({ method: 'PUT' });
+  const put = fetchMock.mock.calls[1]?.[1] as RequestInit;
+  expect(put.method).toBe('PUT');
+  expect(JSON.parse(String(put.body))).toEqual({
+    timeZone: 'Asia/Seoul',
+    weightUnit: 'kg',
+    currency: 'KRW',
+  });
+});
+
+test('a failed save stays on the page and can be tried again', async () => {
+  const fetchMock = vi
+    .fn()
+    .mockResolvedValueOnce(answer(false))
+    .mockRejectedValueOnce(new Error('offline'))
+    .mockResolvedValueOnce(answer(true));
+  vi.stubGlobal('fetch', fetchMock);
+  render(<FirstRunGuide>the app</FirstRunGuide>);
+  fireEvent.click(await screen.findByRole('button', { name: 'Get started' }));
+  fireEvent.click(screen.getByRole('button', { name: 'Continue' }));
+  expect(await screen.findByRole('alert')).toHaveTextContent('Could not reach the server');
+  fireEvent.click(screen.getByRole('button', { name: 'Continue' }));
+  expect(await screen.findByText('the app')).toBeInTheDocument();
 });
 
 test('skipping is remembered in this browser', async () => {

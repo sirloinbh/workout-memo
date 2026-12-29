@@ -9,6 +9,7 @@ import {
   weightStepSchema,
 } from '../../../shared/contract';
 import { fieldLabel, touchText } from '../components/form-styles';
+import { AlertBanner } from '../components/ui/alert-banner';
 import { Button } from '../components/ui/button';
 import { Combobox } from '../components/ui/combobox';
 import { FieldError } from '../components/ui/field';
@@ -26,11 +27,14 @@ import { fmt, today } from './model';
 export function GoalForm({
   deadline,
   saving,
+  error,
   names,
   onSave,
 }: {
   deadline: string;
   saving: boolean;
+  /** Why the last save failed; empty when it did not. */
+  error: string;
   names: readonly string[];
   onSave: (goal: GoalInput) => void;
 }) {
@@ -123,6 +127,7 @@ export function GoalForm({
       {message('target_reps')}
       {message('start_date')}
       {message('deadline')}
+      {error && <AlertBanner className="mb-3">{error}</AlertBanner>}
       <Button type="submit" className="w-full" disabled={saving}>
         {saving && <Spinner size="sm" aria-hidden />}
         Save goal

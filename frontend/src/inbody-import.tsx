@@ -28,6 +28,7 @@ import {
   targets,
 } from './inbody';
 import { cn } from './lib/utils';
+import { recognizeText } from './ocr';
 
 // The panel spaces its parts with gap, so its labels drop the shared bottom margin.
 const fieldLabel = cn(stackedLabel, 'mb-0');
@@ -53,17 +54,6 @@ function check(row: PreviewRow) {
   return parsed.success
     ? { body, error: '' }
     : { body, error: Object.values(fieldErrors(parsed.error)).join(' · ') };
-}
-
-// Photos are read in this browser with Tesseract; the image is never uploaded or kept.
-async function recognize(file: File) {
-  const { createWorker } = await import('tesseract.js');
-  const worker = await createWorker('kor+eng');
-  try {
-    return (await worker.recognize(file)).data.text;
-  } finally {
-    await worker.terminate();
-  }
 }
 
 // #89: brings InBody results in through an editable preview. Only confirmed rows are
@@ -94,7 +84,7 @@ export function InbodyImport({
       setBusy(true);
       setStatus('Reading text from the photo…');
       try {
-        const recognized = await recognize(file);
+        const recognized = await recognizeText(file);
         setText(recognized);
         preview([rowFromText(recognized)]);
         setStatus('Check the values read, fix any that are empty or wrong, then save.');

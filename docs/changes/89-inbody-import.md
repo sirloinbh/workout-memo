@@ -80,4 +80,4 @@ I followed step 1 of the [verified repeatable procedures](../../skills/workout-f
 
 - External AI API extraction is excluded. If needed, decide the scope of key management, cost, and personal information and proceed in a separate issue.
 - I could not check the column names with a real InBody export file. If the automatic recognition fails, you can pick the columns directly, and if I get an example file, I will add to the name list.
-- Self-hosting the OCR engine and language data (removing the CDN dependency) is follow-up work.
+- Self-hosting the OCR engine and language data (removing the CDN dependency) was follow-up work; [#730](730-ocr-self-host.md) did it.

@@ -1,6 +1,6 @@
 # REST API contract
 
-The request and response rules of the Workout Memo API (`backend`). The source of truth for input validation of logs, sets, machines, goals, body records, and cardio records is the Zod schemas in [shared/contract.ts](../shared/contract.ts). The server (400 responses) and the screen (per-field errors before saving) use the same schemas and the same Korean messages. The remaining schemas, such as routines, are in [domain.ts](../backend/src/domain.ts). This document sums up their meaning and the endpoint list. `backend/test/api-contract.test.ts` compares the endpoint table below with the Express routes that are really registered, so if you add or delete a route, you must fix this table too for `npm test` to pass.
+The request and response rules of the Workout Memo API (`backend`). The source of truth for input validation of logs, sets, machines, goals, body records, and cardio records is the Zod schemas in [shared/contract.ts](../shared/contract.ts). The server (400 responses) and the screen (per-field errors before saving) use the same schemas and the same English messages. The remaining schemas, such as routines, are in [domain.ts](../backend/src/domain.ts). This document sums up their meaning and the endpoint list. `backend/test/api-contract.test.ts` compares the endpoint table below with the Express routes that are really registered, so if you add or delete a route, you must fix this table too for `npm test` to pass.
 
 ## Common rules
 
@@ -10,21 +10,21 @@ The request and response rules of the Workout Memo API (`backend`). The source o
 - Request and response bodies are JSON (UTF-8), and the default request size limit is 256KB. Only the backup restore request accepts up to 10MB (+64KB).
 - Dates are `YYYY-MM-DD` strings, and only dates that really exist are accepted. "Today" is based on the service time zone `Asia/Seoul`.
 - Weight (`weight`, `target_weight`, `base_weight`) is the total weight in kg including the machine base weight. It is 0 or more and 99999 or less, and a base weight that could not be confirmed is `null`. Reps is an integer from 1 to 1000.
-- The `:id` in a path is a positive integer made only of digits, not starting with 0 (up to 15 digits). If it is not only digits or starts with 0, such as `1e3`, `%207%20` with spaces around it, or `07`, the response is 400 `{ "error": "<target> ID가 올바르지 않습니다" }` (the message says the ID is not valid; `parseId` in the central `standard/http.ts`, #172).
+- The `:id` in a path is a positive integer made only of digits, not starting with 0 (up to 15 digits). If it is not only digits or starts with 0, such as `1e3`, `%207%20` with spaces around it, or `07`, the response is 400 `{ "error": "Invalid <target> ID" }` (`parseId` in the central `standard/http.ts`, #172).
 - Exercise names are judged to be the same exercise by `lower(trim(name))`, which ignores leading and trailing spaces and letter case. Goal achievement and exercise analysis use the same rule.
 - A set that is not completed (`completed=false`) is only kept as a plan. It is not counted in goal achievement, volume, or PR calculation.
 
 ## Error format
 
-Every error response has the form `{ "error": "<Korean message>" }`.
+Every error response has the form `{ "error": "<message>" }`, with the message in English.
 
 | Status | Meaning                                                                                                                                                                                                                                |
 | ------ | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | 400    | Input validation failure (Zod messages joined with `, `, at most 10), a JSON format error, a bad path ID, a reference to a machine, brand, official reference value, or strength log that does not exist, a backup format error        |
-| 404    | The target log, machine, routine, body record, goal, or cardio record does not exist. For an `/api` path that does not exist: `{ "error": "요청한 API를 찾을 수 없습니다" }` (the requested API was not found)                         |
+| 404    | The target log, machine, routine, body record, goal, or cardio record does not exist. For an `/api` path that does not exist: `{ "error": "API not found" }`                                                                           |
 | 409    | A duplicate unique value (the same name or date, the same source and external ID for cardio), a log version conflict, a different body or an expired key for the same retry key, a date or state condition mismatch for a routine rest |
-| 413    | The request size limit was exceeded. The backup path gives a message that states the 10MB limit, and the others "요청 본문이 너무 큽니다" (the request body is too large)                                                              |
-| 500    | A server error such as a DB connection error. The response is `{ "error": "서버 오류가 발생했습니다" }` (a server error occurred), and the details are left only in the server log (`request_error`)                                   |
+| 413    | The request size limit was exceeded. The backup path gives a message that states the 10MB limit, the cardio import its 2MB limit, and the others "Request body is too large"                                                           |
+| 500    | A server error such as a DB connection error. The response is `{ "error": "Server error" }`, and the details are left only in the server log (`request_error`)                                                                         |
 
 Error handling is done by the centrally managed file `backend/src/standard/http.ts` (sirloinbh/project-standards#309), which is the same as in the other apps. The messages that only this app has (reference errors for machines, brands, official reference values, and strength logs, the duplicate cardio external ID, and the 10MB backup limit) are handled first by `appErrors` in `routes/shared.ts` (#172).
 
@@ -216,16 +216,16 @@ The Level routes come from the central module `backend/src/standard/level.ts` (p
 ```
 
 - `date`, `kind`, and `duration_sec` are required. The rest become `null` if omitted (`""` for the memo, `manual` for the source) and are not filled with 0. PUT replaces the whole record, so omitted optional values become `null`.
-- `date` is a real date, and if it is after today (`Asia/Seoul`) the response is 400 "유산소 기록 날짜는 오늘 이후로 입력할 수 없습니다" (a cardio record date cannot be after today). Strength logs allow future dates because of planned records, so the two behave differently. This rule needs today's date, so it is not in the OpenAPI schema.
+- `date` is a real date, and if it is after today (`Asia/Seoul`) the response is 400 "The cardio record date cannot be after today". Strength logs allow future dates because of planned records, so the two behave differently. This rule needs today's date, so it is not in the OpenAPI schema.
 - `start_time` is Seoul time `HH:MM` (00:00 to 23:59).
 - `kind`: `running`, `walking`, `outdoor_cycling`, `indoor_cycling`, `rowing`, `stairs`, `elliptical`, `swimming`, `other`.
 - `duration_sec` is an integer number of seconds from 1 to 86400 (24 hours). `distance_km` is in km for every kind, greater than 0 and at most 1000, up to the third decimal place (1 m). Swimming is shown in m only on the screen.
 - Heart rate `avg_heart_rate` and `max_heart_rate` are integers from 30 to 250 bpm, and if both are present the maximum must be at least the average. `calories_kcal` is 0 to 20000, `elevation_gain_m` (cumulative elevation gain) is 0 to 10000 m, and `avg_cadence` is an integer from 1 to 300 (steps per minute or revolutions per minute). `memo` is 2000 characters or less.
 - `effort` (perceived effort) is `hard`, `medium`, `easy`, or `null`, the same as the log feedback (#83).
-- `workout_id` is an optional link to a strength log of the same day. If the log does not exist it is 400 "연결할 근력 일지가 존재하지 않습니다" (the strength log to link does not exist), and if the log is deleted only the link becomes `null`.
-- `source` is `manual`, `garmin`, `nike`, or `file`, and `external_id` is the original ID of an imported record (1 to 200 characters after trimming spaces). `manual` cannot have an `external_id` (400). If the same `source` and `external_id` already exist it is 409 "같은 출처와 외부 ID의 유산소 기록이 이미 있습니다" (a cardio record with the same source and external ID already exists), and records whose `external_id` is `null` are not treated as duplicates of each other.
+- `workout_id` is an optional link to a strength log of the same day. If the log does not exist it is 400 "The strength journal to link does not exist", and if the log is deleted only the link becomes `null`.
+- `source` is `manual`, `garmin`, `nike`, or `file`, and `external_id` is the original ID of an imported record (1 to 200 characters after trimming spaces). `manual` cannot have an `external_id` (400). If the same `source` and `external_id` already exist it is 409 "A cardio record with the same source and external ID already exists", and records whose `external_id` is `null` are not treated as duplicates of each other.
 - The response is the saved fields plus `id`, `created_at`, `updated_at`, and the calculated values `pace_sec_per_km` (seconds per km, 1 decimal place) and `speed_kmh` (km/h, 2 decimal places). The calculated values are not stored and are calculated with SQL on query, and both are `null` if there is no distance.
-- The list `GET /api/cardio-sessions?from&to[&kind]` is ordered by date and start time, newest first. A record that does not exist is 404 "유산소 기록을 찾을 수 없습니다" (cardio record not found), and a bad path ID is 400 "유산소 기록 ID가 올바르지 않습니다" (the cardio record ID is not valid).
+- The list `GET /api/cardio-sessions?from&to[&kind]` is ordered by date and start time, newest first. A record that does not exist is 404 "Cardio record not found", and a bad path ID is 400 "Invalid cardio record ID".
 - Laps (intervals) and GPS routes are not stored (summary values only).
 
 ### Cardio record import `POST /api/cardio-sessions/import` (#119)
@@ -295,7 +295,7 @@ The Level routes come from the central module `backend/src/standard/level.ts` (p
   - It counts only cardio records between the start date to the end date and today (Seoul). If `kind` is set, it counts only that kind. A record with no distance is left out only for distance goals.
   - Cumulative per period: it is evaluated per week (Monday to Sunday) and per calendar month. For a period that straddles the start or end date, it counts only the records within the goal period and the target value stays the same. `progress` is `{ kind: "period", current, periods, periods_achieved }`, and each period in `periods` is `{ start, end, value, achieved }` (`start` and `end` are the calendar period, and `value` is km, seconds, or a count). `current` is the period that contains today, and it is `null` before the start and after the end. `achieved` is whether `current` is achieved.
   - Record goals: `record_time` is achieved when the total time of one record with distance >= the target distance is at most the target time (not estimated by pace). `longest_distance` is achieved when the longest single record is at least the target distance. `progress` is `{ kind: "record", best }` (the fastest time in seconds or the longest distance in km, `null` if none).
-- A goal that does not exist is 404 "유산소 목표를 찾을 수 없습니다" (cardio goal not found), and a bad path ID is 400.
+- A goal that does not exist is 404 "Cardio goal not found", and a bad path ID is 400.
 - Next goal suggestion (#251) `GET /api/cardio-goals/:id/suggestion` → `{ goal_id, suggestion }`. `suggestion` has the same shape as the `POST /api/cardio-goals` body and is not saved. Following a user decision of 2026-11-08, it raises from the target values of that goal (not based on real records): cumulative distance and longest distance +10% (in 0.1 km units, 0.05 km for swimming), cumulative time +10% (in 1 minute units), count +1, and record time -3% (in 5 second units). Even after rounding, the raised value is at least the next unit boundary (61 seconds → 2 minutes), and the record time decreases by at least 5 seconds (102 seconds → 95 seconds). The kind, the exercise kind, the period unit, and the record distance are the same, the start date is today (Seoul), and the end date has the same length as the original goal. If the result is out of the allowed range it is `null`. It is calculated whether or not the goal is achieved, and the screen shows it only for goals that were achieved.
 
 ### Routines and backup
@@ -320,8 +320,9 @@ The shared Zod contract for frontend and backend was introduced in #64 as a copy
 
 The shared AI service `shared-ai` calls the app's AI tools on `/internal/tools` (#334, project-standards `docs/ai-tools.md`, ADR-0017). They are not under `/api`: nginx does not forward them, and they are registered only when the server `.env` has `AI_TOOLS_PUBLIC_KEY`. Each call needs a short-lived token signed by `shared-ai` and the `workout-memo:read` or `workout-memo:write` scope, and leaves one `audit_log` row.
 
-| Tool            | Scope | What it does                                                                                                            |
-| --------------- | ----- | ----------------------------------------------------------------------------------------------------------------------- |
-| `today_summary` | read  | Today's counts for the home screen (`date`, `headline`, `items`, `empty`, `path`; project-standards `docs/ai-tools.md`) |
-| `list_workouts` | read  | Journals and sets between `from` and `to` (at most 366 days), latest first, like `GET /api/workouts`                    |
-| `add_workout`   | write | Adds a journal with its sets, with the same body rules as `POST /api/workouts` (without `version`)                      |
+| Tool             | Scope | What it does                                                                                                                                                 |
+| ---------------- | ----- | ------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| `today_summary`  | read  | Today's counts for the home screen (`date`, `headline`, `items`, `empty`, `path`; project-standards `docs/ai-tools.md`)                                      |
+| `schedule_items` | read  | Planned workouts between `from` and `to` (at most 62 days), in date order: the training days of the routine in effect, `done` when a journal exists that day |
+| `list_workouts`  | read  | Journals and sets between `from` and `to` (at most 366 days), latest first, like `GET /api/workouts`                                                         |
+| `add_workout`    | write | Adds a journal with its sets, with the same body rules as `POST /api/workouts` (without `version`)                                                           |

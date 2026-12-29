@@ -5,6 +5,14 @@ import { RequestError, requestJson } from '../lib/api';
 // browser's "Failed to fetch".
 export class Unreachable extends Error {}
 const GENERIC_FAILURE = 'Could not process the request';
+
+// #729: the offline queue listens for answers, because one means the server can be reached again.
+const answered = new Set<() => void>();
+/** Calls `listener` after every successful `api` request; returns a function that stops it. */
+export function onApiSuccess(listener: () => void): () => void {
+  answered.add(listener);
+  return () => void answered.delete(listener);
+}
 export async function api<T>(
   path: string,
   method = 'GET',
@@ -12,12 +20,14 @@ export async function api<T>(
   key?: string,
 ): Promise<T> {
   try {
-    return await requestJson<T>('/api' + path, {
+    const data = await requestJson<T>('/api' + path, {
       method,
       body,
       timeoutMs: 15000,
       headers: key ? { 'Idempotency-Key': key } : undefined,
     });
+    for (const listener of answered) listener();
+    return data;
   } catch (cause) {
     if (!(cause instanceof RequestError)) throw cause;
     if (cause.kind === 'timeout')
@@ -36,11 +46,11 @@ export async function api<T>(
 }
 
 /**
- * What a write changed, so only those lists refetch (#376). A workout also moves goal progress and the names offered for
- * exercises; a goal or a machine changes only its own lists (a machine may add a brand).
+ * What a write changed, so only those lists refetch (#376). A workout also moves goal progress, the names offered for
+ * exercises and today's routine (#732); a goal or a machine changes only its own lists (a machine may add a brand).
  */
 export const changed = {
-  workouts: [['workouts'], ['goals'], ['exercise-names']],
+  workouts: [['workouts'], ['goals'], ['exercise-names'], ['routine-progress']],
   goals: [['goals']],
   machines: [['machines'], ['brands']],
 } as const satisfies Record<string, readonly (readonly string[])[]>;
@@ -64,5 +74,6 @@ export const restored: Changed = [
   ['body-measurements'],
   ['records'],
   ['routines'],
+  ['routine-progress'],
   ['/api/level'],
 ];

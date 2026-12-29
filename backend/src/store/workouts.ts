@@ -14,13 +14,20 @@ export const summary = (w: { date: string; title: string; version: number }, set
 
 type Workout = z.infer<typeof workoutSchema>;
 
+const selectWorkouts = `SELECT w.id,w.date,w.title,w.notes,w.created_at,w.version,w.feedback,COALESCE(json_agg(to_jsonb(s) - 'superset' - 'user_id' ORDER BY s.position) FILTER(WHERE s.id IS NOT NULL),'[]') sets FROM workouts w LEFT JOIN sets s ON s.workout_id=w.id`;
+
 export async function listWorkouts(db: Db, range: { from: string; to: string }) {
   return (
     await db.query(
-      `SELECT w.id,w.date,w.title,w.notes,w.created_at,w.version,w.feedback,COALESCE(json_agg(to_jsonb(s) - 'superset' - 'user_id' ORDER BY s.position) FILTER(WHERE s.id IS NOT NULL),'[]') sets FROM workouts w LEFT JOIN sets s ON s.workout_id=w.id WHERE w.date BETWEEN $1 AND $2 GROUP BY w.id ORDER BY w.date DESC,w.id DESC`,
+      `${selectWorkouts} WHERE w.date BETWEEN $1 AND $2 GROUP BY w.id ORDER BY w.date DESC,w.id DESC`,
       [range.from, range.to],
     )
   ).rows;
+}
+
+/** One log in the shape of the list, or undefined when it does not exist (#731). */
+export async function getWorkout(db: Db, id: number) {
+  return (await db.query(`${selectWorkouts} WHERE w.id=$1 GROUP BY w.id`, [id])).rows[0];
 }
 
 export async function insertWorkout(db: Db, w: Workout): Promise<number> {

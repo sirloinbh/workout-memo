@@ -1,7 +1,15 @@
 import { afterEach, beforeEach, expect, test, vi } from 'vitest';
 
 import { at } from '../test/at';
-import { enqueueSave, listQueue, type QueuedSave, type QueueStore, useQueueStore } from './queue';
+import {
+  dropOlder,
+  enqueueSave,
+  listQueue,
+  noteSaved,
+  type QueuedSave,
+  type QueueStore,
+  useQueueStore,
+} from './queue';
 import { flushQueue } from './sync';
 
 // #476: queued saves are sent in order, never duplicated, and a conflicting edit is replaced (last write wins).
@@ -11,6 +19,10 @@ function memoryStore(): QueueStore {
     all: () => Promise.resolve([...rows.values()].sort((a, b) => a.queuedAt - b.queuedAt)),
     put: (e) => Promise.resolve(void rows.set(e.key, e)),
     remove: (k) => Promise.resolve(void rows.delete(k)),
+    replace: (e, old) => {
+      for (const k of old) rows.delete(k);
+      return Promise.resolve(void rows.set(e.key, e));
+    },
   };
 }
 const body = (extra: object = {}) =>
@@ -38,6 +50,7 @@ beforeEach(() => {
   });
 });
 afterEach(() => {
+  localStorage.clear();
   useQueueStore(previous);
   vi.unstubAllGlobals();
 });
@@ -98,7 +111,7 @@ test('a queued edit that conflicts is resent on the current version and reported
     1,
   );
   handler = (url, method, key) => {
-    if (method === 'GET') return json(200, [{ id: 5, version: 4 }]);
+    if (method === 'GET') return json(200, { id: 5, version: 4 });
     if (key === 'old')
       return json(409, {
         error:
@@ -116,6 +129,8 @@ test('a queued edit that conflicts is resent on the current version and reported
   expect(put).toHaveLength(2);
   expect(JSON.parse(at(put, 1).body).version).toBe(4);
   expect(at(put, 1).key).not.toBe('old');
+  // #731: one log is read, not a range of them.
+  expect(calls.filter((c) => c.method === 'GET').map((c) => c.url)).toEqual(['/api/workouts/5']);
   expect(await listQueue()).toEqual([]);
 });
 
@@ -126,9 +141,95 @@ test('a conflicting edit of a log that no longer exists stays rejected', async (
   );
   handler = (_u, method) =>
     method === 'GET'
-      ? json(200, [])
+      ? json(404, { error: 'Journal not found' })
       : json(409, { error: 'This record was edited on another device. Keep your draft.' });
   const result = await flushQueue();
   expect(result.sent).toBe(0);
-  expect(at(await listQueue(), 0).error).toMatch(/deleted or moved/);
+  expect(at(await listQueue(), 0).error).toMatch(/deleted on another device/);
+});
+
+// #731: a server that holds one log and refuses an edit of an older version, like PUT /api/workouts/:id.
+function oneLog(title = 'First') {
+  const log = { version: 2, title };
+  handler = (_url, method) => {
+    if (method === 'GET') return json(200, { id: 5, ...log });
+    const sent = JSON.parse(at(calls, calls.length - 1).body) as typeof log;
+    if (sent.version !== log.version)
+      return json(409, { error: 'This record was edited on another device. Keep your draft.' });
+    Object.assign(log, { title: sent.title, version: log.version + 1 });
+    return json(200, { id: 5, version: log.version });
+  };
+  return log;
+}
+const queuedEdit = (key: string, title: string) => ({
+  key,
+  path: '/workouts/5',
+  method: 'PUT',
+  body: body({ title, version: 2 }),
+});
+
+test('queue edit A, save edit B directly, flush: B stays on the server', async () => {
+  const log = oneLog();
+  await enqueueSave(queuedEdit('a', 'A'), 1);
+  Object.assign(log, { title: 'B', version: 3 });
+  await dropOlder('/workouts/5', 2);
+  expect(await flushQueue()).toEqual({ sent: 0, replaced: [], offline: false });
+  expect(log.title).toBe('B');
+  expect(await listQueue()).toEqual([]);
+});
+
+test('an older edit that is still queued after a newer save asks the user', async () => {
+  const log = oneLog();
+  await enqueueSave(queuedEdit('a', 'A'), 1);
+  Object.assign(log, { title: 'B', version: 3 });
+  // The queue entry could not be removed, but the save was remembered.
+  noteSaved('/workouts/5', 2);
+  await flushQueue();
+  expect(log.title).toBe('B');
+  expect(at(await listQueue(), 0)).toMatchObject({
+    key: 'a',
+    error: expect.stringMatching(/saved the log again/),
+  });
+});
+
+test('an edit removed by a newer save during its own resend does not come back', async () => {
+  const log = oneLog();
+  await enqueueSave(queuedEdit('a', 'A'), 1);
+  Object.assign(log, { title: 'B', version: 3 });
+  const answer = handler;
+  handler = async (url, method, key) => {
+    if (method === 'GET') await dropOlder('/workouts/5', 2);
+    return answer(url, method, key);
+  };
+  await flushQueue();
+  expect(log.title).toBe('B');
+  expect(await listQueue()).toEqual([]);
+});
+
+// #729: these pass by themselves, so the save waits instead of being parked as rejected.
+test.each([
+  ['an ended session', () => json(401, { error: 'Sign in required' })],
+  ['a sign-in page', () => new Response('<html>', { status: 401 })],
+  ['a rate limit', () => json(429, { error: 'Too many requests' })],
+  ['a server error', () => json(500, { error: 'An error occurred' })],
+  ['a proxy page', () => new Response('<html>', { status: 502 })],
+])('%s stops the run and leaves every save waiting', async (_name, answer) => {
+  await enqueueSave({ key: 'k1', path: '/workouts', method: 'POST', body: body() }, 1);
+  await enqueueSave({ key: 'k2', path: '/workouts', method: 'POST', body: body() }, 2);
+  handler = answer;
+  expect(await flushQueue()).toEqual({ sent: 0, replaced: [], offline: true });
+  expect(calls).toHaveLength(1);
+  const left = await listQueue();
+  expect(left.map((q) => q.key)).toEqual(['k1', 'k2']);
+  expect(left.some((q) => q.error)).toBe(false);
+});
+
+test('a server error while a conflict is resolved leaves the edit waiting', async () => {
+  await enqueueSave(queuedEdit('a', 'A'), 1);
+  handler = (_url, method) =>
+    method === 'GET'
+      ? json(500, { error: 'An error occurred' })
+      : json(409, { error: 'This record was edited on another device. Keep your draft.' });
+  expect((await flushQueue()).offline).toBe(true);
+  expect(at(await listQueue(), 0).error).toBeUndefined();
 });

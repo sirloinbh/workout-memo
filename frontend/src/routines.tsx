@@ -126,6 +126,8 @@ export function Routines({ exerciseNames = [] }: { exerciseNames?: readonly stri
       setDraft(null);
       setSelected(saved);
       queryClient.setQueryData<Plan[]>(['routines'], (previous = []) => [saved, ...previous]);
+      // #732: the new plan may be the one today's routine card shows.
+      void queryClient.invalidateQueries({ queryKey: ['routine-progress'] });
       const detail = await requestJson<Plan>(`${routinesPath}/${result.id}`);
       // A failed re-read is shown, not hidden: fetchQuery rejects where an invalidation would not.
       await queryClient.fetchQuery({

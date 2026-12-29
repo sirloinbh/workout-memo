@@ -1,6 +1,6 @@
 import { QueryClientProvider, useQuery, useQueryClient } from '@tanstack/react-query';
 import { ListChecks, Milestone, Scale, Target, Trophy } from 'lucide-react';
-import { Suspense, useCallback, useEffect, useState } from 'react';
+import { Suspense, useCallback, useEffect, useRef, useState } from 'react';
 import { BrowserRouter, Navigate, Route, Routes, useLocation, useNavigate } from 'react-router';
 
 import { listCardioSessions } from './cardio/api';
@@ -32,7 +32,7 @@ import {
   Routines,
   Settings,
 } from './pages';
-import { routineDraft } from './progress-data';
+import { type Progress, routineDraft } from './progress-data';
 import { type CardioPreset } from './routine-cardio';
 import { searchContent } from './search-content';
 import { AccountActions, SignInGate } from './sign-in';
@@ -55,6 +55,7 @@ import {
 import { NewRecords } from './workspace/new-records';
 import { PageChrome, PageFrame } from './workspace/page-frame';
 import { PeriodControls } from './workspace/period-controls';
+import { useDateChange } from './workspace/use-date-change';
 import { usePeriodRange } from './workspace/use-period-range';
 import { useRoutineProgress } from './workspace/use-routine-progress';
 import { useWorkoutDraft } from './workspace/use-workout-draft';
@@ -140,8 +141,6 @@ function Workspace() {
   // #117: "Log cardio" on today's routine card opens the Cardio tab with a filled-in record.
   const [cardioPreset, setCardioPreset] = useState<CardioPreset | null>(null);
   const clearCardioPreset = useCallback(() => setCardioPreset(null), []);
-  const routine = useRoutineProgress(page);
-  const { progress, loadProgress } = routine;
   // #62: the period is part of the query key, so a late response for an earlier
   // period can never replace the selected one's data, error or loading state.
   const workoutsQuery = useQuery({
@@ -180,11 +179,6 @@ function Workspace() {
     machines = machinesQuery.data ?? [],
     brands = brandsQuery.data ?? [],
     officialWeights = officialQuery.data === undefined ? [] : officialQuery.data;
-  const exerciseNames = candidateNames(exerciseNamesQuery.data ?? [], [
-    ...(progress?.today_plan?.target?.exercises.map((e) => e.exercise) ?? []),
-    ...goals.map((g) => g.exercise),
-    ...machines.map((m) => m.name),
-  ]);
   const journalQueries = [workoutsQuery, goalsQuery, machinesQuery, brandsQuery];
   const loading = [...journalQueries, officialQuery].some((q) => q.isFetching);
   const loadError = journalQueries.find((q) => q.error)?.error?.message ?? '';
@@ -200,52 +194,84 @@ function Workspace() {
     void Promise.all(journalQueries.map((q) => q.refetch()));
   };
   const offline = useOfflineSync({
-    onSynced: async () => {
-      void loadProgress();
-      await refetchChanged(changed.workouts);
-    },
+    onSynced: () => refetchChanged(changed.workouts),
   });
   const draft = useWorkoutDraft({
     setSaving,
     onQueued: () => void offline.flush(),
     onSaved: async () => {
-      void loadProgress();
+      // #731: the save may have removed older edits of the log from the queue.
+      void offline.flush();
       await refetchChanged(changed.workouts);
     },
   });
   const { editor, setEditor, recovery, storageWarning, saveState } = draft;
+  const routine = useRoutineProgress(logPage || !!editor);
+  const { progress } = routine;
+  const exerciseNames = candidateNames(exerciseNamesQuery.data ?? [], [
+    ...(progress?.today_plan?.target?.exercises.map((e) => e.exercise) ?? []),
+    ...goals.map((g) => g.exercise),
+    ...machines.map((m) => m.name),
+  ]);
   const refetchChanged = (keys: Changed) =>
     Promise.all(keys.map((queryKey) => queryClient.invalidateQueries({ queryKey })));
+  // #732: past midnight the routine loads again, and a period that was on the old today moves to the new one.
+  const checkDate = useDateChange((previous, now) => {
+    range.setAnchor((anchor) => (anchor === previous ? now : anchor));
+    void refetchChanged([['routine-progress']]);
+  });
   const machineIds = () => new Set(machines.map((m) => m.id));
-  // #82: a new journal is dated today (Asia/Seoul) even when another day is browsed,
-  // and starts with today's routine sets when a routine plans a workout today.
-  const newWorkout = () => {
-    if (recovery) return;
-    const date = today();
-    setEditor({
-      date,
-      title: dateTitle(date),
-      notes: '',
-      feedback: null,
-      // #28: otherwise a new journal starts with three sets.
-      sets:
-        routineDraft(progress, machineIds())?.sets ??
-        Array.from({ length: 3 }, () => ({
-          exercise: '',
-          machine_id: null,
-          weight: 0,
-          reps: 10,
-          notes: '',
-          completed: false,
-          rpe: null,
-        })),
+  // #732: a new journal never uses an earlier day's plan. When the loaded answer is missing or not today's, a new one is
+  // loaded first; `open` gets null when that fails or takes longer than `patience`. An editor or a draft that appeared
+  // while waiting wins.
+  const blocked = useRef(false);
+  useEffect(() => {
+    blocked.current = !!editor || !!recovery;
+  });
+  const openingWorkout = useRef(false);
+  const withTodaysRoutine = (open: (value: Progress | null) => void, patience: number) => {
+    if (recovery || openingWorkout.current) return;
+    if (routine.isToday()) {
+      open(progress);
+      return;
+    }
+    openingWorkout.current = true;
+    checkDate();
+    const late = new Promise<null>((resolve) => setTimeout(() => resolve(null), patience));
+    void Promise.race([routine.freshProgress(), late]).then((value) => {
+      openingWorkout.current = false;
+      if (!blocked.current) open(value);
     });
   };
-  const quickWorkout = () => {
-    const value = routineDraft(progress, machineIds());
-    if (recovery || !value) return;
-    setEditor(value);
-  };
+  // #82: a new journal is dated today (Asia/Seoul) even when another day is browsed,
+  // and starts with today's routine sets when a routine plans a workout today.
+  const newWorkout = () =>
+    withTodaysRoutine((plan) => {
+      const date = today();
+      setEditor({
+        date,
+        title: dateTitle(date),
+        notes: '',
+        feedback: null,
+        // #28: otherwise a new journal starts with three sets.
+        sets:
+          routineDraft(plan, machineIds())?.sets ??
+          Array.from({ length: 3 }, () => ({
+            exercise: '',
+            machine_id: null,
+            weight: 0,
+            reps: 10,
+            notes: '',
+            completed: false,
+            rpe: null,
+          })),
+      });
+    }, 3000);
+  const quickWorkout = () =>
+    withTodaysRoutine((plan) => {
+      const value = routineDraft(plan, machineIds());
+      if (value) setEditor(value);
+    }, 15000);
   const nav = [
     ['journal', 'Day log', DayLogIcon],
     ['goals', 'My Goals', Target],

@@ -120,6 +120,14 @@ test(
         undefined,
         200,
       );
+      const one = await answer(
+        call,
+        'GET /api/workouts/:id',
+        `/workouts/${workout.data.id}`,
+        undefined,
+        200,
+      );
+      assert.equal(one.data.version, 2, 'The version after one edit');
       await answer(
         call,
         'GET /api/workouts',
@@ -215,13 +223,8 @@ test(
       await answer(call, 'DELETE /api/goals/:id', `/goals/${goal.data.id}`, undefined, 404);
       for (const id of [workout.data.id, heavier.data.id])
         await answer(call, 'DELETE /api/workouts/:id', `/workouts/${id}`, undefined, 200);
-      await answer(
-        call,
-        'DELETE /api/workouts/:id',
-        `/workouts/${workout.data.id}`,
-        undefined,
-        404,
-      );
+      for (const route of ['DELETE /api/workouts/:id', 'GET /api/workouts/:id'])
+        await answer(call, route, `/workouts/${workout.data.id}`, undefined, 404);
     });
   },
 );

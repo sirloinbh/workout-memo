@@ -102,6 +102,10 @@ const baseOperations: Record<string, Operation> = {
     query: dateRange,
     status: [200, 400],
   },
+  'GET /api/workouts/:id': {
+    summary: 'One log and its sets, as in the list',
+    status: [200, 400, 404],
+  },
   'POST /api/workouts': {
     summary: 'Save a log → 201 { id, version, records }. Idempotency-Key optional',
 

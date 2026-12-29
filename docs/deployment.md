@@ -27,7 +27,7 @@ The deploy order (`deploy/remote-deploy.sh`):
 2. Take the deploy lock (`/run/lock/apps-deploy.lock`, one for every app on the server; it waits up to 30 minutes), then fetch and check out the ref.
 3. Pull the images CI pushed to `ghcr.io/sirloinbh` for the commit tag (12 characters). If the pull fails (no image, no token), build them on the server instead.
 4. If there is a previous deploy, make a DB dump first.
-5. Start the DB and apply the migrations with `node dist/migrate.js` inside the API image (recorded in `schema_migrations`). On the first deploy, Docker initialization creates the empty volume, and this step records the baseline.
+5. Start the DB and apply the migrations with `node dist/migrate.js` inside the API image (recorded in `schema_migrations`). On the first deploy, Docker creates an empty database without tables, and this step creates the whole schema.
 6. Start everything, wait up to 180 seconds until the containers are healthy, and check `/api/health` through the web port.
 7. If health fails, restart with the image of the previous commit and end as a failure.
 8. On success, record `.deployed` and `.previous`, and keep only the current and previous images.
@@ -78,7 +78,11 @@ The number of deploys by itself adds no charge. The reasons are as follows.
 
 [Lightsail pricing](https://aws.amazon.com/lightsail/pricing/), [Lightsail data transfer](https://docs.aws.amazon.com/lightsail/latest/userguide/amazon-lightsail-faq-data-transfer-allowance.html). An unexpected cost shows up in the $10 monthly budget alert (50%, 80%, forecast 100%).
 
-## 2-2. Web Push keys (#260, #485)
+## 2-2. The owner's user id (#573)
+
+`OWNER_USER_ID` in the server `.env` is the owner's user id in shared-auth. The database role of the compose file is a superuser and skips row-level security, so the API lets only this user in, and **it refuses to start without the value** (a deploy then goes back to the previous version). It is needed on a new or rebuilt server before the first deploy with the sign-in on. It is an identifier, not a secret, but keep it out of the repo. With a database role that row-level security applies to, the value is optional and only marks who may use the Level menu and the full restore.
+
+## 2-3. Web Push keys (#260, #485)
 
 The API sends the weekly summary Web Push with the `web-push` package. The rest-end push was removed with the in-app timer (#528); the keys stay for the weekly summary. Without keys, push is off: `GET /api/push/config` says `enabled: false` and the Settings weekly summary switch is hidden. Merging without keys is safe.
 

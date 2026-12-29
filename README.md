@@ -61,9 +61,29 @@ The app runs at `workout-memo.<root domain>` behind the shared owner-only sign-i
 
 ## Run
 
+Both ways need Docker, Node and npm in the versions of [CONTRIBUTING.md](CONTRIBUTING.md), and a GitHub token with `read:packages`, because the `@sirloinbh` packages are private.
+
 ```powershell
-Copy-Item .env.example .env   # change the password, then run
-docker compose up --build -d
+Copy-Item .env.example .env          # then change the password, in both places
+$env:NODE_AUTH_TOKEN = '<token>'     # only in this shell; never write it into a file of the repo
+npm ci
+docker network create shared-auth    # only when shared-auth does not run on this PC (it creates this network)
+docker network create shared-ai      # skip it when the network exists
+docker compose up -d --wait db
+npm run db:migrate                   # Docker creates an empty database; this creates the tables
 ```
 
-Open http://localhost:8101 . Data is stored in the `workout-data` volume; `docker compose down -v` deletes it. Apply pending migrations to an existing volume as [database/README.md](database/README.md#applying-migrations-58) describes. The API rules are in [docs/api.md](docs/api.md). Node versions, the command table, ports and the repo layout are in [CONTRIBUTING.md](CONTRIBUTING.md).
+**For development, without the sign-in:** the API then listens on 127.0.0.1 only.
+
+```powershell
+$env:AUTH_DISABLED = '1'
+npm run dev                          # http://localhost:5201
+```
+
+**The whole app in Docker, as in production:** every API route needs the sign-in, so [shared-auth](https://github.com/sirloinbh/shared-auth) must run on this PC first. Set `OWNER_USER_ID` in `.env` to your user id there; without it the API refuses to start.
+
+```powershell
+docker compose up --build -d --wait  # http://localhost:8101
+```
+
+Data is stored in the `workout-data` volume; `docker compose down -v` deletes it. After an update, run `npm run db:migrate` again ([database/README.md](database/README.md#applying-migrations-58)). The API rules are in [docs/api.md](docs/api.md). Node versions, the command table, ports and the repo layout are in [CONTRIBUTING.md](CONTRIBUTING.md).

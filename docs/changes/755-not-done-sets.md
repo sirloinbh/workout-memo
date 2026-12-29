@@ -12,6 +12,7 @@
 - `frontend/src/test/save-workout.ts` saves a workout "as is" for the tests that are about something else.
 
 ## Checks
+
 - `set-completion.test.tsx` (12 passed), `workout-draft.test.tsx` (36), `exercise-groups.test.tsx` (4),
   `new-workout-defaults.test.tsx` (6), `loading-placeholders.test.tsx` (7), `routine-progress.test.tsx` (11),
   `single-memo.test.tsx` (2), lint of the changed files and the frontend typecheck pass locally. The full suites and e2e

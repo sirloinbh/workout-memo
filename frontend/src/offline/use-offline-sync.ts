@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 
 import { onApiSuccess } from '../workspace/api';
-import { listQueue, type QueuedSave, removeQueued, updateQueued } from './queue';
+import { isSetAside, listQueue, type QueuedSave, removeQueued, updateQueued } from './queue';
 import { flushQueue } from './sync';
 
 /** The wait before the next automatic send: 5 s after the first failure, doubled each time, at most 5 minutes (#729). */
@@ -22,6 +22,7 @@ export function useOfflineSync({ onSynced }: { onSynced: () => void | Promise<un
   const again = useRef(false);
   const failures = useRef(0);
   const waitingNow = useRef(false);
+  const unsent = useRef(false);
   const timer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
   const mounted = useRef(false);
   const synced = useRef(onSynced);
@@ -34,7 +35,9 @@ export function useOfflineSync({ onSynced }: { onSynced: () => void | Promise<un
     } catch {
       // Without IndexedDB nothing can wait.
     }
-    waitingNow.current = rows.some((q) => !q.error);
+    // #778: a set-aside save is sent on the timer only, not after every request that succeeds.
+    waitingNow.current = rows.some((q) => !q.error && !isSetAside(q));
+    unsent.current = rows.some((q) => !q.error);
     setQueue(rows);
   }, []);
 
@@ -75,7 +78,7 @@ export function useOfflineSync({ onSynced }: { onSynced: () => void | Promise<un
       await refresh();
       setSending(false);
       clearTimeout(timer.current);
-      if (mounted.current && waitingNow.current)
+      if (mounted.current && unsent.current)
         timer.current = setTimeout(
           () => void flush(),
           Math.min(firstWait * 2 ** Math.max(0, failures.current - 1), longestWait),
@@ -118,13 +121,13 @@ export function useOfflineSync({ onSynced }: { onSynced: () => void | Promise<un
     [refresh],
   );
 
-  // #483: a rejected save goes back to waiting (its error cleared) and is sent again at once.
+  // #483: a rejected or set-aside (#778) save goes back to waiting (its error cleared) and is sent again at once.
   const retry = useCallback(
     async (key: string) => {
       try {
         const entry = (await listQueue()).find((q) => q.key === key);
         if (entry) {
-          const { error: _error, ...waiting } = entry;
+          const { error: _error, failures: _failures, ...waiting } = entry;
           // The user chose this edit, so it counts as made now: it may replace a newer save of the log (#731).
           await updateQueued({ ...waiting, queuedAt: Date.now() });
         }
@@ -138,7 +141,8 @@ export function useOfflineSync({ onSynced }: { onSynced: () => void | Promise<un
 
   return {
     queue,
-    waiting: queue.filter((q) => !q.error),
+    waiting: queue.filter((q) => !q.error && !isSetAside(q)),
+    setAside: queue.filter(isSetAside),
     rejected: queue.filter((q) => q.error),
     notice,
     /** A send is running. */

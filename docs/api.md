@@ -68,6 +68,7 @@ Error handling is done by the centrally managed file `backend/src/standard/http.
 | GET    | `/api/analysis`                    | `?from&to` (up to 371 days) PR by exercise, estimated 1RM, and weekly volume by body part                                                                                                                                          |
 | GET    | `/api/exercise-body-parts`         | Body part mapping per exercise                                                                                                                                                                                                     |
 | PUT    | `/api/exercise-body-parts`         | Replace the body part mapping of one exercise. An empty array deletes the mapping                                                                                                                                                  |
+| GET    | `/api/last-sets`                   | Completed sets of the latest log with `?exercise`, up to `date` (#756). `last: null` if none                                                                                                                                       |
 | GET    | `/api/exercise-names`              | Exercise name autocomplete candidates (#124). Recent, then most used, up to 50                                                                                                                                                     |
 | GET    | `/api/exercise-weight-steps`       | Weight step per exercise (#86). Only the exercises that were set                                                                                                                                                                   |
 | PUT    | `/api/exercise-weight-steps`       | Save the weight step of one exercise. `null` goes back to the default 5 kg                                                                                                                                                         |
@@ -169,6 +170,13 @@ The Level routes come from the central module `backend/src/standard/level.ts` (p
 - `uses` is the number of logs, goals, and routines that used that name. A log with several sets counts as 1. If there is only a machine name it is 0.
 - `last_used` is the latest of the log date, the goal start date, and the routine creation date (Asia/Seoul), and it is `null` if there is only a machine name.
 - It returns up to 50, ordered by the latest `last_used`, and by the larger `uses` on a tie. The screen computes the hint about similar names (ignoring even inner spaces) from this list.
+
+### Last sets `GET /api/last-sets` (#756)
+
+`?exercise=Squat&date=2026-12-30` → `{ "last": { "date": "2026-12-28", "machine_id": null, "sets": [{ "weight": 100, "reps": 5 }] } }`
+
+- It takes the latest log dated `date` or earlier that has a completed set of the exercise, by the same normalized name as goal evaluation, and answers its completed sets in order. `last` is `null` when there is none.
+- `before` (optional) is the ID of the log being edited: a log of the same date counts only when it was created earlier.
 
 ### Weight step `PUT /api/exercise-weight-steps`, goal suggestion `GET /api/goal-suggestion` (#86)
 

@@ -141,6 +141,8 @@ export const previousText = (p: Previous | undefined) =>
     ? `Previous ${p.date} · ${p.sets.map((s) => `${kg(s.weight)} kg × ${plural(s.reps, 'rep')}`).join(', ')}`
     : 'No previous record';
 
+export const lastText = (p: Previous) => previousText(p).replace('Previous', 'Last time');
+
 // A local journal draft prefilled from today's targets. It becomes a record only
 // when the user saves it through the normal journal save flow. A planned machine
 // is kept only while it is in the loaded machine list (#82).
@@ -169,12 +171,12 @@ export function routineDraft(progress: Progress | null, machineIds?: ReadonlySet
   };
 }
 
-// Reference shown next to a journal set whose exercise is in today's routine.
+// Reference shown next to a journal set whose exercise is in today's routine. Last time's sets have a line of their own (#756).
 export function setReference(progress: Progress | null, exercise: string) {
   const key = exerciseKey(exercise);
   const planned = progress?.today_plan?.target?.exercises.find(
     (e) => exerciseKey(e.exercise) === key,
   );
   if (!planned) return null;
-  return `Today's goal ${kg(planned.weight)} kg × ${plural(planned.reps, 'rep')} · ${previousText(progress?.previous?.[key])}`;
+  return `Today's goal ${kg(planned.weight)} kg × ${plural(planned.reps, 'rep')}`;
 }

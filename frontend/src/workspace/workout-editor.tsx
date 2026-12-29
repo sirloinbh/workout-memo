@@ -18,7 +18,8 @@ import { useUnsavedChanges } from '../components/unsaved-changes/use-unsaved-cha
 import { SimilarNameHint } from '../exercise-names';
 import { AddIcon, CloseIcon, ICON_SIZE } from '../lib/icons';
 import { cn } from '../lib/utils';
-import { type Progress, setReference } from '../progress-data';
+import { exerciseKey, type Progress, setReference } from '../progress-data';
+import { LastTime } from './last-time';
 import {
   done,
   feedbackLabels,
@@ -31,6 +32,7 @@ import {
   type SetRow,
   statusNotice,
   weightStep,
+  withLastSets,
 } from './model';
 import { UnfinishedSetsDialog } from './unfinished-sets-dialog';
 import type { WorkoutDraftState } from './use-workout-draft';
@@ -327,6 +329,26 @@ export function WorkoutEditor({
                       {setReference(progress, head.exercise)}
                     </p>
                   )}
+                  <LastTime
+                    exercise={head.exercise}
+                    date={editor.date ?? ''}
+                    workoutId={editor.id}
+                    fallback={
+                      editor.id ? undefined : progress?.previous?.[exerciseKey(head.exercise)]
+                    }
+                    doneCount={doneCount}
+                    onUse={(last) =>
+                      setEditor({
+                        ...editor,
+                        sets: withLastSets(
+                          editor.sets ?? [],
+                          group.indexes,
+                          last,
+                          new Set(machines.map((m) => m.id)),
+                        ),
+                      })
+                    }
+                  />
                 </div>
                 <div className="mb-3 flex items-center justify-between gap-3">
                   <span className="text-meta text-muted-foreground">

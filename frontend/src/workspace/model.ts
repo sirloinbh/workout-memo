@@ -1,4 +1,5 @@
 import { addDays, type Feedback } from '../../../shared/contract';
+import { dateTitle } from '../date';
 import { serviceToday } from '../lib/format';
 import type { NoticeValue } from '../lib/use-notice';
 
@@ -75,6 +76,69 @@ export const done = (s: SetRow) => s.completed !== false;
 export const setFieldName = 'w-20 shrink-0 min-[480px]:w-auto';
 export const setField =
   'mb-0 text-meta max-[480px]:flex-row max-[480px]:items-center max-[480px]:[&>:last-child]:min-w-0 max-[480px]:[&>:last-child]:flex-1';
+export type LastSets = {
+  date: string;
+  machine_id?: number | null;
+  sets: { weight: number; reps: number }[];
+};
+/**
+ * #756: the sets with last time's weights and reps in the exercise block `indexes`. Finished sets stay as they are; the
+ * planned ones are replaced, so the block ends up with as many sets as last time.
+ */
+export function withLastSets(
+  sets: readonly SetRow[],
+  indexes: readonly number[],
+  last: LastSets,
+  machineIds: ReadonlySet<number>,
+): SetRow[] {
+  const inBlock = new Set(indexes);
+  const block = sets.filter((_, i) => inBlock.has(i));
+  const [head] = block;
+  if (!head) return [...sets];
+  const machine =
+    head.machine_id ??
+    (last.machine_id != null && machineIds.has(last.machine_id) ? last.machine_id : null);
+  const planned = last.sets.slice(block.filter(done).length).map((s) => ({
+    exercise: head.exercise,
+    ...(head._group === undefined ? {} : { _group: head._group }),
+    machine_id: machine,
+    weight: s.weight,
+    reps: s.reps,
+    notes: '',
+    completed: false,
+    rpe: null,
+  }));
+  const filled = block.flatMap((s) => {
+    if (done(s)) return [s];
+    const next = planned.shift();
+    return next ? [next] : [];
+  });
+  const start = indexes[0] ?? 0;
+  const room = 200 - (sets.length - block.length);
+  return [
+    ...sets.slice(0, start),
+    ...[...filled, ...planned].slice(0, room),
+    ...sets.slice(start).filter((_, i) => !inBlock.has(start + i)),
+  ];
+}
+/** #756: a new, unsaved workout on `date` with the sets of a saved one, none of them done. */
+export function repeatedWorkout(w: Workout, date: string, machineIds: ReadonlySet<number>) {
+  return {
+    date,
+    title: w.title === dateTitle(cleanDate(w.date)) ? dateTitle(date) : w.title,
+    notes: '',
+    feedback: null,
+    sets: w.sets.map((s) => ({
+      exercise: s.exercise,
+      machine_id: s.machine_id != null && machineIds.has(s.machine_id) ? s.machine_id : null,
+      weight: Number(s.weight),
+      reps: s.reps,
+      notes: '',
+      completed: false,
+      rpe: null,
+    })),
+  };
+}
 export const repeatTapWindow = 700;
 export type Workout = {
   id: number;

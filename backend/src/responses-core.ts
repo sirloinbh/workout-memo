@@ -128,6 +128,12 @@ const exerciseNameSchema = z.object({
   last_used: dateText.nullable(),
 });
 
+const lastSetsSchema = z.object({
+  date: dateText,
+  machine_id: z.number().int().nullable(),
+  sets: z.array(z.object({ weight: z.number(), reps: z.number().int() })),
+});
+
 const searchSchema = z.object({
   results: z.array(
     z.object({
@@ -180,6 +186,7 @@ export const coreResponses: Responses = {
   'POST /api/body-measurements': ['BodyMeasurementRecord', bodyMeasurementSchema],
   'PUT /api/body-measurements/:id': ['BodyMeasurementRecord', bodyMeasurementSchema],
   'DELETE /api/body-measurements/:id': ['Ok', okResponse],
+  'GET /api/last-sets': ['LastSets', z.object({ last: lastSetsSchema.nullable() })],
   'GET /api/exercise-names': ['ExerciseNameList', z.array(exerciseNameSchema)],
   'GET /api/push/config': ['PushConfig', pushConfigSchema],
   'POST /api/push/subscriptions': ['Ok', okResponse],

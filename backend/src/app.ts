@@ -12,6 +12,7 @@ import { registerCardioImportRoute, registerCardioRoutes } from './routes/cardio
 import { registerCardioGoalRoutes } from './routes/cardio-goals.js';
 import { registerExerciseNameRoutes } from './routes/exercise-names.js';
 import { registerGoalRoutes } from './routes/goals.js';
+import { registerLastSetsRoute } from './routes/last-sets.js';
 import { registerMachineRoutes } from './routes/machines.js';
 import { registerPushRoutes } from './routes/push.js';
 import { registerRoutineRoutes } from './routes/routines.js';
@@ -87,6 +88,7 @@ export function createApp(
   registerAnalysisRoutes(app, pool, today);
   registerWeightStepRoutes(app, pool, today);
   registerExerciseNameRoutes(app, pool);
+  registerLastSetsRoute(app, pool);
   registerCardioRoutes(app, pool, today);
   registerCardioGoalRoutes(app, pool, today);
   // #561: the Level menu (central module, project-standards#1268).

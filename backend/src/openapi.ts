@@ -29,6 +29,7 @@ import { coreResponses } from './responses-core.js';
 import { routinesResponses } from './responses-routines.js';
 import { analysisQuery } from './routes/analysis.js';
 import { cardioImportDocument, cardioQuery } from './routes/cardio.js';
+import { lastSetsQuery } from './routes/last-sets.js';
 import { contentSearchQuery } from './routes/search.js';
 import { goalSuggestionQuery } from './routes/weight-steps.js';
 import { levelOperations } from './standard/level.js';
@@ -233,6 +234,11 @@ const baseOperations: Record<string, Operation> = {
   'GET /api/exercise-names': {
     summary: 'Exercise name autocomplete candidates (#124). Recent, then most used, up to 50',
     status: [200],
+  },
+  'GET /api/last-sets': {
+    summary: 'Completed sets of the latest log with an exercise. last: null if none',
+    query: lastSetsQuery,
+    status: [200, 400],
   },
   'GET /api/exercise-weight-steps': {
     summary: 'Weight step per exercise (#86). Only the exercises that were set',

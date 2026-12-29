@@ -16,3 +16,4 @@ goal stays the end of the shown period, a project rule in `AGENTS.project.md`.
 
 - New: `goal-edit.integration.test.ts` (needs PostgreSQL, so CI only), and tests of both cards in `goal-list.test.tsx` and
   `cardio-goals.test.tsx`. These two files, the contract tests, lint and both typechecks pass locally.
+- Browser check: see [756](756-last-sets-log-again.md), which is in the same PR.

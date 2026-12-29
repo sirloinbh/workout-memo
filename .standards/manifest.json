@@ -1,5 +1,5 @@
 {
-  "centralSha": "c7a92b215fdaa16563ce1e82e304c094a8594b56",
+  "centralSha": "d42f90363a8ea6ed9b3cd518638f96e834ce81e7",
   "profile": "app",
   "project": "workout-memo",
   "files": {
@@ -70,7 +70,7 @@
     },
     ".claude/skills/std-foundation/SKILL.md": {
       "mode": "full",
-      "sha256": "631f6251bd88668b29df078de52c2ec811c26416b9d296dd7ed1424eab379528",
+      "sha256": "ab05cbe793f1252051ca4a007b6ae8dbf6649d070c078aef2e0f7ed8911e50a8",
       "source": "templates/app/skills/std-foundation/SKILL.md"
     },
     ".claude/skills/std-git-writing/SKILL.md": {
@@ -295,7 +295,7 @@
     },
     "AGENTS.md": {
       "mode": "full",
-      "sha256": "6964fb4be29a2f523eeb8ee59a3bc9559853ce7c1b18fe387179b1e266c70cdf",
+      "sha256": "2e0016d501e90ccad232cb83b2221d1657b1c44a83cdbceda464160310c3757e",
       "source": "templates/app/AGENTS.md.tmpl"
     },
     "backend/.gitignore": {
@@ -401,7 +401,7 @@
     },
     "backend/src/standard/user-data.ts": {
       "mode": "full",
-      "sha256": "e9263c5d581e3ce0c2bb68d0efac6a369b34520f1425f60521902dc1cd9b27cd",
+      "sha256": "520dcc7a1f0039583cd76d6cc1833d7fea4333c4518fb7d00d26871ddcc7f6b9",
       "source": "templates/user-data/backend/src/standard/user-data.ts"
     },
     "backend/src/standard/user-settings.ts": {
@@ -486,7 +486,7 @@
     },
     "deploy/backup.sh": {
       "mode": "full",
-      "sha256": "0d660714a462bc9f7c421bc2735c79fcd9faa482e519a7bb46152ab1f8d49728",
+      "sha256": "48a44c5dcc1f3fbfe6fcb4649ecb1b42ea519d8058b6abd4ef95ab6c97e4b971",
       "source": "templates/deploy/deploy/backup.sh.tmpl"
     },
     "deploy/backup.timer": {
@@ -526,7 +526,7 @@
     },
     "deploy/remote-deploy.sh": {
       "mode": "full",
-      "sha256": "943b0dcba815fe0f007e213bd879ed80c9aeb2ca32a26d81dc930c44b9b35b26",
+      "sha256": "5977f341d073610569e68047fea2e2cfbf3a34a672bf3e463d01ef4271573abd",
       "source": "templates/deploy/deploy/remote-deploy.sh.tmpl"
     },
     "deploy/report.service": {
@@ -601,7 +601,7 @@
     },
     "frontend/nginx.conf": {
       "mode": "full",
-      "sha256": "3e1cb4307761d1500244da8b87e33e454ab1ba64163519ab92f661f7826814e4",
+      "sha256": "e750811a263fb18b86cff2afe534c27a9a38e5b12d423d7516a0563458a631f0",
       "source": "templates/app/frontend/nginx.conf.tmpl"
     },
     "frontend/package.json": {
@@ -656,7 +656,7 @@
     },
     "frontend/public/sw.js": {
       "mode": "full",
-      "sha256": "2f1fcd4cc1ff75fe95619ae5a9a86c2a91a4970119a41b4c56b2d8a30477fec7",
+      "sha256": "f21299e1b65d15b6f4faeca257eaf9ef20ce4df8a87d35c49ea9916769a2e0d0",
       "source": "templates/app/frontend/public/sw.js.tmpl"
     },
     "frontend/public/theme-init.js": {
@@ -2216,23 +2216,48 @@
     },
     "frontend/src/level/level-model.ts": {
       "mode": "full",
-      "sha256": "f95393991f4c51ff3b598df112148915b4b9276e48d2b824ba23f2f5808dc536",
+      "sha256": "1279553eda3703276b835cb058b165488ef1e6a0cf6ecf6bbbcc5ce91bcb05f5",
       "source": "templates/query/frontend/src/level/level-model.ts"
     },
     "frontend/src/level/level-page.test.tsx": {
       "mode": "full",
-      "sha256": "0c9e67772f9ad342eba1ade5ca71ae6346e5e21982abf918683ec0c2a6739d5a",
+      "sha256": "c709417c0e8af2e260d1673466c265560251cc3ec6bbb51fe7b10e30873e05dc",
       "source": "templates/query/frontend/src/level/level-page.test.tsx"
     },
     "frontend/src/level/level-page.tsx": {
       "mode": "full",
-      "sha256": "4b4e816e7696af699123095dcbeb30163007bf661003fa7d2dae68bbd6ce03ce",
+      "sha256": "2e97b7ef51baf8aea092694e3633554c911d74265358a2c5ac189b43029bfb15",
       "source": "templates/query/frontend/src/level/level-page.tsx"
+    },
+    "frontend/src/level/level-results.tsx": {
+      "mode": "full",
+      "sha256": "eaddd8f274ca60863dff94f94374d4552faad5fd8caaef5a05c4610c196b3bd4",
+      "source": "templates/query/frontend/src/level/level-results.tsx"
     },
     "frontend/src/level/level-setup.tsx": {
       "mode": "full",
-      "sha256": "2a180aa3c2d40e89d329d35531afadd0f21aeeeed2d0815fe8965563ce057432",
+      "sha256": "867783eb60d8c31fcc76159c6b3cc585a37caddec6e3a509d811aff28d023338",
       "source": "templates/query/frontend/src/level/level-setup.tsx"
+    },
+    "frontend/src/level/result-form.tsx": {
+      "mode": "full",
+      "sha256": "d809992552ca437dad473ab74607d4062e71ac128bd9df5f9e9970a5f3faaff1",
+      "source": "templates/query/frontend/src/level/result-form.tsx"
+    },
+    "frontend/src/level/sub-goal-editor.tsx": {
+      "mode": "full",
+      "sha256": "00f9522b758a3bb168e0f577f8db1e11ae7302531c2a8fbb38bf5f344f8ed805",
+      "source": "templates/query/frontend/src/level/sub-goal-editor.tsx"
+    },
+    "frontend/src/level/use-field-errors.ts": {
+      "mode": "full",
+      "sha256": "711936206cd8f58f1083c213389a1607c5ef0519b80371f26b595013f5ea399d",
+      "source": "templates/query/frontend/src/level/use-field-errors.ts"
+    },
+    "frontend/src/level/use-focus-after-removal.ts": {
+      "mode": "full",
+      "sha256": "66d0fdda1bca79a2b5121afe35953d2351c07b0ad9f6d2392341341fa9bdbc8d",
+      "source": "templates/query/frontend/src/level/use-focus-after-removal.ts"
     },
     "frontend/src/lib/ai-capture.ts": {
       "mode": "full",
@@ -2406,7 +2431,7 @@
     },
     "frontend/src/service-worker.test.tsx": {
       "mode": "full",
-      "sha256": "81a91c52b93cff4946c2fe5b4acb018bb8ef29896de5ee68fc65b0f23eec72ea",
+      "sha256": "8f3dc0838498fb85f4ea8e9506c5779cc601a890ca394b8baef80ba65b0be12d",
       "source": "templates/ui/frontend/src/service-worker.test.tsx"
     },
     "frontend/src/service-worker.ts": {
@@ -2586,7 +2611,7 @@
     },
     "skills/std-foundation/SKILL.md": {
       "mode": "full",
-      "sha256": "631f6251bd88668b29df078de52c2ec811c26416b9d296dd7ed1424eab379528",
+      "sha256": "ab05cbe793f1252051ca4a007b6ae8dbf6649d070c078aef2e0f7ed8911e50a8",
       "source": "templates/app/skills/std-foundation/SKILL.md"
     },
     "skills/std-git-writing/SKILL.md": {

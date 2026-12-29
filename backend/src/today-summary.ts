@@ -32,12 +32,13 @@ export function formatTodaySummary(date: string, f: TodayFigures) {
   };
 }
 
+// #724: a set that is not completed is only a plan, so it counts nowhere, and a workout with only such sets is none.
 export async function todaySummary(db: Db, date: string) {
   const strength = (
     await db.query(
-      `SELECT COUNT(DISTINCT w.id)::int AS workouts, COUNT(s.id)::int AS sets,
+      `SELECT COUNT(DISTINCT s.workout_id)::int AS workouts, COUNT(s.id)::int AS sets,
               COALESCE(SUM(s.weight * s.reps), 0)::float8 AS volume
-       FROM workouts w LEFT JOIN sets s ON s.workout_id = w.id WHERE w.date = $1`,
+       FROM workouts w JOIN sets s ON s.workout_id = w.id AND s.completed WHERE w.date = $1`,
       [date],
     )
   ).rows[0];

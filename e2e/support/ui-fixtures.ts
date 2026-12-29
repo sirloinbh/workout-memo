@@ -347,7 +347,13 @@ const plan = routineSchema.parse({
   name: 'Upper/lower 12-week routine',
   start_date: '2026-09-28',
 }) as RoutinePlan;
-const routine = { ...plan, id: 1, schedule: routineSchedule(plan) };
+const routine = {
+  ...plan,
+  id: 1,
+  schedule: routineSchedule(plan),
+  status: 'active',
+  ended_on: null,
+};
 // The server applies the user's weight steps before computing progress (#86).
 const weightSteps: Record<string, number> = { benchpress: 2.5 };
 const records: WorkoutRecord[] = workouts.flatMap((w) =>

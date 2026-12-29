@@ -136,7 +136,17 @@ const backupSchema = z.object({
             .refine((g) => g.deadline >= g.start_date, 'Check the goal end date'),
         )
         .max(5000),
-      routines: z.array(z.object({ id, created_at: timestamp, plan: routineSchema })).max(1000),
+      // #753: a file from before routines could be ended has no `ended_on`.
+      routines: z
+        .array(
+          z.object({
+            id,
+            created_at: timestamp,
+            plan: routineSchema,
+            ended_on: date.nullable().optional(),
+          }),
+        )
+        .max(1000),
       // #114: required in v2 (checked in parseBackup); a v1 file has none.
       cardio_sessions: z.array(cardioRow).max(50000).optional(),
       // #253: required in v3 (checked in parseBackup); v1 and v2 files have none.

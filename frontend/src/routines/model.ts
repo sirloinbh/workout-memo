@@ -41,7 +41,17 @@ export type Plan = {
   splits: Split[];
   weeks?: Week[];
   schedule?: { date: string; week: number; split_index: number; is_deload: boolean }[];
+  // #753: where a saved plan stands today, from the server.
+  status?: 'active' | 'upcoming' | 'replaced' | 'ended';
+  ended_on?: string | null;
 };
+/** The routine in progress once `gone` is deleted: the latest start so far, unless that one was ended (#753). */
+export function activeWithout(plans: Plan[], gone: Plan): Plan | undefined {
+  const latest = plans
+    .filter((p) => p.id !== gone.id && p.status !== 'upcoming')
+    .sort((a, b) => b.start_date.localeCompare(a.start_date) || (b.id ?? 0) - (a.id ?? 0))[0];
+  return latest?.status === 'ended' ? undefined : latest;
+}
 // #28: new exercises default to 3 sets and an 8–12 rep range.
 export const exercise = (): Exercise => ({
   exercise: '',
@@ -137,6 +147,27 @@ export const newPlan = (): Plan =>
     },
     1,
   );
+// #753: a new form filled from a saved plan. Fields the plan's own mode has no use for get the new-routine defaults, so
+// the mode can still be switched, and a machine that no longer exists is left out (the server refuses it).
+export function copyOf(saved: Plan, machines: Machine[] | undefined): Plan {
+  const { id: _id, schedule: _schedule, status: _status, ended_on: _ended, ...plan } = saved;
+  return {
+    ...plan,
+    progression: plan.progression ?? 'manual',
+    schedule_mode: plan.schedule_mode ?? 'weekday',
+    weeks: plan.weeks ?? newPlan().weeks!,
+    splits: plan.splits.map((s) => ({
+      ...s,
+      exercises: s.exercises.map((e) => ({
+        ...e,
+        machine_id:
+          machines && !machines.some((m) => m.id === e.machine_id) ? null : (e.machine_id ?? null),
+        rep_min: e.rep_min ?? 8,
+        rep_max: e.rep_max ?? 12,
+      })),
+    })),
+  };
+}
 // The server receives only the fields of the chosen mode.
 export function payload(plan: Plan) {
   const auto = plan.progression === 'auto';

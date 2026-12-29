@@ -19,6 +19,7 @@ import { cn } from './lib/utils';
 import { RoutineDraftRecovery } from './routines/draft-recovery';
 import { clearRoutineDraft, readRoutineDraft, writeRoutineDraft } from './routines/local-draft';
 import {
+  copyOf,
   type Machine,
   newPlan,
   payload,
@@ -28,6 +29,7 @@ import {
   stepName,
   type Steps,
 } from './routines/model';
+import { type PlanAction, PlanActions, PlanDialog } from './routines/plan-actions';
 import { PlanList } from './routines/plan-list';
 import { PlanView } from './routines/plan-view';
 import { CardioPreview, Preview } from './routines/previews';
@@ -45,7 +47,10 @@ export function Routines({ exerciseNames = [] }: { exerciseNames?: readonly stri
   const [selected, setSelected] = useState<Plan | null>(null);
   const [draft, setDraft] = useState<Plan | null>(null);
   const [error, setError] = useState('');
-  const [savedId, setSavedId] = useState<number | null>(null);
+  const [done, setDone] = useState('');
+  // #753: the plan the user asked to end or delete.
+  const [asked, setAsked] = useState<{ action: PlanAction; plan: Plan } | null>(null);
+  const createButton = useRef<HTMLButtonElement>(null);
   // Weight steps and machines are optional: a failed load leaves them empty. Machines share the journal's
   // cached list (#376).
   const stepsQuery = useApiQuery<{ exercise: string; weight_step: number }[]>(
@@ -67,6 +72,11 @@ export function Routines({ exerciseNames = [] }: { exerciseNames?: readonly stri
     if (moved.current) stepHeading.current?.focus();
     moved.current = false;
   }, [step]);
+  // #753: Duplicate takes its own button away, so focus goes to the form it opened.
+  const [copies, setCopies] = useState(0);
+  useEffect(() => {
+    if (copies) stepHeading.current?.focus();
+  }, [copies]);
   const goTo = (next: number) => {
     moved.current = true;
     movedAt.current = performance.now();
@@ -90,14 +100,13 @@ export function Routines({ exerciseNames = [] }: { exerciseNames?: readonly stri
     clearRoutineDraft();
     setStored(null);
   };
-  const startDraft = () => {
-    const fresh = newPlan();
+  const startDraft = (fresh = newPlan()) => {
     baseline.current = JSON.stringify(fresh);
     setDraft(fresh);
     setStep(0);
     setSelected(null);
     setError('');
-    setSavedId(null);
+    setDone('');
   };
   // #577: opening a plan is a mutation, so its button can show it is waiting (#173) and a failure keeps the
   // plan that was open.
@@ -112,6 +121,7 @@ export function Routines({ exerciseNames = [] }: { exerciseNames?: readonly stri
   const opening = open.isPending ? (open.variables?.id ?? null) : null;
   const openPlan = (p: Plan) => {
     setError('');
+    setDone('');
     open.mutate(p);
   };
   // Saving: the POST, then a re-read of the plan and the list. The POST has succeeded even if a read fails, so the
@@ -122,7 +132,7 @@ export function Routines({ exerciseNames = [] }: { exerciseNames?: readonly stri
     onSuccess: async (result, value) => {
       const saved = { ...(payload(value) as Plan), id: result.id };
       discardStored();
-      setSavedId(result.id);
+      setDone(`Routine #${result.id} saved.`);
       setDraft(null);
       setSelected(saved);
       queryClient.setQueryData<Plan[]>(['routines'], (previous = []) => [saved, ...previous]);
@@ -184,13 +194,9 @@ export function Routines({ exerciseNames = [] }: { exerciseNames?: readonly stri
       />
       {/* An open form shows its error beside its buttons, on whichever step it is. */}
       {error && !draft && <AlertBanner className="mb-5">{error}</AlertBanner>}
-      <Notice
-        className="mb-3"
-        notice={
-          savedId !== null ? { kind: 'status', text: `Routine #${savedId} saved.` } : undefined
-        }
-      />
+      <Notice className="mb-3" notice={done ? { kind: 'status', text: done } : undefined} />
       <Button
+        ref={createButton}
         // A plan still opening would close the new draft when it arrives.
         disabled={saving || opening !== null}
         onClick={(e) => {
@@ -254,7 +260,7 @@ export function Routines({ exerciseNames = [] }: { exerciseNames?: readonly stri
             setStep(stored.step);
             setSelected(null);
             setError('');
-            setSavedId(null);
+            setDone('');
             setStored(null);
           }}
           onDiscard={discardStored}
@@ -380,7 +386,43 @@ export function Routines({ exerciseNames = [] }: { exerciseNames?: readonly stri
         {...unsaved.dialogProps}
         title="Discard this routine's unsaved changes?"
       />
-      {selected && <PlanView selected={selected} machines={machines} steps={steps} />}
+      <PlanDialog
+        asked={asked}
+        plans={plans}
+        returnFocusRef={askedFrom}
+        onClose={() => setAsked(null)}
+        onDone={(action, plan) => {
+          // The button that asked goes away with the change.
+          askedFrom.current = createButton.current;
+          setDone(`Routine “${plan.name}” ${action === 'delete' ? 'deleted' : 'ended'}.`);
+          if (action === 'delete') setSelected(null);
+        }}
+        onError={setError}
+      />
+      {selected && (
+        <PlanView
+          selected={selected}
+          machines={machines}
+          steps={steps}
+          actions={
+            <PlanActions
+              // The list is refreshed after every change, so it knows where the plan stands now.
+              plan={plans.find((p) => p.id === selected.id) ?? selected}
+              disabled={saving || opening !== null}
+              onCopy={() => {
+                startDraft(copyOf(selected, machinesQuery.isSuccess ? machines : undefined));
+                setCopies((n) => n + 1);
+              }}
+              onAsk={(action, button) => {
+                askedFrom.current = button;
+                setError('');
+                setDone('');
+                setAsked({ action, plan: selected });
+              }}
+            />
+          }
+        />
+      )}
     </section>
   );
 }

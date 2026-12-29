@@ -1045,6 +1045,10 @@ test(
         "INSERT INTO routine_rests(routine_id, rest_date) VALUES ($1, '2024-03-02'), ($1, '2024-03-04')",
         [routine.data.id],
       );
+      // #753: the day a routine was ended travels with it.
+      await source.pool.query("UPDATE routines SET ended_on='2024-03-05' WHERE id=$1", [
+        routine.data.id,
+      ]);
 
       const first = (await source.api('/backup')).data;
       const sets = first.data.workouts.find((w) => w.title === 'Plan and RPE')!.sets;

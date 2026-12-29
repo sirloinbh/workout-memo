@@ -19,18 +19,53 @@ import {
   type WorkoutRecord,
 } from '../progress.js';
 import { findStalls } from '../stalls.js';
+import { AUDIT_VALUE_LIMIT, auditContext, writeAudit } from '../standard/audit.js';
 import { parseId } from '../standard/http.js';
 import { inTransaction } from '../transaction.js';
 import { type Db } from './shared.js';
 
-type ActiveRoutine = { id: number; plan: RoutinePlan };
-// The routine in progress: started on or before today (Asia/Seoul), latest start wins.
+type ActiveRoutine = { id: number; plan: RoutinePlan; ended_on: string | null };
+// The routine in progress: started on or before today (Asia/Seoul), latest start wins. When that one was ended (#753)
+// no routine is in progress: the one before it does not come back.
 async function activeRoutine(db: Db, today: string) {
   const result = await db.query(
-    `SELECT id, plan FROM routines WHERE plan->>'start_date' <= $1 ORDER BY plan->>'start_date' DESC, id DESC LIMIT 1`,
+    `SELECT id, plan, ended_on FROM routines WHERE plan->>'start_date' <= $1 ORDER BY plan->>'start_date' DESC, id DESC LIMIT 1`,
     [today],
   );
-  return result.rows[0] as ActiveRoutine | undefined;
+  const latest = result.rows[0] as ActiveRoutine | undefined;
+  return latest && latest.ended_on === null ? latest : undefined;
+}
+// `replaced`: a routine that started later took over (#753).
+function savedRoutine(row: ActiveRoutine, activeId: number | undefined, today: string) {
+  const status =
+    row.ended_on !== null
+      ? 'ended'
+      : row.plan.start_date > today
+        ? 'upcoming'
+        : row.id === activeId
+          ? 'active'
+          : 'replaced';
+  return {
+    ...row.plan,
+    id: row.id,
+    schedule: routineSchedule(row.plan),
+    status,
+    ended_on: row.ended_on,
+  };
+}
+// #753: the audit rows of a deleted routine hold all of it, so it can be put back by hand. A value over the audit limit
+// would be cut, so a long one is spread over rows whose `json` parts join to the whole text.
+function auditParts(value: unknown): unknown[] {
+  const text = JSON.stringify(value);
+  if (text.length <= AUDIT_VALUE_LIMIT) return [value];
+  // Quotes are escaped when a part is stored, so it can grow to twice its length.
+  const size = Math.floor(AUDIT_VALUE_LIMIT / 2) - 50;
+  const parts = Math.ceil(text.length / size);
+  return Array.from({ length: parts }, (_, i) => ({
+    part: i + 1,
+    parts,
+    json: text.slice(i * size, (i + 1) * size),
+  }));
 }
 async function restDates(db: Db, routineId: number) {
   const result = await db.query(
@@ -183,27 +218,70 @@ export function registerRoutineRoutes(app: express.Express, pool: Pool, today: (
     res.status(201).json(result.rows[0]);
   });
   app.get('/api/routines', async (_req, res) => {
-    const result = await pool.query('SELECT id, plan FROM routines ORDER BY id DESC');
-    res.json(
-      result.rows.map((row: { id: number; plan: RoutinePlan }) => ({
-        ...row.plan,
-        id: row.id,
-        schedule: routineSchedule(row.plan),
-      })),
-    );
+    const day = today();
+    const active = await activeRoutine(pool, day);
+    const result = await pool.query('SELECT id, plan, ended_on FROM routines ORDER BY id DESC');
+    res.json(result.rows.map((row: ActiveRoutine) => savedRoutine(row, active?.id, day)));
   });
   app.get('/api/routines/:id', async (req, res) => {
-    const result = await pool.query('SELECT id, plan FROM routines WHERE id=$1', [
+    const result = await pool.query('SELECT id, plan, ended_on FROM routines WHERE id=$1', [
       parseId(req.params.id, 'routine'),
     ]);
-    const row = result.rows[0] as { id: number; plan: RoutinePlan } | undefined;
-    res
-      .status(row ? 200 : 404)
-      .json(
-        row
-          ? { ...row.plan, id: row.id, schedule: routineSchedule(row.plan) }
-          : { error: 'Routine not found' },
-      );
+    const row = result.rows[0] as ActiveRoutine | undefined;
+    if (!row) {
+      res.status(404).json({ error: 'Routine not found' });
+      return;
+    }
+    const day = today();
+    res.json(savedRoutine(row, (await activeRoutine(pool, day))?.id, day));
+  });
+  // #753: the plan and its rest days go (ON DELETE CASCADE); saved workouts have no link to a routine and stay.
+  app.delete('/api/routines/:id', async (req, res) => {
+    const routineId = parseId(req.params.id, 'routine');
+    const result = await routineTransaction(routineId, async (client, routine) => {
+      const rests = await restDates(client, routineId);
+      const deleted = await client.query('DELETE FROM routines WHERE id=$1 RETURNING created_at', [
+        routineId,
+      ]);
+      const before = {
+        created_at: deleted.rows[0].created_at,
+        ended_on: routine.ended_on,
+        rests,
+        plan: routine.plan,
+      };
+      for (const part of auditParts(before))
+        await writeAudit(client, {
+          ...auditContext(req, res),
+          action: 'delete',
+          entity: 'routine',
+          entityId: routineId,
+          before: part,
+        });
+      return done(200, { ok: true });
+    });
+    res.status(result.status).json(result.body);
+  });
+  // #753: stops following a routine without deleting it. No routine is in progress afterwards.
+  app.post('/api/routines/:id/end', async (req, res) => {
+    const routineId = parseId(req.params.id, 'routine');
+    const day = today();
+    const result = await routineTransaction(routineId, async (client, routine) => {
+      // A resend after a lost answer changes nothing.
+      if (routine.ended_on !== null) return done(200, { ended_on: routine.ended_on });
+      const active = await activeRoutine(client, day);
+      if (active?.id !== routineId) return fail(409, 'You can only end the routine in progress');
+      await client.query('UPDATE routines SET ended_on=$2 WHERE id=$1', [routineId, day]);
+      await writeAudit(client, {
+        ...auditContext(req, res),
+        action: 'update',
+        entity: 'routine',
+        entityId: routineId,
+        before: { ended_on: null },
+        after: { ended_on: day },
+      });
+      return done(200, { ended_on: day });
+    });
+    res.status(result.status).json(result.body);
   });
   app.get('/api/routine-progress', async (_req, res) => {
     const day = today();
@@ -278,9 +356,10 @@ export function registerRoutineRoutes(app: express.Express, pool: Pool, today: (
     return inTransaction(
       pool,
       async (client) => {
-        const found = await client.query('SELECT id, plan FROM routines WHERE id=$1 FOR UPDATE', [
-          routineId,
-        ]);
+        const found = await client.query(
+          'SELECT id, plan, ended_on FROM routines WHERE id=$1 FOR UPDATE',
+          [routineId],
+        );
         const routine = found.rows[0] as ActiveRoutine | undefined;
         return routine ? await run(client, routine) : fail(404, 'Routine not found');
       },

@@ -194,7 +194,12 @@ There is no DB schema change (no additional migration). The SQL dump of `scripts
       }
     ],
     "routines": [
-      { "id": 1, "created_at": "ISO 8601", "plan": { "...": "same as the routine API contract" } }
+      {
+        "id": 1,
+        "created_at": "ISO 8601",
+        "plan": { "...": "same as the routine API contract" },
+        "ended_on": null
+      }
     ],
     "cardio_sessions": [
       {

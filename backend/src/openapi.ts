@@ -138,7 +138,7 @@ const baseOperations: Record<string, Operation> = {
     status: [200, 400, 404],
   },
   'GET /api/routines': {
-    summary: 'Saved routines with the 84-day schedule (schedule)',
+    summary: 'Saved routines with the 84-day schedule (schedule), status and ended_on',
     status: [200],
   },
   'POST /api/routines': {
@@ -149,6 +149,15 @@ const baseOperations: Record<string, Operation> = {
   'GET /api/routines/:id': {
     summary: 'One routine with its schedule',
     status: [200, 400, 404],
+  },
+  'DELETE /api/routines/:id': {
+    summary: 'Delete a routine and its rest days → { ok }. Saved workouts stay',
+    status: [200, 400, 404],
+  },
+  'POST /api/routines/:id/end': {
+    summary:
+      'End the routine in progress today → { ended_on }. No routine is in progress afterwards',
+    status: [200, 400, 404, 409],
   },
   'GET /api/routine-progress': {
     summary:

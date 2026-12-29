@@ -47,7 +47,7 @@ export function registerBackupRoutes(app: express.Express, pool: Pool, today: ()
           await client.query(
             `SELECT w.id workout_id, w.date, w.title, w.notes workout_notes, w.feedback workout_feedback,
               CASE WHEN s.id IS NULL THEN NULL ELSE row_number() OVER (PARTITION BY w.id ORDER BY s.position, s.id) END set_number,
-              s.exercise, s.weight, s.reps, s.notes set_notes, s.machine_id, b.name brand, m.name machine_name, m.base_weight
+              s.exercise, s.weight, s.reps, s.completed, s.rpe, s.notes set_notes, s.machine_id, b.name brand, m.name machine_name, m.base_weight
             FROM workouts w LEFT JOIN sets s ON s.workout_id=w.id LEFT JOIN machines m ON m.id=s.machine_id LEFT JOIN brands b ON b.id=m.brand_id
             WHERE ($1::date IS NULL OR w.date >= $1::date) AND ($2::date IS NULL OR w.date <= $2::date)
             ORDER BY w.date, w.id, s.position, s.id`,
@@ -68,13 +68,16 @@ export function registerBackupRoutes(app: express.Express, pool: Pool, today: ()
           r.exercise,
           weight,
           r.reps,
-          weight === null ? null : Number((weight * r.reps).toFixed(2)),
+          // #744: a planned set has no volume, so the column adds up to the volume of the app.
+          weight === null || !r.completed ? null : Number((weight * r.reps).toFixed(2)),
           r.set_notes,
           r.machine_id,
           r.brand,
           r.machine_name,
           num(r.base_weight),
           r.workout_feedback,
+          r.completed === null ? null : String(r.completed),
+          num(r.rpe),
         ];
       }),
     ]);

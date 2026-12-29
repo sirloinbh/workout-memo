@@ -139,6 +139,11 @@ const baseOperations: Record<string, Operation> = {
     status: [201, 400, 409],
     headers: idempotencyKeyHeader,
   },
+  'PUT /api/goals/:id': {
+    summary: 'Replace a goal → the goal',
+    body: ['Goal', goalSchema],
+    status: [200, 400, 404],
+  },
   'DELETE /api/goals/:id': {
     summary: 'Delete a goal → { ok }',
     status: [200, 400, 404],
@@ -340,6 +345,11 @@ const baseOperations: Record<string, Operation> = {
     body: ['CardioGoal', cardioGoalSchema],
     status: [201, 400, 409],
     headers: idempotencyKeyHeader,
+  },
+  'PUT /api/cardio-goals/:id': {
+    summary: 'Replace a cardio goal → the goal',
+    body: ['CardioGoal', cardioGoalSchema],
+    status: [200, 400, 404],
   },
   'GET /api/cardio-goals/:id/suggestion': {
     summary: 'Next goal suggestion for that goal (not saved). suggestion: null if out of range',

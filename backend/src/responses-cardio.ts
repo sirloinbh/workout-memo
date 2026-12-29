@@ -154,6 +154,7 @@ export const cardioResponses: Responses = {
     'CardioGoalSuggestion',
     z.object({ goal_id: id, suggestion: z.object(goalFields).nullable() }),
   ],
+  'PUT /api/cardio-goals/:id': ['CardioGoalReplaced', cardioGoal],
   'DELETE /api/cardio-goals/:id': ['CardioGoalDeleted', okResponse],
   'GET /api/backup': ['BackupFile', backupFile],
   'POST /api/backup/preview': ['RestoreSummary', restoreSummary],

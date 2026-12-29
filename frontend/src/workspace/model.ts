@@ -1,4 +1,4 @@
-import type { Feedback } from '../../../shared/contract';
+import { addDays, type Feedback } from '../../../shared/contract';
 import { serviceToday } from '../lib/format';
 import type { NoticeValue } from '../lib/use-notice';
 
@@ -151,6 +151,8 @@ export function officialLabel(r: {
     (r.status === 'conflict' ? ' · Official sources disagree' : '')
   );
 }
+/** #757: Extend proposes an end date four weeks ahead, counted with today; the user can still change it. */
+export const extendedDeadline = (from: string) => addDays(from, 27);
 export type Goal = {
   id: number;
   exercise: string;

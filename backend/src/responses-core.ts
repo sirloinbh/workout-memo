@@ -174,6 +174,7 @@ export const coreResponses: Responses = {
   'DELETE /api/workouts/:id': ['Ok', okResponse],
   'GET /api/goals': ['GoalList', z.array(goalListItemSchema)],
   'POST /api/goals': ['GoalRecord', goalSchema],
+  'PUT /api/goals/:id': ['GoalReplaced', goalSchema],
   'DELETE /api/goals/:id': ['Ok', okResponse],
   'GET /api/body-measurements': ['BodyMeasurementList', z.array(bodyMeasurementSchema)],
   'POST /api/body-measurements': ['BodyMeasurementRecord', bodyMeasurementSchema],

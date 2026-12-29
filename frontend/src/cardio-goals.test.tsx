@@ -103,6 +103,32 @@ test('cardio goals show the current period, achieved periods and records', async
   expect(over.textContent).toMatch(/Weeks achieved 1 \/ 1 total/);
 });
 
+// #757
+test('an ended cardio goal is extended from its card, and an open one is edited', async () => {
+  const ui = mount([weekly, ended]);
+  render(<App />);
+  await openPage('My Goals', ui.user);
+  await within(section()).findByRole('heading', { level: 3, name: 'Weekly cardio 3 sessions' });
+  expect(
+    within(card('Weekly running 15 km')).queryByRole('button', { name: /^Extend/ }),
+  ).toBeNull();
+  await ui.user.click(screen.getByRole('button', { name: 'Extend Weekly cardio 3 sessions goal' }));
+  const dialog = () => within(screen.getByRole('dialog', { name: 'Edit cardio goal' }));
+  expect(dialog().getByLabelText('End date')).toHaveValue('2026-11-11');
+  await ui.user.click(dialog().getByRole('button', { name: 'Save cardio goal' }));
+  await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
+  await ui.user.click(screen.getByRole('button', { name: 'Edit Weekly running 15 km goal' }));
+  await ui.user.clear(dialog().getByLabelText('Goal distance (km)'));
+  await ui.user.type(dialog().getByLabelText('Goal distance (km)'), '20');
+  await ui.user.click(dialog().getByRole('button', { name: 'Save cardio goal' }));
+  await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
+  const puts = ui.requests.filter((r) => r.method === 'PUT');
+  expect(puts.map((r) => r.path)).toEqual(['/api/cardio-goals/3', '/api/cardio-goals/1']);
+  expect(puts[0]?.body).toMatchObject({ target_count: 3, deadline: '2026-11-11' });
+  expect(puts[1]?.body).toMatchObject({ target_distance_km: 20, deadline: '2026-10-25' });
+  expect(ui.posted).toEqual([]);
+});
+
 test('a new cardio goal sends only the targets of its type', async () => {
   const ui = mount([]);
   render(<App />);

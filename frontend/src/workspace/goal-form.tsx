@@ -26,12 +26,15 @@ import { fmt, today } from './model';
 // contract the server uses, and each one is linked to its field for screen readers.
 export function GoalForm({
   deadline,
+  initial,
   saving,
   error,
   names,
   onSave,
 }: {
   deadline: string;
+  /** #757: the goal to edit. */
+  initial?: GoalInput | undefined;
   saving: boolean;
   /** Why the last save failed; empty when it did not. */
   error: string;
@@ -46,7 +49,7 @@ export function GoalForm({
     formState: { errors, isSubmitted },
   } = useForm<GoalInput>({
     resolver: zodResolver(goalSchema),
-    defaultValues: { exercise: '', target_reps: 10, start_date: today(), deadline },
+    defaultValues: initial ?? { exercise: '', target_reps: 10, start_date: today(), deadline },
   });
   const exercise = watch('exercise') ?? '';
   // A picked suggestion or an accepted similar name, validated like typing once submitted.
@@ -74,10 +77,13 @@ export function GoalForm({
       </Label>
       {message('exercise')}
       <SimilarNameHint value={exercise} names={names} onReplace={rename} />
-      <GoalSuggestion
-        exercise={exercise}
-        apply={(weight) => setValue('target_weight', weight, { shouldValidate: true })}
-      />
+      {/* The suggestion builds on the latest goal, which may be the one being edited. */}
+      {!initial && (
+        <GoalSuggestion
+          exercise={exercise}
+          apply={(weight) => setValue('target_weight', weight, { shouldValidate: true })}
+        />
+      )}
       <div className="grid grid-cols-2 gap-x-3 md:gap-x-5 pointer-coarse:max-[480px]:grid-cols-1">
         <Label className={fieldLabel}>
           Goal total weight (kg)

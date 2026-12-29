@@ -78,6 +78,43 @@ test('deleting a goal asks first and removes only that card', async () => {
   ]);
 });
 
+// #757
+test('a goal is edited in place, and Extend proposes four more weeks for an ended one', async () => {
+  const ui = mount([
+    goal(1, 'Benchpress', '2026-12-31', false),
+    goal(2, 'Leg Press', '2026-10-10', false),
+  ]);
+  render(<App />);
+  await openPage('My Goals', ui.user);
+  await ui.user.click(await screen.findByRole('button', { name: 'Edit Benchpress goal' }));
+  let dialog = within(screen.getByRole('dialog', { name: 'Edit goal' }));
+  expect(dialog.getByLabelText('Exercise name')).toHaveValue('Benchpress');
+  expect(dialog.getByLabelText('End date')).toHaveValue('2026-12-31');
+  await ui.user.clear(dialog.getByLabelText('Goal total weight (kg)'));
+  await ui.user.type(dialog.getByLabelText('Goal total weight (kg)'), '105');
+  await ui.user.click(dialog.getByRole('button', { name: 'Save goal' }));
+  await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
+  const puts = () => ui.requests.filter((r) => r.method === 'PUT');
+  expect(puts()[0]?.path).toBe('/api/goals/1');
+  expect(puts()[0]?.body).toEqual({
+    exercise: 'Benchpress',
+    target_weight: 105,
+    target_reps: 10,
+    start_date: '2026-10-01',
+    deadline: '2026-12-31',
+  });
+
+  expect(screen.queryByRole('button', { name: 'Extend Benchpress goal' })).toBeNull();
+  await ui.user.click(screen.getByRole('button', { name: 'Extend Leg Press goal' }));
+  dialog = within(screen.getByRole('dialog', { name: 'Edit goal' }));
+  expect(dialog.getByLabelText('End date')).toHaveValue('2026-11-11');
+  await ui.user.click(dialog.getByRole('button', { name: 'Save goal' }));
+  await waitFor(() => expect(puts()).toHaveLength(2));
+  expect(puts()[1]?.path).toBe('/api/goals/2');
+  expect(puts()[1]?.body).toMatchObject({ start_date: '2026-10-01', deadline: '2026-11-11' });
+  expect(ui.requests.some((r) => r.method === 'POST')).toBe(false);
+});
+
 test('a cancelled delete sends nothing', async () => {
   const ui = mount([goal(1, 'Benchpress', '2026-12-31', false)]);
   render(<App />);

@@ -50,6 +50,7 @@ Error handling is done by the centrally managed file `backend/src/standard/http.
 | DELETE | `/api/workouts/:id`                | Delete a log and its sets → `{ ok: true }`                                                                                                                                                                                         |
 | GET    | `/api/goals`                       | Goal list with the server-evaluated `achieved` and `best_weight`                                                                                                                                                                   |
 | POST   | `/api/goals`                       | Create a goal → 201. `Idempotency-Key` optional                                                                                                                                                                                    |
+| PUT    | `/api/goals/:id`                   | Replace a goal → the goal                                                                                                                                                                                                          |
 | DELETE | `/api/goals/:id`                   | Delete a goal → `{ ok }`                                                                                                                                                                                                           |
 | GET    | `/api/routines`                    | Saved routines with the 84-day schedule (`schedule`)                                                                                                                                                                               |
 | POST   | `/api/routines`                    | Save a routine → 201 `{ id }`. `Idempotency-Key` optional                                                                                                                                                                          |
@@ -88,6 +89,7 @@ Error handling is done by the centrally managed file `backend/src/standard/http.
 | GET    | `/api/export/cardio.csv`           | CSV for cardio analysis (`?from&to` optional). Cannot be used for restore                                                                                                                                                          |
 | GET    | `/api/cardio-goals`                | Cardio goal list with the server-evaluated `achieved` and `progress`                                                                                                                                                               |
 | POST   | `/api/cardio-goals`                | Create a cardio goal → 201. `Idempotency-Key` optional                                                                                                                                                                             |
+| PUT    | `/api/cardio-goals/:id`            | Replace a cardio goal → the goal                                                                                                                                                                                                   |
 | DELETE | `/api/cardio-goals/:id`            | Delete a cardio goal → `{ ok: true }`                                                                                                                                                                                              |
 | GET    | `/api/cardio-goals/:id/suggestion` | Next goal suggestion for that goal (not saved). `suggestion: null` if out of range                                                                                                                                                 |
 | GET    | `/api/level`                       | The goal, its metrics, the current plan, results, the Lv0 to Lv11 ladder with computed status, plan changes, sub-goals and links (#561)                                                                                            |
@@ -151,11 +153,13 @@ The Level routes come from the central module `backend/src/standard/level.ts` (p
 - `official_weight_id` is the link to an official reference value. It does not change `base_weight`. If omitted in an update request the existing link is kept, and sending `null` removes the link.
 - `single_joint` (#84, boolean) says whether the machine is for a single-joint exercise. If omitted at creation it is `false`, and if omitted in an update the existing value is kept.
 
-### Goal `POST /api/goals`
+### Goal `POST /api/goals`, `PUT /api/goals/:id`
 
 `{ "exercise": "벤치프레스", "target_weight": 80, "target_reps": 5, "start_date": "2026-10-01", "deadline": "2026-12-31" }` (`벤치프레스` is "Bench Press")
 
 - `deadline` cannot be earlier than `start_date`. `best_weight` (#644) is the heaviest completed set of the same exercise with at least the target reps within the period (dates after today excluded), or `null` when there is none; `achieved` is `true` when `best_weight` reaches the target weight, which is the same as one completed set meeting both the weight and the reps.
+
+- PUT (#757) replaces the whole goal and writes an audit row with the goal before and after. `achieved` and `best_weight` follow the new target and dates on the next read, so an extended goal also counts the days between its old end date and today. Cardio goals work the same way.
 
 ### Exercise name candidates `GET /api/exercise-names` (#124)
 
@@ -281,7 +285,7 @@ The Level routes come from the central module `backend/src/standard/level.ts` (p
 - `best5k` and `best10k`: among running records whose distance is within ±2% of 5 km or 10 km (4.9 to 5.1 km, 9.8 to 10.2 km, boundaries included), the record with the shortest total time. It does not estimate by scaling the time of a longer record by pace (user decision 4 of 2026-11-08). If there is no such record it is `null`, and for the same time the earlier date wins.
 - This path is registered before `/api/cardio-sessions/:id` so that `records` is not read as an ID.
 
-### Cardio goals `GET` and `POST /api/cardio-goals`, `DELETE /api/cardio-goals/:id` (#116)
+### Cardio goals `GET` and `POST /api/cardio-goals`, `PUT` and `DELETE /api/cardio-goals/:id` (#116)
 
 - They are stored separately from strength goals (`/api/goals`). The evaluation criteria are a user decision of 2026-11-08 (comment on #116).
 - `goal_type` and the target values it needs:

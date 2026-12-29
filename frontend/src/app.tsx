@@ -209,6 +209,8 @@ function Workspace() {
     setSaving,
     onQueued: () => void offline.flush(),
     onSaved: async () => {
+      // #731: the save may have removed older edits of the log from the queue.
+      void offline.flush();
       void loadProgress();
       await refetchChanged(changed.workouts);
     },

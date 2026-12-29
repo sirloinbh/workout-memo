@@ -84,7 +84,8 @@ export function useOfflineSync({ onSynced }: { onSynced: () => void | Promise<un
         const entry = (await listQueue()).find((q) => q.key === key);
         if (entry) {
           const { error: _error, ...waiting } = entry;
-          await updateQueued(waiting);
+          // The user chose this edit, so it counts as made now: it may replace a newer save of the log (#731).
+          await updateQueued({ ...waiting, queuedAt: Date.now() });
         }
       } catch {
         // The entry stays rejected; the user can try again.

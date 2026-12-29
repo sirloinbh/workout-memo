@@ -11,6 +11,10 @@ const store: QueueStore = {
   all: () => Promise.resolve([...rows.values()]),
   put: (e) => Promise.resolve(void rows.set(e.key, e)),
   remove: (k) => Promise.resolve(void rows.delete(k)),
+  replace: (e, old) => {
+    for (const k of old) rows.delete(k);
+    return Promise.resolve(void rows.set(e.key, e));
+  },
 };
 let previous: QueueStore;
 let fail: boolean;
@@ -63,4 +67,20 @@ test('discard removes a rejected save', async () => {
   await waitFor(() => expect(result.current.rejected).toHaveLength(1));
   await act(() => result.current.discard('k'));
   expect(result.current.queue).toHaveLength(0);
+});
+
+test('retry of an older edit counts as made now, so it may replace the newer save (#731)', async () => {
+  rows.set('k', {
+    key: 'k',
+    path: '/workouts/5',
+    method: 'PUT',
+    body: JSON.stringify({ title: 'Legs', date: '2026-11-25', version: 2 }),
+    queuedAt: 1,
+    error: 'This phone saved the log again after this edit.',
+  });
+  const { result } = renderHook(() => useOfflineSync({ onSynced: vi.fn() }));
+  await waitFor(() => expect(result.current.rejected).toHaveLength(1));
+  const before = Date.now();
+  await act(() => result.current.retry('k'));
+  expect(at(result.current.rejected, 0).queuedAt).toBeGreaterThanOrEqual(before);
 });

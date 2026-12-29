@@ -4,7 +4,7 @@ import { exerciseKeySql } from './domain.js';
 import { newRecordsFor } from './records.js';
 import { withTransaction } from './standard/db.js';
 import { runAsUser } from './user-scope.js';
-import type { PushPayload, PushService } from './web-push.js';
+import type { PushDelivery, PushPayload, PushService } from './web-push.js';
 
 // #485: the weekly summary push. Sunday 21:00 Asia/Seoul (user decision, 2026-11-25), off until turned on, and
 // skipped in a week with no workouts. A week is Monday to Sunday (AGENTS.project.md).
@@ -13,6 +13,10 @@ const dayMs = 24 * hourMs;
 // Asia/Seoul has no daylight saving, so a fixed offset is exact.
 const seoulOffsetMs = 9 * hourMs;
 const sendHour = 21;
+// #747: a phone that is off on Sunday evening still gets the summary until Monday evening.
+export const summaryDelivery: PushDelivery = { ttlSeconds: 24 * 3600, urgency: 'normal' };
+// #747: after a failure the check runs again after these waits, as long as it is still Sunday evening.
+export const retryWaitsMs = [5, 10, 20, 40].map((minutes) => minutes * 60_000);
 // The longest delay setTimeout accepts.
 const maxTimerMs = 2 ** 31 - 1;
 
@@ -139,55 +143,100 @@ export function createWeeklySummary(
     return rows.map((row) => row.user_id);
   }
 
+  // #747: users whose claim of a week has to be given back, because nothing was sent. An entry stays while the database
+  // does not answer, and the next check tries again.
+  const toRelease = new Map<string, string>();
+  async function release() {
+    for (const [userId, week] of toRelease) {
+      await runAsUser(userId, () =>
+        pool.query(
+          'UPDATE weekly_summary_settings SET last_sent_week=NULL WHERE user_id=$1 AND last_sent_week=$2',
+          [userId, week],
+        ),
+      );
+      toRelease.delete(userId);
+    }
+  }
+
   /**
    * Sends the summary when it is due. Each user's week is claimed first (one UPDATE sets `last_sent_week` if the
    * summary is still on and the week not had), so a restart or two overlapping checks never send it twice. A week
-   * with no workouts is claimed too, and nothing is sent to that user. Returns how many users were notified.
+   * with no workouts is claimed too, and nothing is sent to that user. The claim is given back when the summary could
+   * not be built or no device was reached for a reason that can pass (#747). `sent` counts the users notified and
+   * `failed` the ones to try again.
    */
-  async function sendDue(): Promise<number> {
+  async function check(): Promise<{ week: string | null; sent: number; failed: number }> {
     const week = dueWeek(now());
-    if (!week || !push.enabled) return 0;
+    if (!week || !push.enabled) return { week, sent: 0, failed: 0 };
+    await release();
     // Each user is handled as that user: the claim, the numbers and the devices are the user's own rows, and a user
     // with no workout that week gets nothing.
     const results = await Promise.all(
       (await dueUsers(week)).map((userId) =>
-        runAsUser(userId, async () => {
+        runAsUser(userId, async (): Promise<'sent' | 'failed' | 'nothing'> => {
+          let claim = false;
           try {
             const claimed = await pool.query(
               `UPDATE weekly_summary_settings SET last_sent_week=$1
                WHERE user_id=$2 AND enabled AND (last_sent_week IS NULL OR last_sent_week < $1) RETURNING user_id`,
               [week, userId],
             );
-            if (!claimed.rows.length) return 0;
+            if (!claimed.rows.length) return 'nothing';
+            claim = true;
             const summary = await buildSummary(week, userId);
-            if (!summary) return 0;
-            await push.sendToUser(userId, summaryPayload(summary));
-            return 1;
+            if (!summary) return 'nothing';
+            const { delivered, retryable } = await push.sendToUser(
+              userId,
+              summaryPayload(summary),
+              summaryDelivery,
+            );
+            // One device that has it is enough: a retry would give it to that device twice.
+            if (delivered || !retryable) return 'sent';
           } catch (error) {
             log(`Weekly summary for one user failed: ${(error as Error).message}`);
-            return 0;
           }
+          if (claim) toRelease.set(userId, week);
+          return 'failed';
         }),
       ),
     );
-    return results.reduce<number>((sum, n) => sum + n, 0);
+    await release().catch((error: Error) =>
+      log(`Weekly summary claim not given back yet: ${error.message}`),
+    );
+    return {
+      week,
+      sent: results.filter((r) => r === 'sent').length,
+      failed: results.filter((r) => r === 'failed').length,
+    };
   }
+  const sendDue = async () => (await check()).sent;
 
   let timer: NodeJS.Timeout | null = null;
   const inFlight = new Set<Promise<unknown>>();
   let started = false;
+  let retries = 0;
 
-  function arm() {
+  function arm(waitMs: number) {
     if (!started) return;
-    timer = setTimeout(fire, Math.min(maxTimerMs, nextSendAt(now()) - now()));
+    timer = setTimeout(fire, Math.min(maxTimerMs, waitMs));
     timer.unref();
   }
   function fire() {
     timer = null;
     // Woken early by the timer cap: nothing is due, so just arm again.
-    const work = sendDue()
-      .catch((error: Error) => log(`Weekly summary failed: ${error.message}`))
-      .then(arm);
+    const work = check()
+      .then(
+        (result) => result.failed > 0,
+        (error: Error) => {
+          log(`Weekly summary failed: ${error.message}`);
+          return true;
+        },
+      )
+      .then((failed) => {
+        const wait = failed && dueWeek(now()) ? retryWaitsMs[retries] : undefined;
+        retries = wait === undefined ? 0 : retries + 1;
+        arm(wait ?? nextSendAt(now()) - now());
+      });
     inFlight.add(work);
     void work.then(() => inFlight.delete(work));
   }
@@ -216,12 +265,7 @@ export function createWeeklySummary(
     start(): () => Promise<void> {
       if (!push.enabled) return () => Promise.resolve();
       started = true;
-      const first = sendDue().catch((error: Error) =>
-        log(`Weekly summary failed: ${error.message}`),
-      );
-      inFlight.add(first);
-      void first.then(() => inFlight.delete(first));
-      arm();
+      fire();
       return async () => {
         started = false;
         if (timer) clearTimeout(timer);

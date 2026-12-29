@@ -164,6 +164,7 @@ export const coreResponses: Responses = {
   'POST /api/machines': ['MachineRecord', machineSchema],
   'PUT /api/machines/:id': ['MachineRecord', machineSchema],
   'GET /api/workouts': ['WorkoutList', z.array(workoutListItemSchema)],
+  'GET /api/workouts/:id': ['WorkoutListItem', workoutListItemSchema],
   'POST /api/workouts': ['WorkoutSaved', workoutSavedSchema],
   'PUT /api/workouts/:id': ['WorkoutSaved', workoutSavedSchema],
   'DELETE /api/workouts/:id': ['Ok', okResponse],

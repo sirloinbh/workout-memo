@@ -1,7 +1,7 @@
 import { useRef, useState } from 'react';
 
 import { feedbackLevels, fieldErrors, workoutSchema } from '../../../shared/contract';
-import { enqueueSave } from '../offline/queue';
+import { dropOlder, enqueueSave } from '../offline/queue';
 import { api, Unreachable } from './api';
 import { done, repeatTapWindow, withoutSetKeys, withSetKeys, type Workout } from './model';
 import type { NewRecord } from './new-records';
@@ -218,6 +218,7 @@ export function useWorkoutDraft({
     const path = '/workouts' + (editor.id ? '/' + editor.id : '');
     const method = editor.id ? 'PUT' : 'POST';
     let kept = false;
+    const madeAt = Date.now();
     try {
       const body = JSON.stringify(payload);
       const old = draft.current?.request;
@@ -227,6 +228,8 @@ export function useWorkoutDraft({
           : { key: retryKey(), body, path, method };
       kept = persist({ format: 1, savedAt: draft.current?.savedAt ?? Date.now(), editor, request });
       const saved = await api<{ records?: NewRecord[] }>(path, method, payload, request.key);
+      // #731: an older edit of this log may still wait on the phone; it must not replace this save later.
+      await dropOlder(path, madeAt);
       setNewRecords(saved?.records ?? []);
       persist(null);
       setRecovery(null);

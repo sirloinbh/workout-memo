@@ -8,12 +8,25 @@ import { dateRange, workoutSchema } from '../domain.js';
 import { newRecordsFor } from '../records.js';
 import { auditContext, writeAudit } from '../standard/audit.js';
 import { parseId } from '../standard/http.js';
-import { findRetry, insertSets, insertWorkout, listWorkouts, summary } from '../store/workouts.js';
+import {
+  findRetry,
+  getWorkout,
+  insertSets,
+  insertWorkout,
+  listWorkouts,
+  summary,
+} from '../store/workouts.js';
 import { inTransaction } from '../transaction.js';
 
 export function registerWorkoutRoutes(app: express.Express, pool: Pool) {
   app.get('/api/workouts', async (req, res) => {
     res.json(await listWorkouts(pool, dateRange.parse(req.query)));
+  });
+  // #731: the offline queue reads the current version of one log here when its edit conflicts.
+  app.get('/api/workouts/:id', async (req, res) => {
+    const workout = await getWorkout(pool, parseId(req.params['id'], 'journal'));
+    if (workout) res.json(workout);
+    else res.status(404).json({ error: 'Journal not found' });
   });
   for (const method of ['post', 'put'] as const)
     app[method]('/api/workouts' + (method === 'put' ? '/:id' : ''), async (req, res) => {

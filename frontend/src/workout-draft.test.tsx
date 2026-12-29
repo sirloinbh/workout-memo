@@ -3,6 +3,7 @@ import userEvent from '@testing-library/user-event';
 import { afterEach, expect, test, vi } from 'vitest';
 
 import { App } from './app';
+import { type QueuedSave, useQueueStore } from './offline/queue';
 import {
   type ApiRequest,
   deferred,
@@ -670,4 +671,44 @@ test('a page change keeps the open editor and its draft, so links need no guard'
   expect(titleInput()).toHaveValue('Recovery workout');
   expect(storageSize()).toBeGreaterThan(0);
   expect(question()).toBeNull();
+});
+
+test('a direct save drops an older edit of the same log that waits on the phone (#731)', async () => {
+  const rows = new Map<string, QueuedSave>();
+  const previous = useQueueStore({
+    all: () => Promise.resolve([...rows.values()]),
+    put: (e) => Promise.resolve(void rows.set(e.key, e)),
+    remove: (k) => Promise.resolve(void rows.delete(k)),
+    replace: (e) => Promise.resolve(void rows.set(e.key, e)),
+  });
+  try {
+    const ui = mount([
+      {
+        id: 7,
+        version: 2,
+        date: '2026-10-15',
+        title: 'Legs',
+        notes: '',
+        sets: [{ exercise: 'Squat', machine_id: null, weight: 100, reps: 5 }],
+      },
+    ]);
+    await loaded();
+    rows.set('older', {
+      key: 'older',
+      path: '/workouts/7',
+      method: 'PUT',
+      body: JSON.stringify({ title: 'Older edit', date: '2026-10-15', version: 2 }),
+      queuedAt: Date.now() - 1000,
+    });
+    await ui.user.click(await screen.findByRole('button', { name: 'Edit' }));
+    await ui.user.clear(titleInput());
+    await ui.user.type(titleInput(), 'Newer edit');
+    submit();
+    await saved();
+    expect([...rows.keys()]).toEqual([]);
+    await ui.flush();
+    expect(ui.mutations().map((m) => (m.body as Workout).title)).toEqual(['Newer edit']);
+  } finally {
+    useQueueStore(previous);
+  }
 });

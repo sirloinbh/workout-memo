@@ -34,11 +34,11 @@ export function SyncBadge({ sync }: { sync: Pick<OfflineSync, 'waiting' | 'rejec
 
 /** #476 / #483: each log still only on the phone, saves the server rejected (retry or discard), and what the last send replaced. */
 export function SyncStatus({ sync }: { sync: OfflineSync }) {
-  const { waiting, rejected, notice } = sync;
+  const { waiting, rejected, notice, sending } = sync;
   return (
     <>
       {waiting.length > 0 && (
-        <ul aria-label="Logs waiting to sync" className="mb-5 grid gap-1 text-body-sm">
+        <ul aria-label="Logs waiting to sync" className="mb-2 grid gap-1 text-body-sm">
           {waiting.map((w) => (
             <li
               key={w.key}
@@ -46,10 +46,23 @@ export function SyncStatus({ sync }: { sync: OfflineSync }) {
               className="rounded-md border border-border px-3 py-2 text-muted-foreground"
             >
               <span className="font-medium text-foreground">Waiting to sync</span> · {describe(w)}{' '}
-              is only on this phone. It is sent when you are back online.
+              is only on this phone. It is sent as soon as the server answers.
             </li>
           ))}
         </ul>
+      )}
+      {waiting.length > 0 && (
+        <Button
+          type="button"
+          variant="outline"
+          size="sm"
+          className="mb-5"
+          data-slot="send-now"
+          disabled={sending}
+          onClick={() => void sync.flush()}
+        >
+          {sending ? 'Sending…' : 'Send now'}
+        </Button>
       )}
       {notice && <Notice className="mb-5" notice={{ kind: 'status', text: notice }} />}
       {rejected.map((r) => (

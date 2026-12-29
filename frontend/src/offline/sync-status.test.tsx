@@ -21,6 +21,7 @@ function fake(queue: QueuedSave[]): OfflineSync {
     waiting: queue.filter((q) => !q.error),
     rejected: queue.filter((q) => q.error),
     notice: '',
+    sending: false,
     dismissNotice: vi.fn(),
     flush: vi.fn(),
     retry: vi.fn(),
@@ -65,4 +66,13 @@ test('a rejected save shows its error with retry and discard', async () => {
   expect(sync.retry).toHaveBeenCalledWith('bad');
   await userEvent.click(screen.getByRole('button', { name: 'Discard' }));
   expect(sync.discard).toHaveBeenCalledWith('bad');
+});
+
+test('waiting saves can be sent by hand, and the button is off while a send runs (#729)', async () => {
+  const sync = fake([entry('a'), entry('b')]);
+  const { rerender } = render(<SyncStatus sync={sync} />);
+  await userEvent.click(screen.getByRole('button', { name: 'Send now' }));
+  expect(sync.flush).toHaveBeenCalledOnce();
+  rerender(<SyncStatus sync={{ ...sync, sending: true }} />);
+  expect(screen.getByRole('button', { name: 'Sending…' })).toBeDisabled();
 });

@@ -1,5 +1,5 @@
 import { RequestError } from '../lib/api';
-import { api, Unreachable } from '../workspace/api';
+import { api } from '../workspace/api';
 import {
   isQueued,
   lastSavedAt,
@@ -16,11 +16,20 @@ export type SyncResult = {
   sent: number;
   /** Saves that replaced a copy edited on another device meanwhile (#476: last write wins). */
   replaced: { title: string; date: string }[];
-  /** The connection failed again; the rest of the queue is untouched. */
+  /** The server could not take a save now (#729); that save and the rest of the queue keep waiting. */
   offline: boolean;
 };
 
 const conflictText = 'edited on another device';
+// #729: only an answer that will be the same next time is a refusal. No answer, a 5xx, an ended session (401), a
+// timeout (408) and a rate limit (429) pass, so the save keeps waiting.
+const passing = [401, 408, 429];
+function isRefusal(e: unknown): boolean {
+  const cause = e instanceof RequestError ? e : e instanceof Error ? e.cause : undefined;
+  const status = cause instanceof RequestError ? cause.status : undefined;
+  return status !== undefined && status >= 400 && status < 500 && !passing.includes(status);
+}
+
 const olderEdit =
   'This phone saved the log again after this edit. Retry replaces that newer save with this older edit; Discard keeps the newer save.';
 
@@ -55,7 +64,7 @@ async function accepted(entry: QueuedSave) {
 
 /**
  * Sends the queued saves in order. A rejected save stays with its error and later saves still go out;
- * a lost connection stops the run. A queued edit that hits a version conflict is resent on top of the
+ * a failure that can pass (no connection, a server error, an ended session) stops the run. A queued edit that hits a version conflict is resent on top of the
  * server's current version, so the phone's copy wins and the caller can tell the user. That holds only against another
  * device: when this phone saved the same log after the edit was queued, the user chooses (#731).
  */
@@ -70,7 +79,7 @@ export async function flushQueue(): Promise<SyncResult> {
       await accepted(entry);
       result.sent++;
     } catch (e) {
-      if (e instanceof Unreachable) {
+      if (!isRefusal(e)) {
         result.offline = true;
         return result;
       }
@@ -106,7 +115,7 @@ export async function flushQueue(): Promise<SyncResult> {
           result.replaced.push({ title: payload.title, date: payload.date });
           continue;
         } catch (again) {
-          if (again instanceof Unreachable) {
+          if (!isRefusal(again)) {
             result.offline = true;
             return result;
           }

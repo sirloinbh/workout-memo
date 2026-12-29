@@ -115,6 +115,8 @@ export function useWorkoutDraft({
   const [storageWarning, setStorageWarning] = useState(initialDraft.warning);
   const [saveState, setSaveState] = useState('');
   const [saveError, setSaveError] = useState('');
+  /** #733: why the last save did not go through, in short, for the line beside the Save button. */
+  const [failure, setFailure] = useState('');
   const [newRecords, setNewRecords] = useState<NewRecord[]>([]);
   // Per-field messages from the shared contract, keyed like "sets.0.weight" (#64).
   const [issues, setIssues] = useState<Record<string, string>>({});
@@ -125,6 +127,11 @@ export function useWorkoutDraft({
   const [draftStatus, setDraftStatus] = useState<'idle' | 'saved' | 'error'>('idle');
   function persist(value: Draft | null) {
     draft.current = value;
+    // Without a draft there is no failed save to report; the next record starts clean.
+    if (!value) {
+      setSaveError('');
+      setFailure('');
+    }
     try {
       if (value) localStorage.setItem(draftKey, JSON.stringify(value));
       else localStorage.removeItem(draftKey);
@@ -226,6 +233,7 @@ export function useWorkoutDraft({
     setIssues(checked.success ? {} : fieldErrors(checked.error));
     if (!checked.success) {
       setSaveState('Check your input · Not sent to the server');
+      setFailure('Check your input · Not sent to the server');
       return false;
     }
     const ask = !answer && !!value.sets?.some((s) => !done(s));
@@ -236,6 +244,7 @@ export function useWorkoutDraft({
     setSaving(true);
     setSaveState('Saving…');
     setSaveError('');
+    setFailure('');
     const path = '/workouts' + (editor.id ? '/' + editor.id : '');
     const method = editor.id ? 'PUT' : 'POST';
     let kept = false;
@@ -280,12 +289,12 @@ export function useWorkoutDraft({
         persist(null);
         setRecovery(null);
         updateEditor(null);
-        setSaveError('');
         setSaveState('Saved on this phone · Will be sent as soon as the server answers');
         onQueued?.();
         return true;
       }
       setSaveState('Save failed · Unknown whether the server saved it');
+      setFailure('Save failed · ' + (e as Error).message);
       setSaveError(
         (e as Error).message +
           ' Your input stays on screen. Retry or check the server record. Saving after changing the content is handled as a separate request.' +
@@ -309,6 +318,7 @@ export function useWorkoutDraft({
     saveState,
     setSaveState,
     saveError,
+    failure,
     newRecords,
     issues,
     setIssues,

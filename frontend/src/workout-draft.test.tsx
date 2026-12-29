@@ -473,6 +473,38 @@ test('a failed save offers Retry save inside its alert banner', async () => {
   await saved();
 });
 
+// #733: the Save button is pinned at the bottom, far from the message at the top of a long workout.
+const footer = () => dialog().querySelector<HTMLElement>('[data-slot="editor-footer"]')!;
+
+test('a failed save says so beside the Save button, until the next try (#733)', async () => {
+  const ui = mount();
+  await fill(ui);
+  expect(footer()).not.toHaveTextContent(/failed/);
+  ui.conflict();
+  submit();
+  await waitFor(() =>
+    expect(footer()).toHaveTextContent(/Save failed · This record was edited on another device/),
+  );
+  expect(within(footer()).getByRole('button', { name: 'Save record' })).toBeEnabled();
+  // A discarded record takes its failure with it.
+  await ui.user.click(within(dialog()).getByRole('button', { name: 'Close' }));
+  await ui.user.click(await screen.findByRole('button', { name: 'Discard' }));
+  await ui.user.click(at(await screen.findAllByRole('button', { name: 'Log workout' }), 0));
+  expect(footer()).not.toHaveTextContent(/failed/);
+  expect(within(dialog()).queryByRole('button', { name: 'Retry save' })).toBeNull();
+});
+
+test('a refused input is named beside the Save button and its field gets focus (#733)', async () => {
+  const ui = mount();
+  await fill(ui);
+  fireEvent.change(at(weightInputs(), 0), { target: { value: '' } });
+  submit();
+  await waitFor(() => expect(weightInputs()[0]).toHaveFocus());
+  expect(weightInputs()[0]).toHaveAttribute('aria-invalid', 'true');
+  expect(footer()).toHaveTextContent('Check your input · Not sent to the server');
+  expect(ui.mutations()).toHaveLength(0);
+});
+
 // #109: offline, the user reads why the save failed and that the draft survives a reload.
 test('an offline save explains the lost connection and the kept draft instead of "Failed to fetch"', async () => {
   const ui = mount();

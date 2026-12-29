@@ -107,6 +107,12 @@ export function WorkoutEditor({
       }
     };
   }, [active]);
+  // #733: after a refused save the first wrong field gets focus, which also scrolls to it.
+  const form = useRef<HTMLFormElement>(null);
+  useEffect(() => {
+    if (Object.keys(issues).length)
+      form.current?.querySelector<HTMLElement>('[aria-invalid="true"]')?.focus();
+  }, [issues]);
   const title = editor.id ? 'Edit workout journal' : 'New workout record';
   // #585: closing with changes asks first; the local draft is what "Discard" deletes. Route links do not need a guard:
   // a page change parks the editor with its input (#754).
@@ -159,6 +165,7 @@ export function WorkoutEditor({
         </Button>
       </div>
       <form
+        ref={form}
         onSubmit={(e) => {
           e.preventDefault();
           void saveWorkout();
@@ -527,6 +534,16 @@ export function WorkoutEditor({
             data-slot="editor-footer"
             className="sticky bottom-0 z-10 border-t bg-background pt-3 pb-[max(0.75rem,env(safe-area-inset-bottom))] max-md:bottom-[calc(env(safe-area-inset-bottom)+3.5rem+1px)] max-md:pb-3"
           >
+            {/* #733: the full message is at the top of the form, out of sight from here. The status line and the alert
+                there announce it, so this copy has no role. */}
+            {draft.failure && (
+              <p
+                data-slot="save-failure"
+                className="mb-2 text-caption font-semibold text-destructive"
+              >
+                {draft.failure}
+              </p>
+            )}
             {/* #585: whether the input is kept as a draft in this browser while the person types. */}
             <div className="mb-2 flex items-center gap-2 text-caption text-muted-foreground">
               <span>Draft on this device</span>

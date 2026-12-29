@@ -10,7 +10,17 @@ export type QueuedSave = {
   queuedAt: number;
   /** Set when the server rejected the save; the entry then stays until the user discards it. */
   error?: string;
+  /** How many times the server answered this save with an error of its own (5xx), see `isSetAside` (#778). */
+  failures?: number;
 };
+
+/**
+ * #778: a save the server failed on this often no longer holds back the ones after it. It is still sent in every run,
+ * after the others, so an outage that ends needs no action by the user.
+ */
+export const setAsideAfter = 3;
+export const isSetAside = (entry: QueuedSave): boolean =>
+  !entry.error && (entry.failures ?? 0) >= setAsideAfter;
 
 export type QueueStore = {
   all(): Promise<QueuedSave[]>;

@@ -1,13 +1,15 @@
-import { afterEach, beforeEach, expect, test, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest';
 
 import { at } from '../test/at';
 import {
   dropOlder,
   enqueueSave,
+  isSetAside,
   listQueue,
   noteSaved,
   type QueuedSave,
   type QueueStore,
+  updateQueued,
   useQueueStore,
 } from './queue';
 import { flushQueue } from './sync';
@@ -232,4 +234,73 @@ test('a server error while a conflict is resolved leaves the edit waiting', asyn
       : json(409, { error: 'This record was edited on another device. Keep your draft.' });
   expect((await flushQueue()).offline).toBe(true);
   expect(at(await listQueue(), 0).error).toBeUndefined();
+});
+
+// #778: one save that always fails must not keep the later ones on the phone.
+describe('a save the server always fails on', () => {
+  const failing =
+    (...bad: string[]) =>
+    (_u: string, _m: string, key: string | null) =>
+      bad.includes(key ?? '')
+        ? json(500, { error: 'An error occurred' })
+        : json(201, { id: 2, version: 1 });
+  const add = (key: string, at: number) =>
+    enqueueSave({ key, path: '/workouts', method: 'POST', body: body({ title: key }) }, at);
+  const left = async () => (await listQueue()).map((q) => q.key);
+
+  test('is set aside after three errors, stays on the phone, and the others are stored', async () => {
+    await add('bad', 1);
+    await add('good', 2);
+    handler = failing('bad');
+    await flushQueue();
+    await flushQueue();
+    expect(await left()).toEqual(['bad', 'good']);
+    expect((await flushQueue()).sent).toBe(1);
+    expect(await left()).toEqual(['bad']);
+    const [entry] = await listQueue();
+    expect(entry && isSetAside(entry)).toBe(true);
+    expect(entry?.error).toBeUndefined();
+  });
+
+  test('is sent again after the others in later runs, so the end of an outage clears the queue', async () => {
+    await add('bad', 1);
+    handler = failing('bad', 'next');
+    for (let i = 0; i < 3; i++) await flushQueue();
+    await add('next', 2);
+    calls = [];
+    await flushQueue();
+    expect(
+      calls.map((c) => c.key),
+      'the run still stops at a save that is not set aside',
+    ).toEqual(['next']);
+    calls = [];
+    handler = failing();
+    expect(await flushQueue()).toEqual({ sent: 2, replaced: [], offline: false });
+    expect(calls.map((c) => c.key)).toEqual(['next', 'bad']);
+    expect(await left()).toEqual([]);
+  });
+
+  test('keeps a later save of the same log behind it', async () => {
+    const store = [
+      { ...queuedEdit('first', 'A'), queuedAt: 1, failures: 3 },
+      { ...queuedEdit('second', 'B'), queuedAt: 2 },
+      { ...queuedEdit('other', 'C'), path: '/workouts/6', queuedAt: 3 },
+    ];
+    for (const entry of store) await updateQueued(entry);
+    handler = failing('first');
+    expect((await flushQueue()).sent).toBe(1);
+    expect(calls.map((c) => c.key)).toEqual(['other', 'first']);
+    expect(await left()).toEqual(['first', 'second']);
+  });
+
+  test('a lost connection or an ended session does not count as an error of the save', async () => {
+    await add('k1', 1);
+    handler = () => json(401, { error: 'Sign in required' });
+    for (let i = 0; i < 4; i++) await flushQueue();
+    handler = () => {
+      throw new TypeError('Failed to fetch');
+    };
+    await flushQueue();
+    expect((await listQueue())[0]?.failures).toBeUndefined();
+  });
 });

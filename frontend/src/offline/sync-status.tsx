@@ -13,12 +13,36 @@ const describe = (entry: QueuedSave) => {
   }
 };
 
+/** Retry and Discard for one save that did not reach the server. */
+function EntryActions({ sync, entry }: { sync: OfflineSync; entry: QueuedSave }) {
+  return (
+    <span className="flex gap-2">
+      <Button type="button" size="sm" onClick={() => void sync.retry(entry.key)}>
+        Retry
+      </Button>
+      <Button
+        type="button"
+        variant="outline"
+        size="sm"
+        onClick={() => void sync.discard(entry.key)}
+      >
+        Discard
+      </Button>
+    </span>
+  );
+}
+
 /** #483: the app-shell count of logs that are only on the phone, and of saves the server rejected. */
-export function SyncBadge({ sync }: { sync: Pick<OfflineSync, 'waiting' | 'rejected'> }) {
-  const { waiting, rejected } = sync;
+export function SyncBadge({
+  sync,
+}: {
+  sync: Pick<OfflineSync, 'waiting' | 'setAside' | 'rejected'>;
+}) {
+  const { waiting, setAside, rejected } = sync;
+  const notSaved = setAside.length + rejected.length;
   const parts = [
     waiting.length ? `${waiting.length} waiting to sync` : '',
-    rejected.length ? `${rejected.length} not saved` : '',
+    notSaved ? `${notSaved} not saved` : '',
   ].filter(Boolean);
   if (!parts.length) return null;
   return (
@@ -34,7 +58,7 @@ export function SyncBadge({ sync }: { sync: Pick<OfflineSync, 'waiting' | 'rejec
 
 /** #476 / #483: each log still only on the phone, saves the server rejected (retry or discard), and what the last send replaced. */
 export function SyncStatus({ sync }: { sync: OfflineSync }) {
-  const { waiting, rejected, notice, sending } = sync;
+  const { waiting, setAside, rejected, notice, sending } = sync;
   return (
     <>
       {waiting.length > 0 && (
@@ -65,26 +89,14 @@ export function SyncStatus({ sync }: { sync: OfflineSync }) {
         </Button>
       )}
       {notice && <Notice className="mb-5" notice={{ kind: 'status', text: notice }} />}
+      {setAside.map((s) => (
+        <AlertBanner key={s.key} className="mb-5" action={<EntryActions sync={sync} entry={s} />}>
+          The server keeps failing on {describe(s)}. It stays on this phone and is sent again from
+          time to time.
+        </AlertBanner>
+      ))}
       {rejected.map((r) => (
-        <AlertBanner
-          key={r.key}
-          className="mb-5"
-          action={
-            <span className="flex gap-2">
-              <Button type="button" size="sm" onClick={() => void sync.retry(r.key)}>
-                Retry
-              </Button>
-              <Button
-                type="button"
-                variant="outline"
-                size="sm"
-                onClick={() => void sync.discard(r.key)}
-              >
-                Discard
-              </Button>
-            </span>
-          }
-        >
+        <AlertBanner key={r.key} className="mb-5" action={<EntryActions sync={sync} entry={r} />}>
           The server rejected {describe(r)}: {r.error}
         </AlertBanner>
       ))}

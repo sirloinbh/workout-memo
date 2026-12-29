@@ -146,6 +146,24 @@ describe('while a save waits for the server', () => {
     expect(sends()).toHaveLength(3);
   });
 
+  test('a save that is set aside is sent on the timer only, and Retry starts it afresh (#778)', async () => {
+    const { result } = await start();
+    await advance(15_000);
+    expect(sends()).toHaveLength(3);
+    expect(result.current.waiting).toHaveLength(0);
+    expect(result.current.setAside).toHaveLength(1);
+    await act(async () => {
+      await api('/goals');
+      await vi.advanceTimersByTimeAsync(0);
+    });
+    expect(sends()).toHaveLength(3);
+    await advance(20_000);
+    expect(sends()).toHaveLength(4);
+    status = 201;
+    await act(() => result.current.retry('k'));
+    expect(result.current.queue).toHaveLength(0);
+  });
+
   test('coming back to the foreground sends it at once', async () => {
     const { result } = await start();
     status = 201;

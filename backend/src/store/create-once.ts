@@ -22,11 +22,14 @@ export async function sendCreated<T extends { id: number }>(
   read: (db: Db, id: number) => Promise<T | undefined>,
 ) {
   const key = req.get('Idempotency-Key');
-  if (key !== undefined) z.guid().parse(key);
+  if (key === undefined) {
+    res.status(201).json(await insert(pool));
+    return;
+  }
+  z.guid().parse(key);
   const reply = await inTransaction(
     pool,
     async (client): Promise<{ status: number; body: unknown }> => {
-      if (key === undefined) return { status: 201, body: await insert(client) };
       const fingerprint = createHash('sha256')
         .update(JSON.stringify(['post', req.path, input]))
         .digest('hex');

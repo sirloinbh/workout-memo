@@ -94,11 +94,13 @@ export async function restore(client: PoolClient, backup: Backup, mode: 'merge' 
   await client.query(
     'LOCK TABLE brands, machines, workouts, sets, goals, routines, cardio_sessions, cardio_goals, body_measurements, exercise_body_parts, exercise_weight_steps, routine_rests IN EXCLUSIVE MODE',
   );
-  // #359: only a v4 file carries these tables, so only a v4 replace clears them.
+  // #359: only a v4 file carries these tables, so only a v4 replace clears them. routine_rests is not in this list
+  // (#746): the rests go with their routines (ON DELETE CASCADE), so a replace with any version deletes them.
   const v4Tables = ['body_measurements', 'exercise_body_parts', 'exercise_weight_steps'] as const;
   if (mode === 'replace') {
     for (const table of tables)
-      if (backup.version >= 4 || !(table === 'routine_rests' || v4Tables.some((v) => v === table)))
+      // Brands are shared by every user, so a replace keeps them (#746) and links to them by name below.
+      if (table !== 'brands' && (backup.version >= 4 || !v4Tables.some((v) => v === table)))
         t[table].deleted = (await client.query(`SELECT count(*)::int n FROM ${table}`)).rows[0].n;
     // Locked last, after the data tables, matching the order a workout save takes them.
     await client.query('LOCK TABLE workout_requests IN EXCLUSIVE MODE');
@@ -106,7 +108,7 @@ export async function restore(client: PoolClient, backup: Backup, mode: 'merge' 
     // was lost would wrongly believe its save exists. Clear keys in the same transaction;
     // a retry after the replace is then stored as a new workout.
     summary.retry_keys_cleared = (await client.query('DELETE FROM workout_requests')).rowCount ?? 0;
-    // Sets are removed by ON DELETE CASCADE.
+    // Sets and routine rests are removed by ON DELETE CASCADE.
     // #253 (B2): cardio goals are replaced too, so an older file without them leaves none.
     for (const table of [
       'cardio_goals',
@@ -115,7 +117,6 @@ export async function restore(client: PoolClient, backup: Backup, mode: 'merge' 
       'goals',
       'routines',
       'machines',
-      'brands',
       ...(backup.version >= 4 ? v4Tables : []),
     ])
       await client.query(`DELETE FROM ${table}`);

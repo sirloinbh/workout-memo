@@ -20,8 +20,9 @@ export const backupFormat = 'workout-memo-backup';
 // v3 (#253) adds data.cardio_goals. v1 and v2 files restore as backups without cardio goals; an
 // app older than v3 cannot restore a v3 file (2026-11-08 user decision B1).
 // v4 (#359) adds set completion and RPE, body measurements, body-part mappings, weight steps,
-// routine rests, and machines' official-weight links. A v1-v3 file restores as before: the tables
-// it does not carry are left untouched, even by "Replace all".
+// routine rests, and machines' official-weight links. A v1-v3 file restores as before: body
+// measurements, body-part mappings and weight steps are left untouched, even by "Replace all".
+// Routine rests are not (#746): "Replace all" deletes the routines, and their rests go with them.
 export const backupVersion = 4;
 const supportedBackupVersions = [1, 2, 3, 4] as const;
 export class BackupInvalid extends Error {}

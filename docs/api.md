@@ -102,7 +102,7 @@ Error handling is done by the centrally managed file `backend/src/standard/http.
 | GET    | `/api/export/workouts.csv`         | CSV for analysis (`?from&to` optional). Cannot be used for restore                                                                                                                                                                 |
 | GET    | `/api/backup`                      | JSON backup file for restore                                                                                                                                                                                                       |
 | POST   | `/api/backup/preview`              | Restore preview (the same procedure, then ROLLBACK)                                                                                                                                                                                |
-| POST   | `/api/backup/restore`              | Run a restore. `mode: "replace"` requires `confirm: "전체 교체"` (Korean for "full replace")                                                                                                                                       |
+| POST   | `/api/backup/restore`              | Run a restore. `mode: "replace"` requires `confirm: "Replace all"`                                                                                                                                                                 |
 
 The Level routes come from the central module `backend/src/standard/level.ts` (project-standards#1268, `docs/level-menu.md` there). Its input messages are in English, and the goal values are entered on the screen, never in this repository.
 

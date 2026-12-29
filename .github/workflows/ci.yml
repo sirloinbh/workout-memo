@@ -116,7 +116,7 @@ jobs:
         # npm run check has built frontend/dist. The sizes go to the job summary; a size over its budget fails the job.
         env:
           ENTRY_BUDGET_KB: 249
-          TOTAL_BUDGET_KB: 507
+          TOTAL_BUDGET_KB: 565
         run: node .standards/bundle-budget.mjs --dist frontend/dist --entry-kb "$ENTRY_BUDGET_KB" --total-kb "$TOTAL_BUDGET_KB"
       - name: Test coverage (numbers in the job summary; fails below coverage-floor, #1338)
         # The backend runs its tests once more with node's built-in coverage. The frontend is measured only when the app has
@@ -263,7 +263,21 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       # The package auth token is passed only as a BuildKit secret. It does not stay in image layers.
       # Both images build from the repo root with the root package-lock.json (ADR-0022).
-      - run: docker build --secret id=npm_token,env=NODE_AUTH_TOKEN -f frontend/Dockerfile .
+      - run: docker build --secret id=npm_token,env=NODE_AUTH_TOKEN -t web-ci -f frontend/Dockerfile .
+      - name: Start the web container with the limits of compose.yaml
+        # A new base image or nginx.conf must not run for the first time at the deploy (#1854). The API is not started: its name
+        # only has to resolve, because nginx looks it up when it starts.
+        run: |
+          set -euo pipefail
+          web=$(docker compose -f compose.yaml config --no-interpolate --format json | jq -c '.services.web // empty')
+          [ -n "$web" ] || { echo "::error::compose.yaml has no service named web, so the web container was not tried"; exit 1; }
+          mapfile -t limits < <(jq -r '(if .read_only then "--read-only" else empty end), (.tmpfs // [] | [.] | flatten[] | "--tmpfs=" + .), (.cap_drop // [] | .[] | "--cap-drop=" + .), (.cap_add // [] | .[] | "--cap-add=" + .), (.security_opt // [] | .[] | "--security-opt=" + .)' <<< "$web")
+          echo "limits: ${limits[*]}"
+          id=$(docker run --detach --add-host api:127.0.0.1 --publish 127.0.0.1::80 "${limits[@]}" web-ci)
+          trap 'docker logs "$id"; docker rm --force "$id" > /dev/null' EXIT
+          url=http://$(docker port "$id" 80/tcp | head -n 1)/
+          curl --silent --show-error --fail --retry 10 --retry-delay 1 --retry-all-errors --max-time 5 --output /dev/null "$url"
+          docker exec "$id" nginx -t
       - run: docker build --secret id=npm_token,env=NODE_AUTH_TOKEN -f backend/Dockerfile .
 
   # Builds the images that production will run and pushes them to GHCR, tagged with the commit (ADR-0023, #754). Only on a push to

@@ -452,7 +452,7 @@ test(
       assert.equal(preview.status, 200, 'Preview needs no confirmation');
       assert.equal(preview.data.tables.workouts.deleted, 1);
       assert.equal(preview.data.tables.sets.deleted, 1);
-      assert.equal(preview.data.tables.brands.deleted, backup.data.brands.length);
+      assert.equal(preview.data.tables.brands.deleted, 0, 'Brands are shared and stay (#746)');
       assert.deepEqual(await target.count(), before);
 
       const replaced = await target.api('/backup/restore', 'POST', {
@@ -1110,7 +1110,7 @@ test(
 );
 
 test(
-  'a v3 replace leaves the tables a v3 file does not carry untouched (#359)',
+  'a v3 replace keeps weight steps and counts the routine rests it deletes (#359, #746)',
   { skip },
   async () => {
     await isolated(async (source, target) => {
@@ -1124,18 +1124,97 @@ test(
         ...data
       } = v4.data;
       await target.pool.query("INSERT INTO exercise_weight_steps VALUES ('Keep', 5)");
+      const routine = await target.api('/routines', 'POST', routineInput(2));
+      assert.equal(routine.status, 201);
+      await target.pool.query(
+        "INSERT INTO routine_rests(routine_id, rest_date) VALUES ($1, '2024-03-02'), ($1, '2024-03-04')",
+        [routine.data.id],
+      );
+      const backup = { ...v4, version: 3, data };
+      const preview = await target.api('/backup/preview', 'POST', { mode: 'replace', backup });
+      assert.equal(preview.data.tables.routine_rests.deleted, 2);
       const replaced = await target.api('/backup/restore', 'POST', {
         mode: 'replace',
         confirm: 'Replace all',
-        backup: { ...v4, version: 3, data },
+        backup,
       });
       assert.equal(replaced.status, 200);
+      assert.equal(replaced.data.tables.routine_rests.deleted, 2);
+      assert.equal(
+        (await target.pool.query('SELECT count(*)::int n FROM routine_rests')).rows[0].n,
+        0,
+      );
       assert.equal(replaced.data.tables.exercise_weight_steps.deleted, 0);
       assert.equal(
         (await target.pool.query('SELECT count(*)::int n FROM exercise_weight_steps')).rows[0].n,
         1,
       );
     }, 2);
+  },
+);
+
+// #746: brands are shared, so another user's machine may use one. The API runs here on a role that row-level security
+// applies to; the setup below writes the other user's machine as the admin role.
+test(
+  "a replace keeps a brand that another user's machine uses, on a role bound by row-level security",
+  { skip },
+  async () => {
+    const role = `backup746_${String(process.pid)}`;
+    const admin = new Pool({ connectionString: url });
+    await admin.query(`CREATE ROLE ${role} LOGIN PASSWORD 'pw' NOSUPERUSER NOBYPASSRLS`);
+    const rolePools: Pool[] = [];
+    const asRole = (pool: Pool) => {
+      const roleUrl = new URL(url ?? '');
+      roleUrl.username = role;
+      roleUrl.password = 'pw';
+      const rolePool = new Pool({
+        connectionString: roleUrl.toString(),
+        options: `${pool.options.options ?? ''} -c app.user_id=user-a`,
+      });
+      rolePools.push(rolePool);
+      return rolePool;
+    };
+    try {
+      await isolated(
+        async (db) => {
+          const schema = (await db.pool.query('SELECT current_schema() s')).rows[0].s;
+          await db.pool.query(`GRANT USAGE ON SCHEMA ${schema} TO ${role}`);
+          await db.pool.query(`GRANT ALL ON ALL TABLES IN SCHEMA ${schema} TO ${role}`);
+          await db.pool.query(`GRANT ALL ON ALL SEQUENCES IN SCHEMA ${schema} TO ${role}`);
+          await seed(db.api);
+          await db.pool.query(
+            "INSERT INTO machines(brand_id, name, user_id) SELECT id, 'Other press', 'user-b' FROM brands WHERE name = 'Arsenal Strength'",
+          );
+          const brands = (await db.count())['brands'];
+          const { level: _level, ...data } = (await db.api('/backup')).data.data;
+          const backup = { ...(await db.api('/backup')).data, data };
+          const replaced = await db.api('/backup/restore', 'POST', {
+            mode: 'replace',
+            confirm: 'Replace all',
+            backup,
+          });
+          assert.equal(replaced.status, 200);
+          assert.equal(replaced.data.tables.machines.deleted, 2, 'Only the machines of user A');
+          assert.equal((await db.count())['brands'], brands);
+          assert.deepEqual(
+            (
+              await db.pool.query(
+                "SELECT b.name FROM machines m JOIN brands b ON b.id = m.brand_id WHERE m.user_id = 'user-b'",
+              )
+            ).rows,
+            [{ name: 'Arsenal Strength' }],
+          );
+          await Promise.all(rolePools.map((pool) => pool.end()));
+        },
+        1,
+        asRole,
+      );
+    } finally {
+      await Promise.all(rolePools.filter((pool) => !pool.ended).map((pool) => pool.end()));
+      await admin.query(`DROP OWNED BY ${role}`);
+      await admin.query(`DROP ROLE ${role}`);
+      await admin.end();
+    }
   },
 );
 

@@ -21,7 +21,7 @@ const summary = (mode: string, dry_run: boolean): Summary => ({
   mode,
   dry_run,
   tables: {
-    brands: { added: 0, skipped: 4, conflicts: 0, deleted: mode === 'replace' ? 4 : 0 },
+    brands: { added: 0, skipped: 4, conflicts: 0, deleted: 0 },
     machines: { added: 1, skipped: 0, conflicts: 1, deleted: mode === 'replace' ? 3 : 0 },
     workouts: { added: 7, skipped: 2, conflicts: 0, deleted: mode === 'replace' ? 5 : 0 },
     sets: { added: 21, skipped: 6, conflicts: 0, deleted: mode === 'replace' ? 15 : 0 },

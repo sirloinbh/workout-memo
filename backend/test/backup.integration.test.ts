@@ -599,6 +599,33 @@ for (const mode of ['merge', 'replace'] as const) {
   });
 }
 
+// #744: the CSV says which sets were only planned, and its volume adds up to the volume of the app.
+test('a planned set has no volume in the analysis CSV', { skip }, async () => {
+  await isolated(async (db) => {
+    const saved = await db.api('/workouts', 'POST', {
+      date: '2024-03-05',
+      title: 'Half done',
+      notes: '',
+      sets: [
+        { exercise: 'Row', machine_id: null, weight: 60.5, reps: 10, notes: '', rpe: 8.5 },
+        { exercise: 'Row', machine_id: null, weight: 70, reps: 10, notes: '', completed: false },
+      ],
+    });
+    assert.equal(saved.status, 201);
+    const rows = parseCsv((await db.api('/export/workouts.csv')).text);
+    const column = (name: string) => rows.slice(1).map((row) => row[at(rows, 0).indexOf(name)]);
+    assert.deepEqual(column('completed'), ['true', 'false']);
+    assert.deepEqual(column('rpe'), ['8.5', '']);
+    assert.deepEqual(column('volume_kg'), ['605', '']);
+    const activity = (await db.api('/workouts/activity?from=2024-03-01&to=2024-03-31'))
+      .data as unknown as { volume: number }[];
+    assert.equal(
+      column('volume_kg').reduce((sum, v) => sum + Number(v), 0),
+      activity.reduce((sum, day) => sum + day.volume, 0),
+    );
+  });
+});
+
 test(
   'analysis CSV is UTF-8 with escaping, formula guards, NULL cells and an optional date range',
   { skip },
@@ -629,6 +656,8 @@ test(
         'machine_name',
         'machine_base_weight_kg',
         'workout_feedback',
+        'completed',
+        'rpe',
       ]);
       assert.equal(rows.length, 1 + 6, 'One row per set');
       const col = (name: string) => at(rows, 0).indexOf(name);

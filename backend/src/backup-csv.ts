@@ -24,6 +24,9 @@ export const csvColumns = [
   'machine_base_weight_kg',
   // #83: appended so existing column positions stay the same.
   'workout_feedback',
+  // #744: appended for the same reason.
+  'completed',
+  'rpe',
 ];
 
 // #114: cardio sessions get their own CSV; the workouts CSV above keeps its columns.

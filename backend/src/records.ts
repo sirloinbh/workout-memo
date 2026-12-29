@@ -24,7 +24,7 @@ export type RecordRow = {
 };
 
 /**
- * rows: completed sets in chronological order (date, then id). A tie is not a record, sets on a machine whose base
+ * rows: completed sets in chronological order (date, log, then position in the log). A tie is not a record, sets on a machine whose base
  * weight is unconfirmed have no estimate and are skipped, and the first estimate of an exercise has nothing to beat.
  */
 export function findNewRecords(rows: RecordRow[], workoutId: number): NewRecord[] {
@@ -58,7 +58,7 @@ export async function newRecordsFor(db: Db, workoutId: number): Promise<NewRecor
      FROM sets s JOIN workouts w ON w.id=s.workout_id LEFT JOIN machines m ON m.id=s.machine_id
      WHERE s.completed AND ${exerciseKeySql('s.exercise')} IN (
        SELECT ${exerciseKeySql('t.exercise')} FROM sets t WHERE t.workout_id=$1 AND t.completed)
-     ORDER BY w.date, s.id`,
+     ORDER BY w.date, w.id, s.position`,
     [workoutId],
   );
   return findNewRecords(rows.rows as RecordRow[], workoutId);

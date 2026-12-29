@@ -19,3 +19,5 @@
   run in CI only.
 - Chrome at 390x844 and 1440x900, a production build with the fixed UI fixtures: the count and button per exercise, the
   question, focus back on Save record after Escape; no sideways scrolling.
+- The four `workout-editor` visual baselines come from the CI run 52554600974 of this branch. Only the "Completed n / m"
+  row with "Mark all done" is new in them; the other 52 images did not change.

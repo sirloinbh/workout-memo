@@ -115,15 +115,23 @@ export function useWorkoutDraft({
   const [storageWarning, setStorageWarning] = useState(initialDraft.warning);
   const [saveState, setSaveState] = useState('');
   const [saveError, setSaveError] = useState('');
+  /** #733: why the last save did not go through, in short, for the line beside the Save button. */
+  const [failure, setFailure] = useState('');
   const [newRecords, setNewRecords] = useState<NewRecord[]>([]);
   // Per-field messages from the shared contract, keyed like "sets.0.weight" (#64).
   const [issues, setIssues] = useState<Record<string, string>>({});
+  const [askUnfinished, setAskUnfinished] = useState(false);
   const draft = useRef<Draft | null>(initialDraft.draft);
   const workoutSaving = useRef(false);
   // #585: whether the draft in this browser is up to date, for the editor's autosave indicator.
   const [draftStatus, setDraftStatus] = useState<'idle' | 'saved' | 'error'>('idle');
   function persist(value: Draft | null) {
     draft.current = value;
+    // Without a draft there is no failed save to report; the next record starts clean.
+    if (!value) {
+      setSaveError('');
+      setFailure('');
+    }
     try {
       if (value) localStorage.setItem(draftKey, JSON.stringify(value));
       else localStorage.removeItem(draftKey);
@@ -178,6 +186,15 @@ export function useWorkoutDraft({
     sets[i] = { ...current, completed };
     setEditor({ ...latest, sets });
   }
+  /** #755: marks every given set done in one tap; like markSet it starts from the newest input. */
+  function markSetsDone(indexes: readonly number[]) {
+    const latest = draft.current?.editor ?? editor;
+    if (!latest?.sets) return;
+    setEditor({
+      ...latest,
+      sets: latest.sets.map((s, i) => (indexes.includes(i) ? { ...s, completed: true } : s)),
+    });
+  }
   /** #585: leaves the editor and deletes its local draft; for "Discard" in the unsaved-changes question. */
   function discardEditor() {
     if (workoutSaving.current) return;
@@ -192,12 +209,19 @@ export function useWorkoutDraft({
     if (editor)
       persist({ format: 1, savedAt: Date.now(), editor, request: draft.current?.request });
   }
-  /** Resolves true when the workout was saved on the server or queued on the phone. */
-  async function saveWorkout(): Promise<boolean> {
+  /**
+   * Resolves true when the workout was saved on the server or queued on the phone. #755: with sets not marked done it
+   * first asks (`askUnfinished`) and sends nothing; the answer calls it again.
+   */
+  async function saveWorkout(answer?: 'all-done' | 'as-is'): Promise<boolean> {
     if (!editor || workoutSaving.current) return false;
+    const value =
+      answer === 'all-done'
+        ? { ...editor, sets: (editor.sets ?? []).map((s) => ({ ...s, completed: true })) }
+        : editor;
     // #64: the server's schema checks the input first; nothing is sent while it is invalid.
     // An emptied weight or reps field is undefined; NaN makes the schema answer "Enter ... as a number" (#383).
-    const payload = withoutSetKeys(editor);
+    const payload = withoutSetKeys(value);
     const checked = workoutSchema.safeParse({
       ...payload,
       sets: payload.sets?.map((s) => ({
@@ -209,12 +233,18 @@ export function useWorkoutDraft({
     setIssues(checked.success ? {} : fieldErrors(checked.error));
     if (!checked.success) {
       setSaveState('Check your input · Not sent to the server');
+      setFailure('Check your input · Not sent to the server');
       return false;
     }
+    const ask = !answer && !!value.sets?.some((s) => !done(s));
+    setAskUnfinished(ask);
+    if (ask) return false;
+    updateEditorRaw(value);
     workoutSaving.current = true;
     setSaving(true);
     setSaveState('Saving…');
     setSaveError('');
+    setFailure('');
     const path = '/workouts' + (editor.id ? '/' + editor.id : '');
     const method = editor.id ? 'PUT' : 'POST';
     let kept = false;
@@ -226,7 +256,12 @@ export function useWorkoutDraft({
         old?.body === body && old.path === path && old.method === method
           ? old
           : { key: retryKey(), body, path, method };
-      kept = persist({ format: 1, savedAt: draft.current?.savedAt ?? Date.now(), editor, request });
+      kept = persist({
+        format: 1,
+        savedAt: draft.current?.savedAt ?? Date.now(),
+        editor: value,
+        request,
+      });
       const saved = await api<{ records?: NewRecord[] }>(path, method, payload, request.key);
       // #731: an older edit of this log may still wait on the phone; it must not replace this save later.
       await dropOlder(path, madeAt);
@@ -254,12 +289,12 @@ export function useWorkoutDraft({
         persist(null);
         setRecovery(null);
         updateEditor(null);
-        setSaveError('');
         setSaveState('Saved on this phone · Will be sent as soon as the server answers');
         onQueued?.();
         return true;
       }
       setSaveState('Save failed · Unknown whether the server saved it');
+      setFailure('Save failed · ' + (e as Error).message);
       setSaveError(
         (e as Error).message +
           ' Your input stays on screen. Retry or check the server record. Saving after changing the content is handled as a separate request.' +
@@ -283,12 +318,16 @@ export function useWorkoutDraft({
     saveState,
     setSaveState,
     saveError,
+    failure,
     newRecords,
     issues,
     setIssues,
     persist,
     renameSet,
     markSet,
+    markSetsDone,
+    askUnfinished,
+    setAskUnfinished,
     saveWorkout,
     discardEditor,
     retryDraft,

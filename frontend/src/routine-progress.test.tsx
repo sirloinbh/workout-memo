@@ -15,6 +15,7 @@ import { deferred, fixClock, json, mockApi } from './test/api';
 import { at, defined } from './test/at';
 import { findLive } from './test/live';
 import { openPage } from './test/nav';
+import { submitAsIs } from './test/save-workout';
 
 // Ported from backend/test/routine-progress-ui.test.ts (vm hook harness) to a real
 // DOM. The server is simulated with the real progress functions so previews match
@@ -109,7 +110,7 @@ function mount(
   function submit() {
     const form = document.querySelector('form');
     expect(form, 'journal form is open').toBeTruthy();
-    fireEvent.submit(form!);
+    submitAsIs(form);
   }
   return {
     requests: api.requests,

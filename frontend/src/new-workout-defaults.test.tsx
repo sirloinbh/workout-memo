@@ -7,6 +7,7 @@ import type { Progress } from './progress-data';
 import { fixClock, json, mockApi } from './test/api';
 import { at } from './test/at';
 import { openPage } from './test/nav';
+import { submitAsIs } from './test/save-workout';
 
 // #82: a new journal defaults to today (Asia/Seoul), a date title and today's routine sets.
 // The device clock is 2026-10-14 UTC while Seoul is already Thursday 2026-10-15.
@@ -106,7 +107,7 @@ test("today's routine fills the sets with exercise, machine, total kg and reps",
   expect(values('Total weight kg')).toEqual(['150', '150', '100']);
   expect(values('Reps')).toEqual(['10', '10', '10']);
   expect(inputs('Journal title')[0]).toHaveValue('Thu, Oct 15');
-  fireEvent.submit(dialog().querySelector('form')!);
+  submitAsIs(dialog().querySelector('form'));
   await waitFor(() =>
     expect(ui.requests.some((r) => r.method === 'POST' && r.path === '/api/workouts')).toBe(true),
   );

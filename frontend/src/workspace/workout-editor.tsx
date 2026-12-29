@@ -32,6 +32,7 @@ import {
   statusNotice,
   weightStep,
 } from './model';
+import { UnfinishedSetsDialog } from './unfinished-sets-dialog';
 import type { WorkoutDraftState } from './use-workout-draft';
 
 /**
@@ -64,6 +65,7 @@ export function WorkoutEditor({
   const invalid = (key: string) => invalidProps(key, issues[key]);
   const issue = (key: string) => <FieldError name={key}>{issues[key]}</FieldError>;
   const heading = useRef<HTMLHeadingElement>(null);
+  const saveButton = useRef<HTMLButtonElement>(null);
   // The editor as it is now, for an Undo pressed some seconds after a set was deleted. Null once this editor closes.
   const latest = useRef<typeof editor | null>(editor);
   useEffect(() => {
@@ -105,6 +107,12 @@ export function WorkoutEditor({
       }
     };
   }, [active]);
+  // #733: after a refused save the first wrong field gets focus, which also scrolls to it.
+  const form = useRef<HTMLFormElement>(null);
+  useEffect(() => {
+    if (Object.keys(issues).length)
+      form.current?.querySelector<HTMLElement>('[aria-invalid="true"]')?.focus();
+  }, [issues]);
   const title = editor.id ? 'Edit workout journal' : 'New workout record';
   // #585: closing with changes asks first; the local draft is what "Discard" deletes. Route links do not need a guard:
   // a page change parks the editor with its input (#754).
@@ -127,9 +135,9 @@ export function WorkoutEditor({
   const requestClose = () => unsaved.guard(draft.dirty ? discard : close);
   const escape = useRef<(e: KeyboardEvent) => void>(() => {});
   escape.current = (e) => {
-    // While the question is open, Escape belongs to it (it keeps editing).
-    if (active && e.key === 'Escape' && !e.defaultPrevented && !saving && !unsaved.dialogProps.open)
-      requestClose();
+    // While a question is open, Escape belongs to it (it keeps editing).
+    const asking = unsaved.dialogProps.open || draft.askUnfinished;
+    if (active && e.key === 'Escape' && !e.defaultPrevented && !saving && !asking) requestClose();
   };
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => escape.current(e);
@@ -157,6 +165,7 @@ export function WorkoutEditor({
         </Button>
       </div>
       <form
+        ref={form}
         onSubmit={(e) => {
           e.preventDefault();
           void saveWorkout();
@@ -179,7 +188,8 @@ export function WorkoutEditor({
                 variant="outline"
                 size="sm"
                 disabled={saving}
-                onClick={() => void saveWorkout()}
+                // The question about unfinished sets was answered before the first try.
+                onClick={() => void saveWorkout('as-is')}
               >
                 Retry save
               </Button>
@@ -239,6 +249,7 @@ export function WorkoutEditor({
             const first = nth(group.indexes, 0);
             const head = nth(editor.sets ?? [], first);
             const lastIndex = group.indexes.at(-1)!;
+            const doneCount = group.indexes.filter((i) => done(nth(editor.sets ?? [], i))).length;
             // The group's machine and name apply to every set in it.
             const patchGroup = (patch: Partial<SetRow>) =>
               setEditor({
@@ -314,6 +325,21 @@ export function WorkoutEditor({
                       {setReference(progress, head.exercise)}
                     </p>
                   )}
+                </div>
+                <div className="mb-3 flex items-center justify-between gap-3">
+                  <span className="text-meta text-muted-foreground">
+                    Completed {doneCount} / {group.indexes.length}
+                  </span>
+                  <Button
+                    type="button"
+                    variant="outline"
+                    size="sm"
+                    aria-label={`Mark all ${head.exercise || 'exercise'} sets done`}
+                    disabled={doneCount === group.indexes.length}
+                    onClick={() => draft.markSetsDone(group.indexes)}
+                  >
+                    Mark all done
+                  </Button>
                 </div>
                 {group.indexes.map((i) => {
                   const s = nth(editor.sets ?? [], i);
@@ -508,6 +534,16 @@ export function WorkoutEditor({
             data-slot="editor-footer"
             className="sticky bottom-0 z-10 border-t bg-background pt-3 pb-[max(0.75rem,env(safe-area-inset-bottom))] max-md:bottom-[calc(env(safe-area-inset-bottom)+3.5rem+1px)] max-md:pb-3"
           >
+            {/* #733: the full message is at the top of the form, out of sight from here. The status line and the alert
+                there announce it, so this copy has no role. */}
+            {draft.failure && (
+              <p
+                data-slot="save-failure"
+                className="mb-2 text-caption font-semibold text-destructive"
+              >
+                {draft.failure}
+              </p>
+            )}
             {/* #585: whether the input is kept as a draft in this browser while the person types. */}
             <div className="mb-2 flex items-center gap-2 text-caption text-muted-foreground">
               <span>Draft on this device</span>
@@ -516,13 +552,20 @@ export function WorkoutEditor({
                 onRetry={draft.retryDraft}
               />
             </div>
-            <Button type="submit" className="w-full" disabled={saving}>
+            <Button ref={saveButton} type="submit" className="w-full" disabled={saving}>
               {saving && <Spinner size="sm" aria-hidden />}
               {saving ? 'Saving…' : 'Save record'}
             </Button>
           </div>
         </fieldset>
       </form>
+      <UnfinishedSetsDialog
+        open={active && draft.askUnfinished}
+        count={editor.sets?.filter((s) => !done(s)).length ?? 0}
+        onCancel={() => draft.setAskUnfinished(false)}
+        onAnswer={(answer) => void saveWorkout(answer)}
+        returnFocusRef={saveButton}
+      />
       <UnsavedChangesDialog
         {...unsaved.dialogProps}
         open={active && unsaved.dialogProps.open}

@@ -5,6 +5,7 @@ import { beforeEach, expect, test } from 'vitest';
 import { App } from './app';
 import { fixClock, json, mockApi } from './test/api';
 import { at } from './test/at';
+import { submitAsIs } from './test/save-workout';
 
 // #532: one memo per workout, written when finishing it. Set memos saved earlier are kept and shown, not edited.
 beforeEach(() => {
@@ -63,7 +64,7 @@ test('an older set memo stays visible read-only and is saved unchanged, together
   await user.type(memo, 'New memo');
   // A new set does not copy the older set's memo.
   await user.click(within(editor).getByRole('button', { name: 'Add set' }));
-  await user.click(within(editor).getByRole('button', { name: 'Save record' }));
+  submitAsIs(editor.querySelector('form'));
   await waitFor(() => expect(api.requests.some((r) => r.method === 'PUT')).toBe(true));
   const body = api.requests.find((r) => r.method === 'PUT')!.body as {
     notes: string;

@@ -6,6 +6,7 @@ import { App } from './app';
 import { fixClock, json, mockApi } from './test/api';
 import { at, defined } from './test/at';
 import { openFromSettings, openPage } from './test/nav';
+import { submitAsIs } from './test/save-workout';
 
 // #64: forms validate with the shared contract before anything is sent.
 function mount() {
@@ -85,7 +86,7 @@ test('the journal form marks the invalid set fields and keeps the input unsent',
   // #531: a second exercise starts with an empty name of its own.
   await ui.user.click(within(dialog).getByRole('button', { name: 'Add another exercise' }));
   // Bypasses native constraints so the contract itself is what rejects the input.
-  fireEvent.submit(dialog.querySelector('form')!);
+  submitAsIs(dialog.querySelector('form'));
   expectInvalid(
     defined(
       await within(dialog)
@@ -110,7 +111,7 @@ test('the journal form marks the invalid set fields and keeps the input unsent',
   fireEvent.change(at(within(dialog).getAllByLabelText('Exercise name'), 1), {
     target: { value: 'Squat' },
   });
-  fireEvent.submit(dialog.querySelector('form')!);
+  submitAsIs(dialog.querySelector('form'));
   await waitFor(() => expect(ui.posts('/api/workouts')).toHaveLength(1));
   expect((at(ui.posts('/api/workouts'), 0).body as { sets: unknown[] }).sets).toHaveLength(4);
 });

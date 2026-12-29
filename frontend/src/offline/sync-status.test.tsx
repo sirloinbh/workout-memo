@@ -2,7 +2,7 @@ import { render, screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { expect, test, vi } from 'vitest';
 
-import type { QueuedSave } from './queue';
+import { isSetAside, type QueuedSave, setAsideAfter } from './queue';
 import { SyncBadge, SyncStatus } from './sync-status';
 import type { OfflineSync } from './use-offline-sync';
 
@@ -18,7 +18,8 @@ const entry = (key: string, extra: Partial<QueuedSave> = {}): QueuedSave => ({
 function fake(queue: QueuedSave[]): OfflineSync {
   return {
     queue,
-    waiting: queue.filter((q) => !q.error),
+    waiting: queue.filter((q) => !q.error && !isSetAside(q)),
+    setAside: queue.filter(isSetAside),
     rejected: queue.filter((q) => q.error),
     notice: '',
     sending: false,
@@ -66,6 +67,24 @@ test('a rejected save shows its error with retry and discard', async () => {
   expect(sync.retry).toHaveBeenCalledWith('bad');
   await userEvent.click(screen.getByRole('button', { name: 'Discard' }));
   expect(sync.discard).toHaveBeenCalledWith('bad');
+});
+
+test('a save that is set aside is shown apart from the waiting ones, with retry and discard (#778)', async () => {
+  const sync = fake([entry('stuck', { failures: setAsideAfter }), entry('a')]);
+  render(
+    <>
+      <SyncBadge sync={sync} />
+      <SyncStatus sync={sync} />
+    </>,
+  );
+  expect(screen.getByRole('status')).toHaveTextContent('1 waiting to sync · 1 not saved');
+  expect(screen.getByRole('alert')).toHaveTextContent(
+    /keeps failing on Legs \(2026-11-25\)\. It stays on this phone/,
+  );
+  await userEvent.click(screen.getByRole('button', { name: 'Retry' }));
+  expect(sync.retry).toHaveBeenCalledWith('stuck');
+  await userEvent.click(screen.getByRole('button', { name: 'Discard' }));
+  expect(sync.discard).toHaveBeenCalledWith('stuck');
 });
 
 test('waiting saves can be sent by hand, and the button is off while a send runs (#729)', async () => {

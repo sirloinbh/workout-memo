@@ -30,7 +30,7 @@ export function GoalsPage({
   to: string;
   exerciseNames: readonly string[];
 }) {
-  // #576: the page owns its header, its editor and its writes; only the goal lists refetch.
+  // #576: the page owns its header and its deletes; the dialog owns its save. Only the goal lists refetch.
   const write = useWrite();
   const saving = write.saving;
   const [editing, setEditing] = useState(false);
@@ -110,21 +110,32 @@ export function GoalsPage({
       <CardioGoals deadline={to} />
       {deleting.dialog}
       {editing && (
-        <Modal title="Progressive overload goals" close={() => setEditing(false)}>
-          <GoalForm
-            deadline={to}
-            saving={saving}
-            names={exerciseNames}
-            onSave={(goal) =>
-              void write.run(
-                () => api('/goals', 'POST', goal),
-                () => setEditing(false),
-                changed.goals,
-              )
-            }
-          />
-        </Modal>
+        <GoalDialog deadline={to} names={exerciseNames} close={() => setEditing(false)} />
       )}
     </>
+  );
+}
+
+/** #734: the write lives with the open dialog, so its error shows there and is gone when it opens again. */
+function GoalDialog({
+  deadline,
+  names,
+  close,
+}: {
+  deadline: string;
+  names: readonly string[];
+  close: () => void;
+}) {
+  const write = useWrite();
+  return (
+    <Modal title="Progressive overload goals" close={close}>
+      <GoalForm
+        deadline={deadline}
+        saving={write.saving}
+        error={write.error}
+        names={names}
+        onSave={(goal) => void write.run(() => api('/goals', 'POST', goal), close, changed.goals)}
+      />
+    </Modal>
   );
 }

@@ -2,6 +2,7 @@ import { RequestError } from '../lib/api';
 import { api } from '../workspace/api';
 import {
   isQueued,
+  isSetAside,
   lastSavedAt,
   listQueue,
   noteSaved,
@@ -16,7 +17,7 @@ export type SyncResult = {
   sent: number;
   /** Saves that replaced a copy edited on another device meanwhile (#476: last write wins). */
   replaced: { title: string; date: string }[];
-  /** The server could not take a save now (#729); that save and the rest of the queue keep waiting. */
+  /** The server could not take a save now (#729); it keeps waiting, and so do the ones after it unless it is set aside. */
   offline: boolean;
 };
 
@@ -24,9 +25,12 @@ const conflictText = 'edited on another device';
 // #729: only an answer that will be the same next time is a refusal. No answer, a 5xx, an ended session (401), a
 // timeout (408) and a rate limit (429) pass, so the save keeps waiting.
 const passing = [401, 408, 429];
-function isRefusal(e: unknown): boolean {
+function statusOf(e: unknown): number | undefined {
   const cause = e instanceof RequestError ? e : e instanceof Error ? e.cause : undefined;
-  const status = cause instanceof RequestError ? cause.status : undefined;
+  return cause instanceof RequestError ? cause.status : undefined;
+}
+function isRefusal(e: unknown): boolean {
+  const status = statusOf(e);
   return status !== undefined && status >= 400 && status < 500 && !passing.includes(status);
 }
 
@@ -57,6 +61,14 @@ async function reject(entry: QueuedSave, error: string) {
   if (await isQueued(entry.key)) await updateQueued({ ...entry, error });
 }
 
+/** Counts a server error against the entry (#778). Resolves true when the entry is set aside and the run goes on. */
+async function failedAside(entry: QueuedSave, e: unknown): Promise<boolean> {
+  if ((statusOf(e) ?? 0) < 500) return false;
+  const next = { ...entry, failures: (entry.failures ?? 0) + 1 };
+  if (await isQueued(entry.key)) await updateQueued(next);
+  return isSetAside(next);
+}
+
 async function accepted(entry: QueuedSave) {
   noteSaved(entry.path, entry.queuedAt);
   await removeQueued(entry.key);
@@ -64,13 +76,23 @@ async function accepted(entry: QueuedSave) {
 
 /**
  * Sends the queued saves in order. A rejected save stays with its error and later saves still go out;
- * a failure that can pass (no connection, a server error, an ended session) stops the run. A queued edit that hits a version conflict is resent on top of the
- * server's current version, so the phone's copy wins and the caller can tell the user. That holds only against another
+ * a failure that can pass (no connection, a server error, an ended session) stops the run, except for a save that is set
+ * aside (#778): the run goes on with the saves of other logs. Set-aside saves go last.
+ * A queued edit that hits a version conflict is resent on top of the server's current version, so the phone's copy wins and the caller can tell the user. That holds only against another
  * device: when this phone saved the same log after the edit was queued, the user chooses (#731).
  */
 export async function flushQueue(): Promise<SyncResult> {
   const result: SyncResult = { sent: 0, replaced: [], offline: false };
-  for (const entry of await listQueue()) {
+  const all = await listQueue();
+  // A later save of a log waits for an earlier one of it, so the two never change places.
+  const behind = (entry: QueuedSave) =>
+    entry.method === 'PUT' && all.some((q) => isSetAside(q) && q.path === entry.path);
+  const failed = new Set<string>();
+  for (const entry of [
+    ...all.filter((q) => !behind(q) && !isSetAside(q)),
+    ...all.filter((q) => behind(q) || isSetAside(q)),
+  ]) {
+    if (entry.method === 'PUT' && failed.has(entry.path)) continue;
     // The list was read at the start; a newer save of the same log may have removed this entry since (#731).
     if (entry.error || !(await isQueued(entry.key))) continue;
     const payload = JSON.parse(entry.body) as { title: string; date: string; version?: number };
@@ -81,7 +103,9 @@ export async function flushQueue(): Promise<SyncResult> {
     } catch (e) {
       if (!isRefusal(e)) {
         result.offline = true;
-        return result;
+        if (!(await failedAside(entry, e))) return result;
+        failed.add(entry.path);
+        continue;
       }
       const message = e instanceof Error ? e.message : 'The save was rejected';
       if (
@@ -117,7 +141,9 @@ export async function flushQueue(): Promise<SyncResult> {
         } catch (again) {
           if (!isRefusal(again)) {
             result.offline = true;
-            return result;
+            if (!(await failedAside(live, again))) return result;
+            failed.add(live.path);
+            continue;
           }
           await reject(live, again instanceof Error ? again.message : 'The save was rejected');
           continue;

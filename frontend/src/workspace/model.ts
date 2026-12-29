@@ -108,7 +108,7 @@ export type Machine = {
   official_basis?: OfficialWeight['basis'];
   official_source_url?: string | null;
   official_checked_date?: string | null;
-  // #84: single-joint machines use the single-joint rest.
+  // #84: whether the machine is for a single-joint exercise; shown in the list only.
   single_joint?: boolean;
 };
 // Manufacturer starting resistance (no plates). Reference only: never added to a set total.

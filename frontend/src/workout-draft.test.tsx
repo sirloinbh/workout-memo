@@ -184,7 +184,9 @@ async function fill(ui: UI) {
   await ui.user.click(at(screen.getAllByRole('button', { name: 'Log workout' }), 0));
   // #28: the editor starts with three sets; these scenarios save a single valid set.
   for (let i = 0; i < 2; i++)
-    await ui.user.click(at(within(dialog()).getAllByRole('button', { name: 'Delete set' }), 0));
+    await ui.user.click(
+      at(within(dialog()).getAllByRole('button', { name: /^Delete set \d+$/ }), 0),
+    );
   expect(exerciseInputs()).toHaveLength(1);
   // #82: the title starts as today's date; these scenarios replace it.
   await ui.user.clear(titleInput());

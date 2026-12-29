@@ -228,8 +228,7 @@ export function MachineEditor({
             htmlFor="machine-single-joint"
             className="mb-0 flex-row text-meta font-normal text-foreground"
           >
-            Single-joint exercise machine (uses the single-joint default rest when a set is
-            completed)
+            Single-joint exercise machine
           </Label>
         </div>
         {write.error && <AlertBanner className="mb-3">{write.error}</AlertBanner>}

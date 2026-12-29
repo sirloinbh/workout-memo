@@ -1,13 +1,14 @@
 import { keepPreviousData, useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { Scale } from 'lucide-react';
-import React, { useEffect, useState } from 'react';
+import React, { type MouseEvent, useEffect, useRef, useState } from 'react';
 
 import { fieldLabel, formHint as hint, touchText } from './components/form-styles';
 import { List, ListItem } from './components/list';
+import { Modal, ModalFooter } from './components/modal';
 import { AlertBanner } from './components/ui/alert-banner';
 import { Badge } from './components/ui/badge';
 import { Button } from './components/ui/button';
-import { Card, CardContent, CardHeader, CardTitle } from './components/ui/card';
+import { Card, CardHeader, CardTitle } from './components/ui/card';
 import { EmptyState } from './components/ui/empty-state';
 import { Input } from './components/ui/input';
 import { Label } from './components/ui/label';
@@ -15,11 +16,14 @@ import { Notice } from './components/ui/notice';
 import { PageHeader } from './components/ui/page-header';
 import { SkeletonList } from './components/ui/skeleton';
 import { Spinner } from './components/ui/spinner';
+import { UnsavedChangesDialog } from './components/unsaved-changes/unsaved-changes-dialog';
+import { useUnsavedChanges } from './components/unsaved-changes/use-unsaved-changes';
 import { useConfirmDelete } from './components/use-confirm-delete';
 import { InbodyImport } from './inbody-import';
 import { requestJson } from './lib/api';
 import { serviceToday } from './lib/format';
 import { AddIcon } from './lib/icons';
+import { useReturnFocus } from './lib/use-return-focus';
 import { cn } from './lib/utils';
 import { RangeLineChart } from './range-line-chart';
 
@@ -80,10 +84,25 @@ export function BodyMeasurements({
   useEffect(() => setError(''), [query.dataUpdatedAt]);
   const error = actionError || (query.error?.message ?? '');
   const [draft, setDraft] = useState<Draft | null>(null);
+  // What the open form started with; it is unsaved while it differs (#739).
+  const [initial, setInitial] = useState<Draft | null>(null);
   const [formError, setFormError] = useState('');
   const [saving, setSaving] = useState(false);
   const [status, setStatus] = useState('');
   const [importing, setImporting] = useState(false);
+  // #737: focus goes back to the button that opened the form, or to Add when its row is gone.
+  const addButton = useRef<HTMLButtonElement>(null);
+  const { remember, returnFocus } = useReturnFocus(addButton);
+  const unsaved = useUnsavedChanges({
+    dirty: !!draft && JSON.stringify(draft) !== JSON.stringify(initial),
+  });
+  const closeForm = () => {
+    setDraft(null);
+    returnFocus();
+  };
+  const leave = () => {
+    if (!saving) unsaved.guard(closeForm);
+  };
   const load = () => queryClient.invalidateQueries({ queryKey: ['body-measurements'] });
   const write = useMutation({
     mutationFn: ({ path, method, body }: { path: string; method: string; body?: unknown }) =>
@@ -115,7 +134,7 @@ export function BodyMeasurements({
         method: draft.id ? 'PUT' : 'POST',
         body,
       });
-      setDraft(null);
+      closeForm();
       setStatus('Body record saved');
     } catch (e) {
       // Keep the input so the user can change the date or edit the existing record.
@@ -152,25 +171,26 @@ export function BodyMeasurements({
   // #123: a metric without any value in the period gets one line instead of an empty chart.
   const charted = metrics.filter((m) => rows.some((row) => row[m.key] !== null));
   const missing = metrics.filter((m) => !charted.includes(m));
-  const edit = (row?: BodyRecord) => {
+  const edit = (event: MouseEvent<HTMLElement>, row?: BodyRecord) => {
+    remember(event);
     setFormError('');
     setStatus('');
-    setDraft(
-      row
-        ? {
-            id: row.id,
-            date: row.date.slice(0, 10),
-            ...(Object.fromEntries(
-              metrics.map((m) => [m.key, row[m.key] === null ? '' : String(row[m.key])]),
-            ) as Record<MetricKey, string>),
-          }
-        : {
-            date: serviceToday() >= from && serviceToday() <= to ? serviceToday() : to,
-            body_weight_kg: '',
-            body_fat_percent: '',
-            skeletal_muscle_kg: '',
-          },
-    );
+    const next: Draft = row
+      ? {
+          id: row.id,
+          date: row.date.slice(0, 10),
+          ...(Object.fromEntries(
+            metrics.map((m) => [m.key, row[m.key] === null ? '' : String(row[m.key])]),
+          ) as Record<MetricKey, string>),
+        }
+      : {
+          date: serviceToday() >= from && serviceToday() <= to ? serviceToday() : to,
+          body_weight_kg: '',
+          body_fat_percent: '',
+          skeletal_muscle_kg: '',
+        };
+    setInitial(next);
+    setDraft(next);
   };
   return (
     <section>
@@ -186,7 +206,7 @@ export function BodyMeasurements({
             >
               Import InBody
             </Button>
-            <Button disabled={saving} onClick={() => edit()}>
+            <Button ref={addButton} disabled={saving} onClick={(e) => edit(e)}>
               <AddIcon aria-hidden />
               Add body record
             </Button>
@@ -211,67 +231,58 @@ export function BodyMeasurements({
         <InbodyImport save={(body) => request('', 'POST', body)} done={() => void load()} />
       )}
       {draft && (
-        <Card className="mt-4 gap-4 shadow-none">
-          <CardHeader>
-            <CardTitle asHeading="h2" className="text-body font-semibold">
-              {draft.id ? 'Edit body record' : 'New body record'}
-            </CardTitle>
-          </CardHeader>
-          <CardContent>
-            <form
-              onSubmit={(e) => {
-                e.preventDefault();
-                void save();
-              }}
+        <Modal title={draft.id ? 'Edit body record' : 'New body record'} close={leave}>
+          <form
+            onSubmit={(e) => {
+              e.preventDefault();
+              void save();
+            }}
+          >
+            <fieldset
+              disabled={saving}
+              className="m-0 grid min-w-0 grid-cols-2 gap-x-3 border-0 p-0 md:gap-x-5 pointer-coarse:max-[480px]:grid-cols-1"
             >
-              {formError && <AlertBanner className="mb-5">{formError}</AlertBanner>}
-              <fieldset
-                disabled={saving}
-                className="m-0 grid min-w-0 grid-cols-2 gap-x-3 border-0 p-0 md:gap-x-5 pointer-coarse:max-[480px]:grid-cols-1"
-              >
-                <Label className={fieldLabel}>
-                  Measurement date
+              <Label className={fieldLabel}>
+                Measurement date
+                <Input
+                  className={touchText}
+                  type="date"
+                  required
+                  value={draft.date}
+                  onChange={(e) => setDraft({ ...draft, date: e.target.value })}
+                />
+              </Label>
+              {metrics.map((m) => (
+                <Label key={m.key} className={fieldLabel}>
+                  {m.label} {m.unit}
                   <Input
                     className={touchText}
-                    type="date"
-                    required
-                    value={draft.date}
-                    onChange={(e) => setDraft({ ...draft, date: e.target.value })}
+                    type="number"
+                    inputMode="decimal"
+                    min={m.min}
+                    max={m.max}
+                    step="0.01"
+                    value={draft[m.key]}
+                    onChange={(e) => setDraft({ ...draft, [m.key]: e.target.value })}
                   />
                 </Label>
-                {metrics.map((m) => (
-                  <Label key={m.key} className={fieldLabel}>
-                    {m.label} {m.unit}
-                    <Input
-                      className={touchText}
-                      type="number"
-                      inputMode="decimal"
-                      min={m.min}
-                      max={m.max}
-                      step="0.01"
-                      value={draft[m.key]}
-                      onChange={(e) => setDraft({ ...draft, [m.key]: e.target.value })}
-                    />
-                  </Label>
-                ))}
-              </fieldset>
-              <div className="mt-4 flex flex-wrap gap-2">
+              ))}
+            </fieldset>
+            {formError && <AlertBanner className="mt-2 mb-5">{formError}</AlertBanner>}
+            <ModalFooter>
+              <div className="flex flex-wrap gap-2">
                 <Button type="submit" disabled={saving}>
                   {saving && <Spinner size="sm" aria-hidden />}
                   {saving ? 'Saving…' : 'Save body record'}
                 </Button>
-                <Button
-                  type="button"
-                  variant="ghost"
-                  disabled={saving}
-                  onClick={() => setDraft(null)}
-                >
+                <Button type="button" variant="ghost" disabled={saving} onClick={leave}>
                   Cancel
                 </Button>
               </div>
-            </form>
-          </CardContent>
-        </Card>
+            </ModalFooter>
+          </form>
+          <UnsavedChangesDialog {...unsaved.dialogProps} />
+        </Modal>
       )}
       {charted.length > 0 && (
         <div className="mt-4 grid gap-4 md:grid-cols-3">
@@ -342,7 +353,7 @@ export function BodyMeasurements({
                       size="sm"
                       disabled={saving}
                       aria-label={`Edit body record ${date}`}
-                      onClick={() => edit(row)}
+                      onClick={(e) => edit(e, row)}
                     >
                       Edit
                     </Button>

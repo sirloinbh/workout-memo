@@ -29,7 +29,10 @@ test('a log saved offline is queued and sent once, then shows in the list', asyn
   await editor.getByLabel('Journal title').fill(title);
   const sets = editor.locator('[data-slot=set-row]');
   while ((await sets.count()) > 1)
-    await sets.last().getByRole('button', { name: 'Delete set' }).click();
+    await sets
+      .last()
+      .getByRole('button', { name: /^Delete set/ })
+      .click();
   await editor.getByLabel('Exercise name').fill('E2E Offline Squat');
   await editor.getByLabel('Total weight kg', { exact: true }).fill('80');
   await editor.getByLabel('Reps', { exact: true }).fill('5');

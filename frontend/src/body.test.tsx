@@ -400,6 +400,37 @@ test('the record form, its messages and the list are named for assistive technol
   expect(ui.requests.filter((r) => r.method === 'POST')).toHaveLength(1);
 });
 
+// #737: the form used to open above the charts, out of sight on a phone.
+test('Edit opens a form that holds focus, and closing it returns focus to the button', async () => {
+  const ui = await openWeek();
+  const name = 'Edit body record 2024-03-05';
+  await ui.click(name);
+  const form = screen.getByRole('dialog', { name: 'Edit body record' });
+  expect(form).toContainElement(document.activeElement as HTMLElement);
+  await ui.click('Cancel');
+  await waitFor(() => expect(screen.getByRole('button', { name })).toHaveFocus());
+  await ui.click(name);
+  await ui.change('Weight', '71');
+  await ui.submit();
+  await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
+  await waitFor(() => expect(screen.getByRole('button', { name })).toHaveFocus());
+});
+
+// #739
+test('closing a changed body form asks first', async () => {
+  const ui = await openWeek();
+  await ui.click('Edit body record 2024-03-05');
+  await ui.change('Weight', '71');
+  await ui.user.keyboard('{Escape}');
+  expect(screen.getByRole('dialog', { name: 'Discard unsaved changes?' })).toBeInTheDocument();
+  await ui.click('Keep editing');
+  expect(ui.input('Weight').value).toBe('71');
+  await ui.click('Cancel');
+  await ui.click('Discard');
+  await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
+  expect(ui.requests.filter((r) => r.method === 'PUT')).toHaveLength(0);
+});
+
 // #588: the trend is a named figure; its values are a table for screen readers, the drawing is hidden.
 test('a trend chart is a named figure with its values as a table', async () => {
   const ui = await openWeek();

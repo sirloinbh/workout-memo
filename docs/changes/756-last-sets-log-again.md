@@ -21,3 +21,6 @@ No migration. `last-sets` is refreshed after a workout is saved, changed or dele
   page, goal form through Extend, record list, and the form opened by Log again. No sideways scrolling, and Use fills the
   sets. It showed the delete button of a record alone on a second line at 390 px, so the three record actions are now one
   group.
+- 18 visual baselines were updated from CI, and no other picture differed: journal and dashboard at 4 widths (Log again in
+  the record list), goals at 4 widths and the goal form at 768 and 1280 px (Edit and Extend on the cards behind it), and
+  the machine form at 4 widths (the wording of #741).

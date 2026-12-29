@@ -1,6 +1,6 @@
 # Next steps
 
-Last updated: **2026-12-29 (Asia/Seoul)** (only the audit cards below were added that day). Update the same file on every working day. Before acting, check the real state of GitHub and the worker again.
+Last updated: **2026-12-30 (Asia/Seoul)** (only the audit cards below were updated that day). Update the same file on every working day. Before acting, check the real state of GitHub and the worker again.
 
 ## Update rules
 
@@ -17,7 +17,7 @@ Last updated: **2026-12-29 (Asia/Seoul)** (only the audit cards below were added
 | 2     | [#110](https://github.com/sirloinbh/workout-memo/issues/110), [#111](https://github.com/sirloinbh/workout-memo/issues/111) Android package and Play Store (P4) | Groundwork merged (#342): `assetlinks.json` is served (`[]`) and the TWA build guide is in `docs/mobile-app.md`. Package `kr.sirloinbh.workoutmemo`, Play App Signing, PWABuilder | The user builds with PWABuilder and keeps the keystore; then a PR adds the fingerprint to `assetlinks.json`. Open risk: if production is IP-limited, Google cannot fetch the file (fix in `shared-aws-infrastructure`) |
 | 3     | [#120](https://github.com/sirloinbh/workout-memo/issues/120) Nike Run Club import (P4, needs-user)                                                             | Not started                                                                                                                                                                       | Needs the user's Nike data export and its file format                                                                                                                                                                  |
 
-The open cards of the agent audit are under [#719](https://github.com/sirloinbh/workout-memo/issues/719). #746, #731, #729, #732 and #748 are done ([2026-12-29](../daily/2026-12-29.md)).
+The open cards of the agent audit are under [#719](https://github.com/sirloinbh/workout-memo/issues/719). #746, #731, #729, #732 and #748 are done ([2026-12-29](../daily/2026-12-29.md)), and 17 more were implemented on 2026-12-30 ([log](../daily/2026-12-30.md)). [#789](https://github.com/sirloinbh/workout-memo/issues/789) (weight step history with dates) is new.
 
 ## Blocked on other repos
 
@@ -49,7 +49,7 @@ The 2026-12-06/07 lane run finished everything else on epic [#574](https://githu
 - [project-standards#657](https://github.com/sirloinbh/project-standards/issues/657): make the central `knip.json` read the backend tests and e2e dependencies. After the sync, knip should report 0, and `features.knipStrict` can make the step fail.
 - Running the whole frontend test suite at once made one long test in `routines.test.tsx` hit the 15-second limit (2026-11-10; it passes when run alone). The full run on 2026-11-16 (65 files, 366 tests) passed without it. There is no issue yet.
 - If the live region of the shared `Notice` is drawn from the start, a screen reader may not read it (#223 review). It is a central component, so an issue is needed in `project-standards`. There is no issue yet.
-- Add a `NODE_AUTH_TOKEN` note to `docs/deployment.md`. There is no issue yet. A draft that never got into main is on the local branch `chore/145-standards-sync-prep` (closed PR #146), and after adding it, delete this branch. This branch is also not merged by history, so deleting it needs `-D` approval.
+- The README names `NODE_AUTH_TOKEN` since #750. An old draft for `docs/deployment.md` that never got into main is on the local branch `chore/145-standards-sync-prep` (closed PR #146): delete this branch. It is also not merged by history, so deleting it needs `-D` approval.
 - The shared `Button` and others still use a weak focus border (`ring/50`). The app-specific components were changed to `ring-ring` in #101. It is a central component, so an issue is needed in `project-standards`. There is no issue yet.
 - Turning one-off decorative colors into tokens has no issue yet (a follow-up of #66).
 - A full switch of the log and machine forms to React Hook Form: the draft saving and retry key structure must be separated first (a follow-up of #64).

@@ -12,6 +12,7 @@
 
 ## Not done
 
+- Since #740 the first-run form offers no choice of these settings until a screen uses them.
 - The app does not format weights or dates with these settings yet (stored values stay in kg); the settings are stored for the screens to adopt.
 - No new empty states: the app already has them on its list screens.
 - The full export and the backup do not include `user_settings` (the export lists workout data only).

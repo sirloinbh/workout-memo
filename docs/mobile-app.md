@@ -42,7 +42,7 @@ Lighthouse 12 no longer has PWA audits, so #109 checked these once in Chrome on 
 
 ## Web Push (#260, built 2026-11-17; rest-end push removed in #528)
 
-The app turns on the weekly summary notification on the Settings page (per device, #485). The in-app timer and its rest-end push were removed (#527, #528), so the weekly summary is now the only push the server sends. Details are in [api.md](api.md), keys and turning it on in [deployment.md](deployment.md) (2-2), and the change record in [changes/260-web-push.md](changes/260-web-push.md).
+The app turns on the weekly summary notification on the Settings page (per device, #485). The in-app timer and its rest-end push were removed (#527, #528), so the weekly summary is now the only push the server sends. Details are in [api.md](api.md), keys and turning it on in [deployment.md](deployment.md) (2-3), and the change record in [changes/260-web-push.md](changes/260-web-push.md).
 
 - The push worker is `frontend/public/push/sw.js` at scope `/push/`, not part of `/sw.js`, because `sw.js` is centrally managed.
 - **Not checked yet (the user's real-device check, together with #110):** an installed app on a real Android phone receiving the weekly summary with the screen off, the vibration, and a tap opening the app. The automated tests cover the API and the worker's handlers, not a real push service. Push is off until the VAPID keys are in the production `.env`.
@@ -115,7 +115,7 @@ Checked with `npm view` (metadata read only). Reference date 2026-11-08; the 14-
 | `@capacitor/local-notifications` | 8.3.1  | 2026-08-19      | Yes (81 days)  | 8.3.1                                                                                      | peer `@capacitor/core >=8.0.0`                                                                                         |
 
 - The top level of the packages above has no `preinstall`, `install` or `postinstall` scripts. We did not install anything, so we could not check the sub-dependencies.
-- If adopted, follow AGENTS.project.md and the [proven repeatable procedure](../skills/workout-foundation/references/procedures.md): confirm the user understands the risk → `npm install --ignore-scripts --save-exact` → check `hasInstallScript` → regenerate the subtree lockfile with `--before=<14 days ago>` → confirm the Docker build. Capacitor stays as a dependency of the app repository.
+- If adopted, follow AGENTS.project.md and the [proven repeatable procedure](../skills/workout-foundation/references/procedures.md): confirm the user understands the risk → `npm install --ignore-scripts --save-exact` → check `hasInstallScript` → check the root lockfile for packages newer than 14 days → confirm the Docker build. Capacitor stays as a dependency of the app repository.
 - Bubblewrap downloads the JDK and the Android SDK on first run (per the official README; we did not run it to confirm). If used, install it at a pinned version in a separate temporary folder instead of the app repository, and use it as a one-off.
 
 ### Building without a local install, with the PWABuilder web service

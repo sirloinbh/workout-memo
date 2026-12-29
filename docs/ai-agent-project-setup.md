@@ -3,6 +3,7 @@
 This document is instructions to pass as-is to the **AI agent that will set up a new web app project** (Claude Code, Codex and so on). It is based on the development environment actually run and verified in `sirloinbh/workout-memo`. The agent reads this document from start to finish and then proceeds in the order of the [11. Bootstrap checklist](#11-bootstrap-checklist).
 
 - As of: 2026-10-19 (Asia/Seoul). The version numbers are the values whose behavior was actually verified on that day. When you start a new project, check the official support status again and record the reason if you change a version.
+- Changed since then (ADR-0022): the monorepo is the only source and the only deploy repository, so the sub-repositories and their sync in chapters 4, 7, 10 and 11 are history. There is one lockfile, at the root, and images are built from the root. Start a new project from the templates in `sirloinbh/project-standards`.
 - Notation: **[Currently applied]** means installed and in use in workout-memo, and **[Recommended, not adopted]** means reviewed only and not installed yet. Do not treat a tool that is not adopted as if it were installed.
 
 ## 0. Values to confirm with the user before you start
@@ -54,27 +55,27 @@ Copy these into the new project's `AGENTS.md` as they are.
 
 ### 3.1 [Currently applied] Versions and roles
 
-| Area            | Choice                                              | Version (pinned/range)                                     | Role                                                   |
-| --------------- | --------------------------------------------------- | ---------------------------------------------------------- | ------------------------------------------------------ |
-| Runtime         | Node.js / npm                                       | `24.21.0` / `11.19.0` (pinned exactly)                     | Same for development, CI and Docker                    |
-| Package layout  | npm workspaces                                      | Root + `frontend`, `backend`                               | One root lockfile + lockfiles for the sub-repositories |
-| Frontend        | React, React DOM                                    | `^19.1.0`                                                  | SPA                                                    |
-|                 | Vite                                                | `^6.3.5`                                                   | Dev server and build, `/api` proxy                     |
-|                 | TypeScript                                          | `^5.8.3`                                                   | `strict`                                               |
-|                 | lucide-react                                        | `1.52.0`                                                   | Icons                                                  |
-| Backend         | Express                                             | `^5.1.0`                                                   | REST API                                               |
-|                 | pg (node-postgres)                                  | `^8.16.0`                                                  | Hand-written SQL, no ORM                               |
-|                 | Zod                                                 | `^3.25.0`                                                  | Server input validation                                |
-|                 | tsx                                                 | `^4.19.0`                                                  | Development run (`watch`) and test run                 |
-| DB              | PostgreSQL                                          | `17` (`postgres:17-alpine`)                                | Single DB                                              |
-| Web server      | nginx                                               | `1.27-alpine`                                              | Static files + `/api` reverse proxy                    |
-| Code quality    | ESLint / typescript-eslint / react-hooks / Prettier | `10.12.0` / `8.71.2` / `7.1.1` / `3.9.10` (pinned exactly) | Warnings also fail                                     |
-|                 | `@eslint/js`, `eslint-config-prettier`, `globals`   | `10.0.1`, `10.1.8`, `16.5.0`                               |                                                        |
-| Dev convenience | concurrently                                        | `^9.2.0`                                                   | Run the API and web together                           |
-| Tests           | `node:test` + `tsx --test`                          | Node built-in                                              | Unit, DB integration, UI (chapter 6 below)             |
-| Containers      | Docker Compose                                      | —                                                          | 3 services: db, api, web                               |
-| CI              | GitHub Actions                                      | —                                                          | Full check + DB integration + Docker build             |
-| Infrastructure  | Terraform / AWS provider                            | `>= 1.6.0` / `~> 5.0`                                      | ECR and budget alerts (deployment is not connected)    |
+| Area            | Choice                                              | Version (pinned/range)                                     | Role                                                |
+| --------------- | --------------------------------------------------- | ---------------------------------------------------------- | --------------------------------------------------- |
+| Runtime         | Node.js / npm                                       | `24.21.0` / `11.19.0` (pinned exactly)                     | Same for development, CI and Docker                 |
+| Package layout  | npm workspaces                                      | Root + `frontend`, `backend`                               | One root lockfile                                   |
+| Frontend        | React, React DOM                                    | `^19.1.0`                                                  | SPA                                                 |
+|                 | Vite                                                | `^6.3.5`                                                   | Dev server and build, `/api` proxy                  |
+|                 | TypeScript                                          | `^5.8.3`                                                   | `strict`                                            |
+|                 | lucide-react                                        | `1.52.0`                                                   | Icons                                               |
+| Backend         | Express                                             | `^5.1.0`                                                   | REST API                                            |
+|                 | pg (node-postgres)                                  | `^8.16.0`                                                  | Hand-written SQL, no ORM                            |
+|                 | Zod                                                 | `^3.25.0`                                                  | Server input validation                             |
+|                 | tsx                                                 | `^4.19.0`                                                  | Development run (`watch`) and test run              |
+| DB              | PostgreSQL                                          | `17` (`postgres:17-alpine`)                                | Single DB                                           |
+| Web server      | nginx                                               | `1.27-alpine`                                              | Static files + `/api` reverse proxy                 |
+| Code quality    | ESLint / typescript-eslint / react-hooks / Prettier | `10.12.0` / `8.71.2` / `7.1.1` / `3.9.10` (pinned exactly) | Warnings also fail                                  |
+|                 | `@eslint/js`, `eslint-config-prettier`, `globals`   | `10.0.1`, `10.1.8`, `16.5.0`                               |                                                     |
+| Dev convenience | concurrently                                        | `^9.2.0`                                                   | Run the API and web together                        |
+| Tests           | `node:test` + `tsx --test`                          | Node built-in                                              | Unit, DB integration, UI (chapter 6 below)          |
+| Containers      | Docker Compose                                      | —                                                          | 3 services: db, api, web                            |
+| CI              | GitHub Actions                                      | —                                                          | Full check + DB integration + Docker build          |
+| Infrastructure  | Terraform / AWS provider                            | `>= 1.6.0` / `~> 5.0`                                      | ECR and budget alerts (deployment is not connected) |
 
 ### 3.2 [Recommended, not adopted] Candidates to adopt when needed
 
@@ -108,7 +109,7 @@ If you want to use the candidates above from the start in a new project, get the
 - First creation: `scripts/create-repositories.ps1 -Owner <owner>`. It creates 5 repositories, splits each prefix folder into an `export/<part>` branch, and pushes it to the `main` of the sub-repository.
 - Sync: `scripts/push-repositories.ps1`. Run it **only when the user asks for a sync** (because it also pushes the umbrella `main`).
 - If someone edited a sub-repository directly, first pull it in with `git subtree pull --prefix=<part> <url> main --squash`.
-- So that a sub-repository builds on its own, put each one's own `package-lock.json`, `.github/workflows/ci.yml`, `.gitignore` and `.dockerignore` in `frontend/` and `backend/`.
+- So that a sub-repository builds on its own, put each one's own `.github/workflows/ci.yml`, `.gitignore` and `.dockerignore` in `frontend/` and `backend/`.
 
 ### 4.2 Directory layout
 
@@ -239,7 +240,6 @@ node_modules/
 .git/
 .env
 package-lock.json
-**/package-lock.json
 infrastructure/.terraform/
 **/*.tfstate*
 backups/
@@ -548,8 +548,8 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
-      - run: docker build -t <app>-frontend:ci ./frontend
-      - run: docker build -t <app>-backend:ci ./backend
+      - run: docker build -t <app>-frontend:ci -f frontend/Dockerfile .
+      - run: docker build -t <app>-backend:ci -f backend/Dockerfile .
 ```
 
 `npm ci` inside a CI runner installs from the lockfile in an isolated GitHub environment, so it is separate from the rule against installing locally. The CI for the sub-repositories is as follows.
@@ -668,7 +668,7 @@ Pass the "Check" at the end of each step before you go to the next step.
 2. **Account and remote:** confirm the GitHub account to use and, if needed, prepare the wrapper from 10.3. Check: `api user --jq .login` = `<owner>`.
 3. **Runtime:** pick Node 24.21.0 / npm 11.19.0 (with the user's own tool such as nvm or Volta; do not change the system Node on your own). Check: `node -v`, `npm -v`.
 4. **Skeleton files:** create the 4.2 layout, the configuration files from chapter 5, `.env.example`, `compose.yaml`, the Dockerfiles, nginx.conf and `database/migrations/001_initial.sql` (minimal tables).
-5. **Install dependencies (user confirmation required):** show the package list from 3.1, get approval by the procedure in rule 1 of chapter 1, and then install. Check: `package-lock.json` and each workspace lockfile exist.
+5. **Install dependencies (user confirmation required):** show the package list from 3.1, get approval by the procedure in rule 1 of chapter 1, and then install. Check: the root `package-lock.json` exists.
 6. **Minimum features:** create `createApp(pool)`, `GET /api/health`, one baseline screen, one unit test, one DB integration test and one UI test.
 7. **Local verification:**
    - Start the DB with `docker compose up -d db`.

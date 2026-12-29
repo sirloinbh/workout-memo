@@ -7,7 +7,7 @@ The standards introduced in issue #4. Run the development commands at the root o
 - Node.js 24.21.0 and npm 11.19.0. .nvmrc and .node-version are for choosing Node.
 - engines in package.json and engine-strict in .npmrc block an incompatible install. packageManager states the npm version.
 - Install with npm ci. To add or change a dependency, use npm install and commit package.json and package-lock.json together.
-- npm workspaces manages the root lockfile. The separate lockfiles of frontend and backend are for the independent repositories and the Docker builds. When their package.json changes, update each of them with npm install --package-lock-only --workspaces=false in the same fixed Node and npm environment.
+- npm workspaces uses one lockfile, the root `package-lock.json` (ADR-0022). The Docker builds use it too, from the repo root: `docker build -f <area>/Dockerfile .`. Do not add a lockfile inside `frontend/` or `backend/`.
 - On Windows, pick the Node version above with the version manager you use. This project does not change the system-wide Node automatically.
 - CI and Docker builds use the same Node and npm baseline. .local is for local temporary tools and is not committed.
 

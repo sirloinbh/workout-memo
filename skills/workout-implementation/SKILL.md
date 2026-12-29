@@ -37,7 +37,7 @@ This skill applies to changes in `sirloinbh/workout-memo`. Do not apply this acc
 
 - Before creating or updating a PR, run the related tests and the required checks on the final changes. Leave the test code you added or changed, the behavior you verified, the real commands you ran, and pass/fail/skip in the docs and the PR. The required commands and the conditions for DB integration tests follow the project `AGENTS.md`. Do not add app tests that a plain docs or skill edit does not need.
 - Fix failures, and separate checks you could not run, DB tests that were skipped, and browser verification that is unfinished in the docs and the PR. If a needed verification is blocked, make the PR a draft.
-- Push only the work branch. The PR target is `main` of `sirloinbh/workout-memo`. The subtree sync script pushes main and the sub-repositories, so do not use it in this step.
+- Push only the work branch. The PR target is `main` of `sirloinbh/workout-memo`.
 - If a PR for the same head branch exists, update it and do not create a duplicate.
 - Pass the PR body as a UTF-8 file. Include the problem and the behavior after the change, the main changes, the real check commands and results, evidence where possible for a screen change, and `Closes #<number>`. If there are no images, give the reason and the limits of the verification.
 - Check the GitHub Actions results and fix related failures. Say so for checks that are still running. If you changed code after creating the PR, re-run the affected checks and update the results in the docs and the PR.

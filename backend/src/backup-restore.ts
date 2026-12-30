@@ -17,6 +17,7 @@ const tables = [
   'body_measurements',
   'exercise_body_parts',
   'exercise_weight_steps',
+  'exercise_weight_step_history',
   'routine_rests',
 ] as const;
 // #1283: the Level section counts as one row of the summary (its rows across the 7 Level tables).
@@ -92,11 +93,17 @@ export async function restore(client: PoolClient, backup: Backup, mode: 'merge' 
   const t = summary.tables;
   // Readers continue; concurrent writers wait so the preview/restore sees a stable state.
   await client.query(
-    'LOCK TABLE brands, machines, workouts, sets, goals, routines, cardio_sessions, cardio_goals, body_measurements, exercise_body_parts, exercise_weight_steps, routine_rests IN EXCLUSIVE MODE',
+    'LOCK TABLE brands, machines, workouts, sets, goals, routines, cardio_sessions, cardio_goals, body_measurements, exercise_body_parts, exercise_weight_steps, exercise_weight_step_history, routine_rests IN EXCLUSIVE MODE',
   );
-  // #359: only a v4 file carries these tables, so only a v4 replace clears them. routine_rests is not in this list
+  // #359: only a v4 file or a later one carries these tables, so only its replace clears them. The step history belongs
+  // to the weight steps, so a v4 replace clears it too (#789). routine_rests is not in this list
   // (#746): the rests go with their routines (ON DELETE CASCADE), so a replace with any version deletes them.
-  const v4Tables = ['body_measurements', 'exercise_body_parts', 'exercise_weight_steps'] as const;
+  const v4Tables = [
+    'body_measurements',
+    'exercise_body_parts',
+    'exercise_weight_steps',
+    'exercise_weight_step_history',
+  ] as const;
   if (mode === 'replace') {
     for (const table of tables)
       // Brands are shared by every user, so a replace keeps them (#746) and links to them by name below.
@@ -362,13 +369,49 @@ export async function restore(client: PoolClient, backup: Backup, mode: 'merge' 
     else t.exercise_body_parts.skipped++;
   }
 
-  const stepByExercise = new Map<string, number>(
+  // #789: the history of an exercise is restored only together with its step. An exercise that has a step or a history
+  // here keeps both, so two histories are never mixed.
+  type StepChange = { effective_from: string; weight_step: number | null };
+  const historyByExercise = new Map<string, StepChange[]>();
+  for (const { exercise, ...change } of (
+    await client.query(
+      `SELECT exercise, effective_from::text effective_from, weight_step::float8 weight_step
+       FROM exercise_weight_step_history`,
+    )
+  ).rows as ({ exercise: string } & StepChange)[])
+    historyByExercise.set(exercise, [...(historyByExercise.get(exercise) ?? []), change]);
+  const stepByExercise = new Map<string, number | null>(
     (
       await client.query(
         'SELECT exercise, weight_step::float8 weight_step FROM exercise_weight_steps',
       )
     ).rows.map((r) => [r.exercise, r.weight_step]),
   );
+  // An exercise that was set back to the default has a history but no step.
+  for (const exercise of historyByExercise.keys())
+    if (!stepByExercise.has(exercise)) stepByExercise.set(exercise, null);
+  for (const r of backup.data.exercise_weight_step_history) {
+    const counts = t.exercise_weight_step_history;
+    if (!stepByExercise.has(r.exercise)) {
+      await client.query(
+        'INSERT INTO exercise_weight_step_history(exercise, effective_from, weight_step) VALUES($1,$2,$3)',
+        [r.exercise, r.effective_from, r.weight_step],
+      );
+      counts.added++;
+      continue;
+    }
+    const same = historyByExercise
+      .get(r.exercise)
+      ?.some((h) => h.effective_from === r.effective_from && h.weight_step === r.weight_step);
+    if (same) counts.skipped++;
+    else {
+      counts.conflicts++;
+      if (summary.conflicts.length < 20)
+        summary.conflicts.push(
+          `${r.exercise}: existing weight step history kept (backup has a change on ${r.effective_from})`,
+        );
+    }
+  }
   for (const r of backup.data.exercise_weight_steps) {
     const existing = stepByExercise.get(r.exercise);
     if (existing !== undefined) {
@@ -377,7 +420,7 @@ export async function restore(client: PoolClient, backup: Backup, mode: 'merge' 
         t.exercise_weight_steps.conflicts++;
         if (summary.conflicts.length < 20)
           summary.conflicts.push(
-            `${r.exercise}: existing weight step kept (${existing}kg, backup ${r.weight_step}kg)`,
+            `${r.exercise}: existing weight step kept (${existing === null ? 'default' : `${existing}kg`}, backup ${r.weight_step}kg)`,
           );
       }
       continue;

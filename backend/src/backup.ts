@@ -181,6 +181,12 @@ export function registerBackupRoutes(app: express.Express, pool: Pool, today: ()
             'SELECT exercise, weight_step::float8 weight_step FROM exercise_weight_steps ORDER BY exercise',
           )
         ).rows,
+        exercise_weight_step_history: (
+          await client.query(
+            `SELECT exercise, effective_from::text effective_from, weight_step::float8 weight_step
+             FROM exercise_weight_step_history ORDER BY exercise, effective_from`,
+          )
+        ).rows,
         routine_rests: (
           await client.query(
             'SELECT routine_id, rest_date FROM routine_rests ORDER BY routine_id, rest_date',

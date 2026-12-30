@@ -124,6 +124,11 @@ function validBackup() {
       ],
       exercise_body_parts: [{ exercise: 'Leg Press', body_part: '하체-앞' }],
       exercise_weight_steps: [{ exercise: 'Leg Press', weight_step: 2.5 }],
+      // #789 (v5)
+      exercise_weight_step_history: [
+        { exercise: 'Leg Press', effective_from: '1970-01-01', weight_step: null as number | null },
+        { exercise: 'Leg Press', effective_from: '2024-03-01', weight_step: 2.5 },
+      ],
       routine_rests: [{ routine_id: 2, rest_date: '2024-03-02' }],
     },
   };
@@ -144,7 +149,7 @@ test('a v4 backup carries set completion, RPE and the v4 lists; older files get 
   rejects((b) => {
     delete (b.data as Partial<typeof b.data>).body_measurements;
     delete (b.data as Partial<typeof b.data>).routine_rests;
-  }, /data\.body_measurements: a v4 backup needs this list \/ data\.routine_rests: a v4/);
+  }, /data\.body_measurements: a v5 backup needs this list \/ data\.routine_rests: a v5/);
   // A v3 file restores with empty v4 lists, and its stray (even broken) v4 lists are ignored.
   const {
     body_measurements: _b,
@@ -162,6 +167,25 @@ test('a v4 backup carries set completion, RPE and the v4 lists; older files get 
     assert.deepEqual(parsed.data.body_measurements, []);
     assert.deepEqual(parsed.data.routine_rests, []);
   }
+});
+
+test('a v5 backup carries the weight step history; a v4 file restores without one (#789)', () => {
+  const { exercise_weight_step_history: history, ...v4 } = validBackup().data;
+  assert.deepEqual(parseBackup(validBackup()).data.exercise_weight_step_history, history);
+  const old = parseBackup({ ...validBackup(), version: 4, data: v4 });
+  assert.deepEqual(old.data.exercise_weight_step_history, []);
+  assert.deepEqual(old.data.exercise_weight_steps, v4.exercise_weight_steps);
+  assert.equal(old.data.routine_rests.length, 1);
+  rejects(
+    (b) => ({ ...b, data: v4 }),
+    /data\.exercise_weight_step_history: a v5 backup needs this list/,
+  );
+  rejects((b) => {
+    b.data.exercise_weight_step_history.push(at(b.data.exercise_weight_step_history, 0));
+  }, /exercise_weight_step_history: duplicate entry Leg Press \/ 1970-01-01/);
+  rejects((b) => {
+    at(b.data.exercise_weight_step_history, 1).weight_step = 0;
+  }, /exercise_weight_step_history\.1\.weight_step/);
 });
 
 test('backup validation rejects bad v4 values (#359)', () => {
@@ -216,7 +240,7 @@ test('a v2 backup carries cardio sessions; a v1 backup restores as one without a
   // v2 and v3 must list them, even when empty.
   rejects((b) => {
     delete (b.data as Partial<typeof b.data>).cardio_sessions;
-  }, /data\.cardio_sessions: a v4/);
+  }, /data\.cardio_sessions: a v5/);
   rejects((b) => {
     delete (b.data as Partial<typeof b.data>).cardio_sessions;
     return { ...b, version: 2 };
@@ -286,8 +310,8 @@ test('backup validation rejects other files and unsupported versions first', () 
   rejects(() => [], /Not a Workout Memo backup file/);
   rejects((b) => ({ ...b, format: 'other-app' }), /Not a Workout Memo backup file/);
   rejects(
-    (b) => ({ ...b, version: 5 }),
-    /Unsupported backup version.*v5.*Supported versions: v1, v2, v3, v4/,
+    (b) => ({ ...b, version: 6 }),
+    /Unsupported backup version.*v6.*Supported versions: v1, v2, v3, v4, v5/,
   );
   rejects((b) => ({ ...b, version: '1' }), /Unsupported backup version/);
 });
@@ -342,19 +366,19 @@ test('backup validation accepts a routine that names a machine in the backup (#8
 });
 
 test('a v3 backup carries cardio goals; v1 and v2 backups restore as ones without any (#253)', () => {
-  assert.equal(backupVersion, 4);
+  assert.equal(backupVersion, 5);
   const parsed = parseBackup(validBackup());
-  assert.equal(parsed.version, 4);
+  assert.equal(parsed.version, 5);
   assert.deepEqual(parsed.data.cardio_goals, validBackup().data.cardio_goals);
   // v3 must list them, even when empty.
   rejects((b) => {
     delete (b.data as Partial<typeof b.data>).cardio_goals;
-  }, /data\.cardio_goals: a v4 backup needs a cardio goals list/);
+  }, /data\.cardio_goals: a v5 backup needs a cardio goals list/);
   // Both missing lists are reported at once.
   rejects((b) => {
     delete (b.data as Partial<typeof b.data>).cardio_goals;
     delete (b.data as Partial<typeof b.data>).cardio_sessions;
-  }, /data\.cardio_sessions: a v4 .* \/ data\.cardio_goals: a v4/);
+  }, /data\.cardio_sessions: a v5 .* \/ data\.cardio_goals: a v5/);
   assert.deepEqual(
     parseBackup({ ...validBackup(), data: { ...validBackup().data, cardio_goals: [] } }).data
       .cardio_goals,

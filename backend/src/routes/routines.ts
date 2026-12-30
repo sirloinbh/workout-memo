@@ -4,6 +4,7 @@ import { z } from 'zod/v4';
 
 import {
   date,
+  defaultWeightStep,
   type Feedback,
   type RoutinePlan,
   routineSchedule,
@@ -15,6 +16,7 @@ import {
   isAuto,
   planEndDate,
   routineProgress,
+  type WeightStepChange,
   withWeightSteps,
   type WorkoutRecord,
 } from '../progress.js';
@@ -121,6 +123,24 @@ async function weightSteps(db: Db) {
     ]),
   );
 }
+// #789: the changes of each exercise in date order; no row for an exercise means its step never changed.
+async function weightStepHistory(db: Db) {
+  const result = await db.query(
+    `SELECT exercise, effective_from::text AS effective_from, weight_step::float8 AS weight_step
+     FROM exercise_weight_step_history ORDER BY exercise, effective_from`,
+  );
+  const history: Record<string, WeightStepChange[]> = {};
+  for (const r of result.rows as {
+    exercise: string;
+    effective_from: string;
+    weight_step: number | null;
+  }[])
+    (history[r.exercise] ??= []).push({
+      from: r.effective_from,
+      weight_step: r.weight_step ?? defaultWeightStep,
+    });
+  return history;
+}
 // #117: the saved cardio records a routine with cardio is judged against.
 async function planCardio(db: Db, plan: RoutinePlan, today: string): Promise<CardioRecord[]> {
   if (!plan.splits.some((s) => s.cardio?.length)) return [];
@@ -141,7 +161,7 @@ async function planCardio(db: Db, plan: RoutinePlan, today: string): Promise<Car
 }
 async function progressResponse(db: Db, routine: ActiveRoutine, rests: string[], today: string) {
   const steps = await weightSteps(db);
-  const plan = withWeightSteps(routine.plan, steps);
+  const plan = withWeightSteps(routine.plan, steps, await weightStepHistory(db));
   const records = await planRecords(db, plan, today);
   const progress = routineProgress(plan, rests, today, records, await planCardio(db, plan, today));
   const names = [

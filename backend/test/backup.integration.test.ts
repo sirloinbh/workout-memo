@@ -273,7 +273,7 @@ test(
       );
       const backup = exported.data;
       assert.equal(backup.format, 'workout-memo-backup');
-      assert.equal(backup.version, 4);
+      assert.equal(backup.version, 5);
       assert.equal(backup.data.workouts.length, 4);
       assert.equal(at(backup.data.workouts, 0).sets.length, 3, 'Sets nest inside their workout');
       assert.equal(
@@ -715,6 +715,7 @@ test('idempotency keys are not part of the backup', { skip }, async () => {
       'cardio_goals',
       'cardio_sessions',
       'exercise_body_parts',
+      'exercise_weight_step_history',
       'exercise_weight_steps',
       'goals',
       'level',
@@ -968,7 +969,7 @@ test('cardio goals round-trip in a v3 backup and a v2 replace removes them', { s
   await isolated(async (source, target) => {
     await seed(source.api);
     const backup = (await source.api('/backup')).data;
-    assert.equal(backup.version, 4);
+    assert.equal(backup.version, 5);
     assert.equal(backup.data.cardio_goals.length, 2);
     assert.equal(at(backup.data.cardio_goals, 0).target_distance_km, 15.5);
 
@@ -1010,7 +1011,7 @@ test('cardio goals round-trip in a v3 backup and a v2 replace removes them', { s
 // #359: planned sets, RPE, body records, body parts, weight steps, rest days and official-weight
 // links come back exactly after export → replace into an empty database → export again.
 test(
-  'a v4 backup round-trips set completion, RPE and every user table (#359)',
+  'a backup round-trips set completion, RPE and every user table (#359, #789)',
   { skip },
   async () => {
     await isolated(async (source, target) => {
@@ -1095,9 +1096,19 @@ test(
       assert.equal(first.data.body_measurements.length, 1);
       assert.equal(first.data.exercise_body_parts.length, 2);
       assert.equal(first.data.routine_rests.length, 2);
+      assert.deepEqual(
+        first.data.exercise_weight_step_history.map((h) => [h.exercise, h.weight_step]),
+        [
+          ['press', null],
+          ['press', 2.5],
+        ],
+      );
 
-      // The target starts with its own rows that a v4 replace must clear.
+      // The target starts with its own rows that a replace must clear.
       await target.pool.query("INSERT INTO exercise_weight_steps VALUES ('Old', 5)");
+      await target.pool.query(
+        "INSERT INTO exercise_weight_step_history(exercise, effective_from, weight_step) VALUES ('Old', '1970-01-01', 5)",
+      );
       const replaced = await target.api('/backup/restore', 'POST', {
         mode: 'replace',
         confirm: 'Replace all',
@@ -1105,6 +1116,7 @@ test(
       });
       assert.equal(replaced.status, 200);
       assert.equal(replaced.data.tables.exercise_weight_steps.deleted, 1);
+      assert.equal(replaced.data.tables.exercise_weight_step_history.deleted, 1);
       assert.equal(replaced.data.tables.routine_rests.added, 2);
 
       const second = (await target.api('/backup')).data;
@@ -1133,11 +1145,41 @@ test(
         'body_measurements',
         'exercise_body_parts',
         'exercise_weight_steps',
+        'exercise_weight_step_history',
         'routine_rests',
         'workouts',
         'routines',
       ] as const)
         assert.equal(again.data.tables[table].added, 0, table);
+      assert.equal(again.data.tables.exercise_weight_step_history.skipped, 2);
+
+      // A v4 file has no history: a merge keeps the one here, and a replace leaves none, so its steps count from the start.
+      const { exercise_weight_step_history: _h, ...v4Data } = first.data;
+      const v4 = { ...first, version: 4, data: v4Data };
+      const steps = async () =>
+        (
+          await target.pool.query(
+            `SELECT (SELECT count(*)::int FROM exercise_weight_steps) steps,
+               (SELECT count(*)::int FROM exercise_weight_step_history) history`,
+          )
+        ).rows[0];
+      const merged = await target.api('/backup/restore', 'POST', { mode: 'merge', backup: v4 });
+      assert.equal(merged.status, 200);
+      assert.deepEqual(await steps(), { steps: 1, history: 2 });
+      const older = await target.api('/backup/restore', 'POST', {
+        mode: 'replace',
+        confirm: 'Replace all',
+        backup: v4,
+      });
+      assert.equal(older.status, 200);
+      assert.deepEqual(await steps(), { steps: 1, history: 0 });
+
+      // An exercise that was set back to the default here has a history but no step: both stay as they are.
+      await target.api('/exercise-weight-steps', 'PUT', { exercise: 'press', weight_step: null });
+      const kept = await target.api('/backup/restore', 'POST', { mode: 'merge', backup: first });
+      assert.equal(kept.data.tables.exercise_weight_steps.conflicts, 1);
+      assert.equal(kept.data.tables.exercise_weight_step_history.added, 0);
+      assert.deepEqual(await steps(), { steps: 0, history: 2 });
     }, 2);
   },
 );

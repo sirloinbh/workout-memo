@@ -29,7 +29,7 @@ test(
     const pool = new Pool({ connectionString: process.env['TEST_DATABASE_URL'] });
     const prefix = `Step86-${randomUUID()}`;
     const bench = `${prefix}-Bench`;
-    const today = '2097-03-04';
+    let today = '2097-03-04';
     const server = await listenApp(createApp(pool, { today: () => today }));
     const address = server.address();
     assert.ok(address && typeof address !== 'string');
@@ -127,12 +127,36 @@ test(
       await call('/exercise-weight-steps', 'PUT', { exercise: bench, weight_step: null });
       assert.deepEqual(await second(), [105, 8], 'reset goes back to the 5 kg default');
       assert.equal((await suggest()).custom, false);
+
+      // #789: each change is kept with its day, the first one after the value until then.
+      const history = async () =>
+        (
+          await pool.query(
+            `SELECT effective_from::text AS day, weight_step::float8 AS step FROM exercise_weight_step_history
+             WHERE exercise=$1 ORDER BY effective_from`,
+            [bench.toLowerCase()],
+          )
+        ).rows.map((r: { day: string; step: number | null }) => [r.day, r.step]);
+      assert.deepEqual(await history(), [
+        ['1970-01-01', null],
+        ['2097-03-04', null],
+      ]);
+      // Session 1 is met on the day the step was 5 kg; a smaller step two days later does not change what it earned.
+      const met = { date: today, title: prefix, sets: [set(100, 12), set(100, 12), set(100, 12)] };
+      assert.equal((await call('/workouts', 'POST', met)).status, 201);
+      today = '2097-03-06';
+      await call('/exercise-weight-steps', 'PUT', { exercise: bench, weight_step: 2.5 });
+      assert.deepEqual((await history()).at(-1), ['2097-03-06', 2.5]);
+      assert.deepEqual(await second(), [105, 8], 'the increase that was earned stays');
     } finally {
       await new Promise<void>((resolve) => server.close(() => resolve()));
       try {
         await pool.query('DELETE FROM workouts WHERE title=$1', [prefix]);
         await pool.query('DELETE FROM goals WHERE exercise=$1', [bench]);
         await pool.query('DELETE FROM exercise_weight_steps WHERE exercise=$1', [
+          bench.toLowerCase(),
+        ]);
+        await pool.query('DELETE FROM exercise_weight_step_history WHERE exercise=$1', [
           bench.toLowerCase(),
         ]);
         if (routineId) await pool.query('DELETE FROM routines WHERE id=$1', [routineId]);

@@ -19,11 +19,9 @@ test('a stalled exercise shows the deload and the smaller step as a suggestion',
   expect(card.textContent).toMatch(/Bench missed its target 3 sessions in a row \(100 kg × 8\)/);
   expect(card.textContent).toMatch(/deload to 90 kg/);
   expect(card.textContent).toMatch(/smaller step of 2\.5 kg \(now 5 kg\)/);
-  // #743: a new step replays the whole routine, so the card must not promise that the weight stays.
-  expect(card.textContent).toMatch(
-    /recalculates the routine from its start, so the current target can drop below 100 kg/,
-  );
-  expect(card.textContent).not.toMatch(/keep the weight/);
+  // #789: a new step counts from its day, so the weight stays.
+  expect(card.textContent).toMatch(/or keep the weight and use a smaller step/);
+  expect(card.textContent).toMatch(/A new step counts from the day you save it/);
   expect(card.textContent).toMatch(/Nothing changes unless/);
   expect(screen.queryByRole('button')).toBeNull();
 });

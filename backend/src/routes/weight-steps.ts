@@ -4,6 +4,7 @@ import { z } from 'zod/v4';
 
 import { round } from '../contract.js';
 import { defaultWeightStep, exerciseKeySql, limitLength, weightStepSchema } from '../domain.js';
+import { inTransaction } from '../transaction.js';
 
 export const goalSuggestionQuery = z
   .object({ exercise: limitLength(z.string().trim(), { min: 1, max: 120 }) })
@@ -24,14 +25,36 @@ export function registerWeightStepRoutes(app: express.Express, pool: Pool, today
     const key: string = (
       await pool.query(`SELECT ${exerciseKeySql('$1::text')} AS key`, [s.exercise])
     ).rows[0].key;
-    if (s.weight_step === null)
-      await pool.query('DELETE FROM exercise_weight_steps WHERE exercise=$1', [key]);
-    else
-      await pool.query(
-        `INSERT INTO exercise_weight_steps(exercise, weight_step) VALUES($1,$2)
-         ON CONFLICT (user_id, exercise) DO UPDATE SET weight_step=EXCLUDED.weight_step`,
-        [key, s.weight_step],
+    // #789: a change counts from today, so it is also written to the history. The first change writes the value until now
+    // before it, and a second change on one day replaces the first.
+    await inTransaction(pool, async (client) => {
+      const old = (
+        await client.query(
+          'SELECT weight_step FROM exercise_weight_steps WHERE exercise=$1 FOR UPDATE',
+          [key],
+        )
+      ).rows[0] as { weight_step: string } | undefined;
+      await client.query(
+        `INSERT INTO exercise_weight_step_history(exercise, effective_from, weight_step)
+         SELECT $1::text, '1970-01-01'::date, $2::numeric
+         WHERE NOT EXISTS (SELECT 1 FROM exercise_weight_step_history WHERE exercise=$1::text)
+         ON CONFLICT DO NOTHING`,
+        [key, old?.weight_step ?? null],
       );
+      await client.query(
+        `INSERT INTO exercise_weight_step_history(exercise, effective_from, weight_step) VALUES($1,$2,$3)
+         ON CONFLICT (user_id, exercise, effective_from) DO UPDATE SET weight_step=EXCLUDED.weight_step`,
+        [key, today(), s.weight_step],
+      );
+      if (s.weight_step === null)
+        await client.query('DELETE FROM exercise_weight_steps WHERE exercise=$1', [key]);
+      else
+        await client.query(
+          `INSERT INTO exercise_weight_steps(exercise, weight_step) VALUES($1,$2)
+           ON CONFLICT (user_id, exercise) DO UPDATE SET weight_step=EXCLUDED.weight_step`,
+          [key, s.weight_step],
+        );
+    });
     res.json({
       exercise: key,
       weight_step: s.weight_step ?? defaultWeightStep,

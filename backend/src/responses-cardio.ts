@@ -75,7 +75,7 @@ const goalProgress = z.discriminatedUnion('kind', [
 const row = z.looseObject({ id: z.number().int() });
 const backupFile = z.object({
   format: z.literal('workout-memo-backup'),
-  version: z.literal(4),
+  version: z.literal(5),
   exported_at: z.string(),
   data: z.object({
     brands: z.array(z.looseObject({ id, name: z.string() })),
@@ -88,6 +88,7 @@ const backupFile = z.object({
     body_measurements: z.array(row),
     exercise_body_parts: z.array(z.looseObject({ exercise: z.string(), body_part: z.string() })),
     exercise_weight_steps: z.array(z.looseObject({ exercise: z.string() })),
+    exercise_weight_step_history: z.array(z.looseObject({ exercise: z.string() })),
     routine_rests: z.array(z.looseObject({ routine_id: z.number().int() })),
     level: z.looseObject({}),
   }),
@@ -111,6 +112,7 @@ const tableNames = [
   'body_measurements',
   'exercise_body_parts',
   'exercise_weight_steps',
+  'exercise_weight_step_history',
   'routine_rests',
   'level',
 ] as const;

@@ -43,6 +43,8 @@ const labels: [string, string][] = [
   ['body_measurements', 'Body records'],
   ['exercise_body_parts', 'Exercise body parts'],
   ['exercise_weight_steps', 'Weight steps'],
+  // #789: backup v5. An older server sends no such table; the row is skipped.
+  ['exercise_weight_step_history', 'Weight step changes'],
   ['routine_rests', 'Routine rest days'],
   // #1283: the Level menu's goal, plan and results, counted in rows.
   ['level', 'Level plan and results'],

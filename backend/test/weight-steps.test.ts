@@ -132,7 +132,7 @@ test(
       const history = async () =>
         (
           await pool.query(
-            `SELECT effective_from::text day, weight_step::float8 step FROM exercise_weight_step_history
+            `SELECT effective_from::text AS day, weight_step::float8 AS step FROM exercise_weight_step_history
              WHERE exercise=$1 ORDER BY effective_from`,
             [bench.toLowerCase()],
           )

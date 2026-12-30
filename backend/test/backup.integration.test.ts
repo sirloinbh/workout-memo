@@ -273,7 +273,7 @@ test(
       );
       const backup = exported.data;
       assert.equal(backup.format, 'workout-memo-backup');
-      assert.equal(backup.version, 4);
+      assert.equal(backup.version, 5);
       assert.equal(backup.data.workouts.length, 4);
       assert.equal(at(backup.data.workouts, 0).sets.length, 3, 'Sets nest inside their workout');
       assert.equal(
@@ -969,7 +969,7 @@ test('cardio goals round-trip in a v3 backup and a v2 replace removes them', { s
   await isolated(async (source, target) => {
     await seed(source.api);
     const backup = (await source.api('/backup')).data;
-    assert.equal(backup.version, 4);
+    assert.equal(backup.version, 5);
     assert.equal(backup.data.cardio_goals.length, 2);
     assert.equal(at(backup.data.cardio_goals, 0).target_distance_km, 15.5);
 

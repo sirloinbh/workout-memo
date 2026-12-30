@@ -17,6 +17,7 @@ export {
   type TargetExercise,
   weekCardio,
   weekExercises,
+  type WeightStepChange,
   withWeightSteps,
   type WorkoutRecord,
 } from './contract.js';

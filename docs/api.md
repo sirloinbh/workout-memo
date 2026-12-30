@@ -182,7 +182,7 @@ The Level routes come from the central module `backend/src/standard/level.ts` (p
 
 `{ "exercise": "벤치프레스", "weight_step": 2.5 }`
 
-- An exercise is identified by the same normalized name as goal evaluation (letter case and leading and trailing spaces ignored). `weight_step` is greater than 0 and at most 100 kg, with up to two decimal places, and `null` clears the setting and goes back to the default 5 kg.
+- An exercise is identified by the same normalized name as goal evaluation (letter case and leading and trailing spaces ignored). `weight_step` is greater than 0 and at most 100 kg, with up to two decimal places, and `null` clears the setting and goes back to the default 5 kg. A change counts from the day it is saved (Asia/Seoul), and a second change that day replaces the first (#789). In an auto routine an increase uses the step of the day the target was met, and a deload the step of its own day, so past targets and results stay.
 - An automatic double progression routine (including routines that were already saved) raises the total weight by this value when the rep upper limit is passed. An exercise at 0 kg (bodyweight) only adds reps.
 - `GET /api/goal-suggestion?exercise=벤치프레스` → `{ exercise, weight_step, custom, base, target_weight }`. `base` is the most recent goal of that exercise (`source: "goal"`), or if there is none, the heaviest completed set of the most recent log (`source: "record"`), and if there is neither it is `null` (`target_weight` is also `null`).
 

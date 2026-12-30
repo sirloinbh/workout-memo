@@ -874,8 +874,25 @@ export function seoulToday(now = new Date()) {
 }
 
 export const planEndDate = (plan: RoutinePlan) => addDays(plan.start_date, 83);
-// #86: a copy of the plan whose exercises carry the user's increment for computing.
-export function withWeightSteps(plan: RoutinePlan, steps: Readonly<Record<string, number>>) {
+// #789: a weight step and the day it took effect. The first one of an exercise counts from the start.
+export type WeightStepChange = { from: string; weight_step: number };
+type SteppedExercise = {
+  weight_step?: number;
+  step_history?: readonly WeightStepChange[] | undefined;
+};
+// The step in force on `date`; without a date (not trained yet) or a history, the present step.
+function weightStepOn(ex: SteppedExercise, date: string | null) {
+  if (!date || !ex.step_history?.length) return ex.weight_step;
+  const inForce = ex.step_history.filter((c) => c.from <= date).at(-1) ?? ex.step_history[0];
+  return inForce?.weight_step;
+}
+// #86: a copy of the plan whose exercises carry the user's increment for computing. `history` lists the changes of an
+// exercise in date order (#789); an exercise without one has had its present step from the start.
+export function withWeightSteps(
+  plan: RoutinePlan,
+  steps: Readonly<Record<string, number>>,
+  history: Readonly<Record<string, readonly WeightStepChange[]>> = {},
+) {
   return {
     ...plan,
     splits: plan.splits.map((s) => ({
@@ -883,6 +900,7 @@ export function withWeightSteps(plan: RoutinePlan, steps: Readonly<Record<string
       exercises: s.exercises.map((e) => ({
         ...e,
         weight_step: steps[exerciseKey(e.exercise)] ?? defaultWeightStep,
+        step_history: history[exerciseKey(e.exercise)],
       })),
     })),
   };
@@ -954,7 +972,7 @@ function autoExercises(
       .sort((a, b) => a.target.order - b.target.order);
     for (const o of occ) out.set(o.target.order, []);
     // withWeightSteps adds the step; a plan as it was saved has none.
-    type Item = (typeof split.exercises)[number] & { weight_step?: number };
+    type Item = (typeof split.exercises)[number] & SteppedExercise;
     split.exercises.forEach((ex: Item) => {
       const key = exerciseKey(ex.exercise);
       let level: ProgressionLevel = { weight: ex.weight, reps: ex.reps };
@@ -966,7 +984,7 @@ function autoExercises(
         let shown: NonNullable<TargetExercise['kind']> = kind;
         if (o.target.is_deload) {
           const ref = previous ?? level;
-          target = { weight: deloadWeight(ref.weight, ex.weight_step), reps: ref.reps };
+          target = { weight: deloadWeight(ref.weight, weightStepOn(ex, o.date)), reps: ref.reps };
           shown = 'deload';
         } else {
           const goal = level;
@@ -981,12 +999,16 @@ function autoExercises(
           const inWindow = records.filter(
             (r) => !!start && exerciseKey(r.exercise) === key && r.date >= start && r.date < stop,
           );
-          const met = inWindow.some(
-            (r) =>
-              r.sets.filter(
-                (s) => s.completed !== false && s.weight >= goal.weight && s.reps >= goal.reps,
-              ).length >= ex.sets,
-          );
+          const metOn = inWindow
+            .filter(
+              (r) =>
+                r.sets.filter(
+                  (s) => s.completed !== false && s.weight >= goal.weight && s.reps >= goal.reps,
+                ).length >= ex.sets,
+            )
+            .map((r) => r.date)
+            .sort()[0];
+          const met = metOn !== undefined;
           if (met) result = 'achieved';
           else if (start && stop <= today) result = 'missed';
           // #83: a workout of this exercise in the window marked 'hard' holds the next
@@ -994,7 +1016,11 @@ function autoExercises(
           const hard = inWindow.some((r) => r.feedback === 'hard');
           if (result === 'missed' || (met && hard)) kind = 'hold';
           else {
-            const step = progressionStep(level, ex);
+            // #789: the step of the day the target was met, so a later change leaves this increase alone.
+            const step = progressionStep(level, {
+              ...ex,
+              weight_step: weightStepOn(ex, metOn ?? null),
+            });
             level = step.level;
             kind = step.kind;
           }

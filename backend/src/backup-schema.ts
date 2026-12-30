@@ -23,8 +23,9 @@ export const backupFormat = 'workout-memo-backup';
 // routine rests, and machines' official-weight links. A v1-v3 file restores as before: body
 // measurements, body-part mappings and weight steps are left untouched, even by "Replace all".
 // Routine rests are not (#746): "Replace all" deletes the routines, and their rests go with them.
-export const backupVersion = 4;
-const supportedBackupVersions = [1, 2, 3, 4] as const;
+// v5 (#789) adds the days weight steps took effect. A step of an older file counts from the start.
+export const backupVersion = 5;
+const supportedBackupVersions = [1, 2, 3, 4, 5] as const;
 export class BackupInvalid extends Error {}
 
 const id = z.number().int().positive();
@@ -74,7 +75,7 @@ const bodyParts = [
 ] as const;
 const backupSchema = z.object({
   format: z.literal(backupFormat),
-  version: z.union([z.literal(1), z.literal(2), z.literal(3), z.literal(4)]),
+  version: z.union([z.literal(1), z.literal(2), z.literal(3), z.literal(4), z.literal(5)]),
   exported_at: timestamp,
   data: z
     .object({
@@ -161,6 +162,17 @@ const backupSchema = z.object({
         .array(z.object({ exercise: name, weight_step: z.number().positive().max(100) }))
         .max(5000)
         .optional(),
+      // #789: required in v5 (checked in parseBackup); older files have none.
+      exercise_weight_step_history: z
+        .array(
+          z.object({
+            exercise: name,
+            effective_from: date,
+            weight_step: z.number().positive().max(100).nullable(),
+          }),
+        )
+        .max(50000)
+        .optional(),
       routine_rests: z
         .array(z.object({ routine_id: id, rest_date: date }))
         .max(50000)
@@ -242,6 +254,12 @@ const backupSchema = z.object({
         (data.exercise_weight_steps ?? []).map((r) => r.exercise),
       );
       dupes(
+        'exercise_weight_step_history',
+        (data.exercise_weight_step_history ?? []).map(
+          (r) => r.exercise + '\u0000' + r.effective_from,
+        ),
+      );
+      dupes(
         'routine_rests',
         (data.routine_rests ?? []).map((r) => r.routine_id + '\u0000' + r.rest_date),
       );
@@ -266,16 +284,16 @@ type ParsedBackup = z.infer<typeof backupSchema>;
 export type BodyRow = Backup['data']['body_measurements'][number];
 export type CardioBackupRow = NonNullable<ParsedBackup['data']['cardio_sessions']>[number];
 export type CardioGoalBackupRow = NonNullable<ParsedBackup['data']['cardio_goals']>[number];
-// #359: the lists a v4 file carries and an older file does not.
+// #359: the lists a v4 file or a later one carries and an older file does not.
 export const v4Lists = [
   'body_measurements',
   'exercise_body_parts',
   'exercise_weight_steps',
   'routine_rests',
 ] as const;
-type V4List = (typeof v4Lists)[number];
+type V4List = (typeof v4Lists)[number] | 'exercise_weight_step_history';
 // After parseBackup every backup has cardio_sessions (empty for a v1 file), cardio_goals
-// (empty for v1 and v2 files) and the v4 lists (empty for older files).
+// (empty for v1 and v2 files) and the v4 and v5 lists (empty for older files).
 export type Backup = Omit<ParsedBackup, 'data'> & {
   data: Omit<ParsedBackup['data'], 'cardio_sessions' | 'cardio_goals' | V4List> & {
     cardio_sessions: CardioBackupRow[];
@@ -297,8 +315,10 @@ export function parseBackup(value: unknown): Backup {
   // an older file are ignored, not validated, so they never make an otherwise valid restore fail.
   const input = (() => {
     const file = value as { version?: unknown; data?: unknown };
-    if (file.version === 4 || typeof file.data !== 'object' || file.data === null) return value;
+    if (file.version === 5 || typeof file.data !== 'object' || file.data === null) return value;
     const rest = { ...(file.data as Record<string, unknown>) };
+    delete rest['exercise_weight_step_history'];
+    if (file.version === 4) return { ...file, data: rest };
     for (const list of v4Lists) delete rest[list];
     if (file.version === 3) return { ...file, data: rest };
     delete rest['cardio_goals'];
@@ -316,11 +336,14 @@ export function parseBackup(value: unknown): Backup {
       version >= 3 && !data.cardio_goals
         ? `data.cardio_goals: a v${version} backup needs a cardio goals list`
         : null,
-      ...(version === 4
+      ...(version >= 4
         ? v4Lists
             .filter((list) => !data[list])
-            .map((list) => `data.${list}: a v4 backup needs this list`)
+            .map((list) => `data.${list}: a v${version} backup needs this list`)
         : []),
+      version >= 5 && !data.exercise_weight_step_history
+        ? `data.exercise_weight_step_history: a v${version} backup needs this list`
+        : null,
     ].filter((m) => m !== null);
     if (missing.length)
       throw new BackupInvalid('Backup validation failed — ' + missing.join(' / '));
@@ -345,6 +368,8 @@ export function parseBackup(value: unknown): Backup {
       body_measurements: data.body_measurements ?? [],
       exercise_body_parts: data.exercise_body_parts ?? [],
       exercise_weight_steps: data.exercise_weight_steps ?? [],
+      // #789: a v4 file or older has none, so its steps count from the start.
+      exercise_weight_step_history: data.exercise_weight_step_history ?? [],
       routine_rests: data.routine_rests ?? [],
     },
   };

@@ -7644,7 +7644,7 @@
           },
           "version": {
             "type": "number",
-            "const": 4
+            "const": 5
           },
           "exported_at": {
             "type": "string"
@@ -7826,6 +7826,21 @@
                   "additionalProperties": {}
                 }
               },
+              "exercise_weight_step_history": {
+                "type": "array",
+                "items": {
+                  "type": "object",
+                  "properties": {
+                    "exercise": {
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "exercise"
+                  ],
+                  "additionalProperties": {}
+                }
+              },
               "routine_rests": {
                 "type": "array",
                 "items": {
@@ -7860,6 +7875,7 @@
               "body_measurements",
               "exercise_body_parts",
               "exercise_weight_steps",
+              "exercise_weight_step_history",
               "routine_rests",
               "level"
             ],
@@ -13199,6 +13215,38 @@
                 ],
                 "additionalProperties": false
               },
+              "exercise_weight_step_history": {
+                "type": "object",
+                "properties": {
+                  "added": {
+                    "type": "integer",
+                    "minimum": -9007199254740991,
+                    "maximum": 9007199254740991
+                  },
+                  "skipped": {
+                    "type": "integer",
+                    "minimum": -9007199254740991,
+                    "maximum": 9007199254740991
+                  },
+                  "conflicts": {
+                    "type": "integer",
+                    "minimum": -9007199254740991,
+                    "maximum": 9007199254740991
+                  },
+                  "deleted": {
+                    "type": "integer",
+                    "minimum": -9007199254740991,
+                    "maximum": 9007199254740991
+                  }
+                },
+                "required": [
+                  "added",
+                  "skipped",
+                  "conflicts",
+                  "deleted"
+                ],
+                "additionalProperties": false
+              },
               "routine_rests": {
                 "type": "object",
                 "properties": {
@@ -13276,6 +13324,7 @@
               "body_measurements",
               "exercise_body_parts",
               "exercise_weight_steps",
+              "exercise_weight_step_history",
               "routine_rests",
               "level"
             ],
@@ -13670,6 +13719,38 @@
                 ],
                 "additionalProperties": false
               },
+              "exercise_weight_step_history": {
+                "type": "object",
+                "properties": {
+                  "added": {
+                    "type": "integer",
+                    "minimum": -9007199254740991,
+                    "maximum": 9007199254740991
+                  },
+                  "skipped": {
+                    "type": "integer",
+                    "minimum": -9007199254740991,
+                    "maximum": 9007199254740991
+                  },
+                  "conflicts": {
+                    "type": "integer",
+                    "minimum": -9007199254740991,
+                    "maximum": 9007199254740991
+                  },
+                  "deleted": {
+                    "type": "integer",
+                    "minimum": -9007199254740991,
+                    "maximum": 9007199254740991
+                  }
+                },
+                "required": [
+                  "added",
+                  "skipped",
+                  "conflicts",
+                  "deleted"
+                ],
+                "additionalProperties": false
+              },
               "routine_rests": {
                 "type": "object",
                 "properties": {
@@ -13747,6 +13828,7 @@
               "body_measurements",
               "exercise_body_parts",
               "exercise_weight_steps",
+              "exercise_weight_step_history",
               "routine_rests",
               "level"
             ],

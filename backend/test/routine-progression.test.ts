@@ -490,29 +490,94 @@ test('the routine form preview uses the same per-session progression as the serv
   );
 });
 
-test('halving the step of a stalled exercise recalculates the routine and lowers its target (#743)', () => {
+test('a smaller step of a stalled exercise keeps its target and counts from the day it is saved (#789)', () => {
   const routine = plan();
   const press = nth(nth(routine.splits, 0).exercises, 0);
   Object.assign(press, { weight: 60, reps: 8, rep_min: 8, rep_max: 8 });
   const dates = api
     .arrangeTargets(routine, [], [], beforeStart)
     .days.flatMap((d) => (d.target ? [d.date] : []));
-  // Two hits take the target from 60 to 70 kg; the next three sessions stay at 60 kg and miss it.
-  const records = [60, 65, 60, 60, 60].map((weight, i) => ({
+  // Two hits take the target from 60 to 70 kg; the next three sessions stay at 60 kg and miss it. The step is then set to
+  // 2.5 kg, and the last workout reaches 70 kg.
+  const records = [60, 65, 60, 60, 60, 70].map((weight, i) => ({
     date: nth(dates, i),
     exercise: press.exercise,
     sets: Array.from({ length: press.sets }, () => ({ weight, reps: 8 })),
   }));
-  const today = nth(dates, 5);
-  const target = (step: number) => {
-    const { days } = api.arrangeTargets(
-      progress.withWeightSteps(routine, { [press.exercise.toLowerCase()]: step }),
-      [],
-      records,
-      today,
-    );
-    return nth(days.find((d) => d.date === today)?.target?.exercises ?? [], 0).weight;
+  const changedOn = nth(dates, 5);
+  const key = press.exercise.toLowerCase();
+  const history = {
+    [key]: [
+      { from: '1970-01-01', weight_step: 5 },
+      { from: changedOn, weight_step: 2.5 },
+    ],
   };
-  assert.equal(target(5), 70);
-  assert.equal(target(2.5), 65);
+  const targets = (step: number, changes: typeof history | undefined, done: number) =>
+    api
+      .arrangeTargets(
+        progress.withWeightSteps(routine, { [key]: step }, changes),
+        [],
+        records.slice(0, done),
+        changedOn,
+      )
+      .days.slice(0, 7)
+      .map((d) => {
+        const e = nth(d.target!.exercises, 0);
+        return [e.weight, e.result];
+      });
+  const past = [
+    [60, 'achieved'],
+    [65, 'achieved'],
+    [70, 'missed'],
+    [70, 'missed'],
+    [70, 'missed'],
+  ];
+  assert.deepEqual(targets(5, undefined, 5), [...past, [70, null], [75, null]]);
+  assert.deepEqual(targets(2.5, history, 5), [...past, [70, null], [72.5, null]]);
+  assert.deepEqual(targets(2.5, history, 6), [...past, [70, 'achieved'], [72.5, null]]);
+  // Without a history the present step has counted from the start.
+  assert.deepEqual(targets(2.5, undefined, 5)[2], [65, 'missed']);
+});
+
+test('an increase and a deload use the step of their own day (#789)', () => {
+  const routine = plan();
+  const press = nth(nth(routine.splits, 0).exercises, 0);
+  Object.assign(press, { weight: 60, reps: 8, rep_min: 8, rep_max: 8 });
+  const key = press.exercise.toLowerCase();
+  const slots = api.arrangeTargets(routine, [], [], beforeStart).days;
+  const lift = (i: number, date: string, weight: number) => ({
+    date: date || nth(slots, i).date,
+    exercise: press.exercise,
+    sets: Array.from({ length: press.sets }, () => ({ weight, reps: 8 })),
+  });
+  const run = (from: string, records: ReturnType<typeof lift>[], today: string) =>
+    api
+      .arrangeTargets(
+        progress.withWeightSteps(
+          routine,
+          { [key]: 2 },
+          {
+            [key]: [
+              { from: '1970-01-01', weight_step: 5 },
+              { from, weight_step: 2 },
+            ],
+          },
+        ),
+        [],
+        records,
+        today,
+      )
+      .days.map((d) => nth(d.target!.exercises, 0).weight);
+  // The target of session 1 is reached a day late, after the step was changed that day.
+  const late = new Date(Date.parse(nth(slots, 0).date) + 86400000).toISOString().slice(0, 10);
+  assert.equal(nth(run(late, [lift(0, late, 60)], late), 1), 62);
+  assert.equal(nth(run(late, [lift(0, '', 60)], late), 1), 65, 'reached before the change');
+  // Every session is met with 5 kg steps; the first deload is over when the step changes.
+  const deload = slots.findIndex((d) => d.target!.is_deload);
+  const met = Array.from({ length: deload }, (_, i) => lift(i, '', 60 + 5 * i));
+  const last = 60 + 5 * (deload - 1);
+  const after = nth(slots, deload + 1).date;
+  const weights = run(after, met, after);
+  assert.equal(nth(weights, deload), api.deloadWeight(last, 5), 'the past deload stays');
+  assert.equal(nth(weights, deload + 1), api.deloadWeight(last, 2));
 });
